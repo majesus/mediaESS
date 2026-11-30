@@ -16,24 +16,24 @@
   <div class="masthead-stack"><div class="masthead-text">Planificación de medios · Comunicación · Material docente</div><div class="masthead-text">Consola mediaESS · cálculo en el navegador</div></div>
 </header>
 <div class="eyebrow">Laboratorio / Contrastes</div>
-<h1>Consola de contrastes sobre un CSV</h1>
-<p class="sub">Elija un conjunto de datos, una prueba y las variables: la consola aplica el contraste que corresponde, <strong>lo calcula en su navegador</strong> (sin servidor) y le entrega el resultado con las tres lecturas del capítulo 6 —evidencia, tamaño y relevancia— y el código de <strong>R</strong> equivalente para comprobarlo.</p>
+<h1>Del perfil observable al perfil profundo</h1>
+<p class="sub">Si solo podemos <strong>observar</strong> sexo, edad o estudios, ¿qué rasgos <strong>psicográficos</strong>, actitudinales y de consumo de medios podemos inferir? Elija dos variables: el laboratorio aplica el contraste que corresponde a su tipo, como en Estadística, <strong>lo calcula en su navegador</strong> (sin servidor) y lo traduce a una decisión de planificación, con el código de <strong>R</strong> equivalente para comprobarlo.</p>
 
 <nav class="tabs" id="tabs" aria-label="Prueba estadística"></nav>
 
+<div class="toolbar">
+  <div class="ctl" style="flex:1;min-width:240px"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
+  <div class="row"><label class="btn" for="file" style="cursor:pointer">Subir mi CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn" id="dl" href="#" download>Descargar CSV</a></div>
+  <div class="dsinfo" id="dsinfo">—</div>
+</div>
 <div class="grid">
-  <aside class="panel" aria-label="Datos y variables">
-    <h3><span>Datos</span></h3>
-    <div class="ctl"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
-    <div class="row"><label class="btn" for="file" style="cursor:pointer">Subir mi CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn" id="dl" href="#" download>Descargar CSV</a></div>
-    <div class="dsinfo" id="dsinfo">—</div>
-    <h3 style="margin-top:2px"><span>Variables</span></h3>
+  <aside class="panel" aria-label="Variables">
     <div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
     <div class="tree" id="tree" aria-label="Qué contraste corresponde a cada combinación de variables"></div>
   </aside>
 
   <section class="mid">
-    <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del contraste"></svg></figure>
+    <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg></figure>
     <div class="panel d">
       <div class="code-h"><h3 style="flex:1"><span>Código de R equivalente</span></h3><button class="btn red" id="copy" type="button">Copiar</button></div>
       <pre class="code" id="rcode">—</pre>
@@ -48,11 +48,14 @@
     <p class="test" id="test">—</p>
     <div class="stat" id="stat"></div>
     <div class="verdict" id="verdict">—</div>
-    <div class="three" id="three"></div>
+    <p class="read" id="read"></p>
     <div id="post"></div>
     <div id="msg"></div>
+    <details id="threeWrap" class="three-wrap" style="display:none"><summary>Lectura en tres pasos (capítulo 6)</summary><div class="three" id="three"></div></details>
   </aside>
 </div>
+
+<div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
 
 <p class="src" id="src"></p>
 <footer class="pie"><span>mediaESS · github.com/majesus/mediaESS</span><span>Todos los cálculos se ejecutan localmente · ningún dato sale de su equipo</span></footer>

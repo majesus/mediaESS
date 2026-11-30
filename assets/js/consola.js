@@ -9,9 +9,11 @@
   var DATASETS = [
     { id: 'seg_df', name: 'seg.df · 300 clientes (Chapman y Feit, cap. 5-6)', csv: 'data/seg_df.csv', dic: 'data/seg_df_diccionario.json',
       src: 'Fuente: Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer; datos simulados del sitio del libro (<code>rintro-chapter5.csv</code>). Contrastes bilaterales, α = 0,05.',
+      presets: [['Vivienda × ingreso','ownHome','income','num'],['Segmento × ingreso','Segment','income','num'],['Edad × ingreso','age','income','num'],['Segmento × edad','Segment','age','num'],['Segmento × suscripción (%)','Segment','subscribe','cat'],['Vivienda × suscripción (%)','ownHome','subscribe','cat']],
       def: { auto: { x: 'ownHome', y: 'income' }, chi: { x: 'Segment', y: 'subscribe' }, bin: { v: 'subscribe', lv: 'subYes', p0: 0.10 }, t: { y: 'income', x: 'ownHome' }, anova: { y: 'income', x: 'Segment' }, two: { y: 'income', a: 'Segment', b: 'ownHome' }, cor: { x: 'age', y: 'income' } } },
     { id: 'ess11_es', name: 'ESS ronda 11 · España (n = 1.844)', csv: 'data/ess11_es.csv', dic: 'data/ess11_es_diccionario.json',
       src: 'Fuente: European Social Survey ERIC (2025), ESS11 – integrated file, edition 4.1, España; subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11, edition 4.1». Datos con licencia CC BY-NC-SA 4.0 (uso no comercial). Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
+      presets: [['Edad × diversión','edad_t','i_fun','num'],['Sexo × riesgo','sexo','likrisk','num'],['Edad × minutos en Internet','edad','netustm','num'],['Estudios × inmigración','estudios','imwbcnt','num'],['Edad × tradición (%)','edad_t','i_tra','cat'],['Sexo × fumar','sexo','fuma','cat']],
       def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
   var TABS = [
@@ -58,14 +60,14 @@
       var raw = [], numOk = 0, nn = 0, i;
       for (i = 1; i <= n; i++) { var s = (rows[i][j] === undefined ? '' : rows[i][j]).trim(); if (NA[s]) raw.push(null); else { raw.push(s); nn++; if (/^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) numOk++; } }
       var d = dmap[h] || {}, isNum = d.type ? d.type === 'num' : (nn > 0 && numOk / nn >= 0.95);
-      var col = { k: h, l: d.l || h, type: isNum ? 'num' : 'cat', unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden: d.type === 'id' };
+      var col = { k: h, l: d.l || h, type: isNum ? 'num' : 'cat', unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden: d.type === 'id', g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
       if (isNum) col.v = raw.map(function (s) { if (s === null) return null; var x = parseFloat(decComma ? s.replace(',', '.') : s.replace(',', '.')); return isFinite(x) ? x : null; });
       else col.v = raw;
       var u = {}; col.v.forEach(function (x) { if (x !== null) u[x] = 1; }); col.nuniq = Object.keys(u).length;
       if (!d.type && h.toLowerCase() === 'id' && isNum && col.nuniq === n) col.hidden = true;
       cols.push(col);
     });
-    return { name: name, n: n, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
+    return { name: name, n: n, hasObs: !!(dic && dic.observable), cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
   }
 
   // ------------------------------------------------------------------ factores
@@ -188,10 +190,16 @@
   function renderControls() {
     var s = st.sel, h = '', F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
     if (st.tab === 'auto') {
-      var cyA = st.ds.byK[s.y];
-      h += selectHTML('x', 'Variable observable (X)', '01', A, s.x) + selectHTML('y', 'Variable profunda (Y)', '02', A, s.y);
-      if (cyA && cyA.type === 'num' && cyA.nuniq > 2) h += '<div class="ctl"><span><em>03</em>Tratar Y como</span><select data-k="mode"><option value="num"' + (s.mode === 'num' ? ' selected' : '') + '>Escala · medias (sin agrupar)</option><option value="cat"' + (s.mode === 'cat' ? ' selected' : '') + '>Categorías · % (agrupa Y)</option></select></div>';
-      h += '<p class="hint">El asistente elige el contraste según el tipo de las dos variables y <strong>no agrupa ninguna variable numérica salvo que usted lo pida</strong> (Y como categorías).</p>';
+      var cyA = st.ds.byK[s.y], hasObs = st.ds.hasObs, XL = hasObs ? A.filter(function (c) { return c.obs; }) : A, YL = hasObs ? A.filter(function (c) { return !c.obs; }) : A;
+      var catOnlyY = cyA && !(cyA.type === 'num' && cyA.nuniq > 2); if (catOnlyY) s.mode = 'cat';
+      h += selectHTML('x', 'Variable observable', '01', XL, s.x);
+      var groups = [], gh = '';
+      YL.forEach(function (c) { var g = c.g || 'Variables'; if (groups.indexOf(g) < 0) groups.push(g); });
+      groups.forEach(function (g) { gh += '<optgroup label="' + esc(g) + '">' + YL.filter(function (c) { return (c.g || 'Variables') === g; }).map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === s.y ? ' selected' : '') + '>' + esc(c.l) + '</option>'; }).join('') + '</optgroup>'; });
+      h += '<div class="ctl"><span><em>02</em>Variable profunda</span><select data-k="y">' + gh + '</select></div>';
+      h += '<div class="ctl"><span><em>03</em>Tratar la profunda como</span><div class="seg" role="group" aria-label="Tipo de la variable profunda"><button type="button" data-mode="num" class="' + (s.mode === 'num' ? 'on' : '') + '"' + (catOnlyY ? ' disabled' : '') + '>Escala · medias</button><button type="button" data-mode="cat" class="' + (s.mode === 'cat' ? 'on' : '') + '">Categorías · %</button></div></div>';
+      var pr = st.meta.presets || [];
+      if (pr.length) h += '<div class="ctl"><span>Ejemplos rápidos</span><div class="chips">' + pr.map(function (q, i) { return '<button type="button" data-preset="' + i + '">' + esc(q[0]) + '</button>'; }).join('') + '</div></div>';
     } else if (st.tab === 'chi') {
       A = A.map(function (c) { return c.type === 'num' && c.nuniq > 2 ? { k: c.k, l: c.l + ' — numérica, se agrupa', nuniq: c.nuniq, type: c.type } : c; });
       h += selectHTML('x', s.gof ? 'Variable categórica' : 'Filas (X)', '01', C.length ? C : A, s.x);
@@ -220,6 +228,11 @@
     }
     $('controls').innerHTML = h;
   }
+  $('controls').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.hasAttribute('data-mode')) { st.sel.mode = b.getAttribute('data-mode'); renderAll(); }
+    else if (b.hasAttribute('data-preset')) { var q = st.meta.presets[+b.getAttribute('data-preset')]; if (st.ds.byK[q[1]] && st.ds.byK[q[2]]) { st.sel.x = q[1]; st.sel.y = q[2]; st.sel.mode = q[3]; renderAll(); } }
+  });
   $('controls').addEventListener('change', function (e) {
     var el = e.target, k = el.getAttribute('data-k'); if (!k) return;
     var v = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) : el.value), s = st.sel;
@@ -324,6 +337,14 @@
     return 'La diferencia es detectable y de magnitud ' + eff + ': ' + what + ' es una base razonable para decidir, siempre que sea accionable y no responda a una variable de confusión.';
   }
   function vd(p, yes, no) { return p < .05 ? yes + ' (p < 0,05)' : no; }
+  var V_YES = 'Se rechaza H₀: hay asociación', V_NO = 'No se rechaza H₀: sin evidencia de asociación';
+  function planning(eff, p, xl, yl) { // redacción de la slide 132
+    xl = xl.toLowerCase();
+    if (st.meta.id !== 'ess11_es') return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
+    if (p >= .05) return ' <strong>Para el planificador</strong>: ' + xl + ' no informa sobre este rasgo; segmentar por ella no ayuda a llegar a quien lo tiene.';
+    if (eff === 'despreciable' || eff === 'pequeño') return ' <strong>Para el planificador</strong>: la diferencia es real (generalizable) pero ' + (eff === 'despreciable' ? 'muy pequeña' : 'pequeña') + ': ' + xl + ' es un <em>proxy</em> débil; combínela con datos psicográficos o de afinidad.';
+    return ' <strong>Para el planificador</strong>: ' + xl + ' es un <em>proxy</em> útil de este rasgo: permite orientar soportes y mensajes a partir de lo que sí se observa.';
+  }
   function dupes(cols) { var idx = []; for (var i = 0; i < cols[0].length; i++) { var ok = true; for (var j = 0; j < cols.length; j++) if (cols[j][i] === null || cols[j][i] === undefined) { ok = false; break; } if (ok) idx.push(i); } return idx; }
   function head() { var path = st.meta.csv || ('data/' + st.meta.name); return 'datos <- read.csv(' + rs(path) + ', stringsAsFactors = FALSE)\n'; }
 
@@ -350,6 +371,14 @@
     else if (xCat && !yNum) { o = calc.chi({ x: s.x, y: s.y, yates: true, gof: false }); if (!o.error) o.why = 'X categórica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' → χ²'; }
     else { o = viaGroups(cx, cy, 'X numérica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' (se compara la media de X entre las categorías de Y)'); }
     if (!o.error && !yNum && cy.type === 'num') o.why += ' · cortes: ' + factorOf(cy).levels.join(' | ');
+    if (!o.error) {
+      if (xCat && !yNum) o.treeRow = factorOf(cx).levels.length === 2 ? 1 : 2;
+      if (!xCat && !yNum) {
+        o.tree = 'anovaX'; o.treeRow = 3;
+        var effX = o.eff || 'moderado';
+        o.read = 'Con la variable profunda en categorías, el contraste se invierte: se compara la media de «' + cx.l + '» en cada categoría de «' + cy.l + '».' + planning(effX, o.p, cx.l, cy.l);
+      }
+    }
     return o;
   };
 
@@ -380,13 +409,14 @@
     o.stats = [['χ² (gl ' + c.df + ')', f(c.stat, 2)], ['V de Cramér', f(c.V, 3)], ['celdas E < 5', c.low + ' / ' + c.cells]];
     o.svg = chartStack(rl, tb, cl, c.stdres); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var bi = 0, bj = 0; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { if (z > c.stdres[bi][bj]) { bi = a; bj = b; } }); });
-    o.verdict = vd(c.p, 'Se rechaza H₀: hay asociación', 'No se rechaza H₀: sin evidencia de asociación');
+    o.verdict = vd(c.p, V_YES, V_NO); o.tree = 'chi';
+    o.read = 'Mayor exceso sobre lo esperado: ' + rl[bi].toLowerCase() + ' en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total; residuo ' + f(c.stdres[bi][bj], 1) + '). Efecto ' + eff + ' (V = ' + f(c.V, 2) + ').' + planning(eff, c.p, cx.l, cy.l);
     o.three = [['Evidencia', 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)) + (c.low ? '. Atención: ' + c.low + ' celdas con frecuencia esperada < 5; el contraste puede no ser fiable.' : '.')],
       ['Tamaño', 'V de Cramér = ' + f(c.V, 2) + ' (efecto ' + eff + '). Mayor exceso sobre lo esperado: «' + rl[bi] + '» en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % de la fila frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total).'],
       ['Relevancia', relevance(c.p, eff, 'la segmentación por «' + cx.l + '»')]];
     var cells = []; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { cells.push({ a: a, b: b, z: z }); }); });
     cells.sort(function (u, v) { return Math.abs(v.z) - Math.abs(u.z); });
-    o.post = '<table class="res"><thead><tr><th>Celda mayor desviación</th><th class="r">Obs.</th><th class="r">Esp.</th><th class="r">z</th></tr></thead><tbody>' + cells.slice(0, 6).map(function (q) { return '<tr><td>' + esc(rl[q.a]) + ' · ' + esc(cl[q.b]) + '</td><td class="r">' + tb[q.a][q.b] + '</td><td class="r">' + f(c.E[q.a][q.b], 1) + '</td><td class="r ' + (Math.abs(q.z) > 1.96 ? 's' : '') + '" style="' + (Math.abs(q.z) > 1.96 ? 'color:var(--accent);font-weight:800' : '') + '">' + f(q.z, 1) + '</td></tr>'; }).join('') + '</tbody></table>';
+    o.post = '<b class="post-h">Residuos tipificados corregidos (mayores |z|)</b><table class="res"><tbody>' + cells.slice(0, 6).map(function (q) { return '<tr><td>' + esc(rl[q.a]) + ' · ' + esc(cl[q.b]) + '</td><td class="r">z = ' + f(q.z, 1) + '</td><td class="' + (Math.abs(q.z) > 1.96 ? 's' : '') + '">' + (q.z > 1.96 ? '▲' : q.z < -1.96 ? '▼' : '·') + '</td></tr>'; }).join('') + '</tbody></table>';
     code += (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\ntabla <- table(' + rRef(fy) + ', ' + rRef(fx) + ')\ntabla\nchisq.test(tabla' + (c.yates ? '' : (rl.length === 2 && cl.length === 2 ? ', correct = FALSE' : '')) + ')\nchisq.test(tabla)$stdres   # residuos tipificados';
     if (rl.length === 2 && cl.length === 2) code = code.replace('chisq.test(tabla)$stdres', 'chisq.test(tabla, correct = FALSE)$stdres');
     return finish(o, code);
@@ -425,7 +455,8 @@
     var gi = t.g.map(function (g) { var h = S.qt(.975, g.n - 1) * g.sd / Math.sqrt(g.n); return { n: g.n, m: g.m, ci: [g.m - h, g.m + h] }; });
     var all = gs[0].concat(gs[1]);
     o.svg = chartMeans([s.l1, s.l2], gi, S.mean(all), 'Media e IC 95 % de cada grupo'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
-    o.verdict = vd(t.p, 'Se rechaza H₀: las medias difieren', 'No se rechaza H₀: sin evidencia de diferencia');
+    o.verdict = vd(t.p, V_YES, V_NO); o.tree = 't'; o.eff = eff;
+    o.read = s.l2 + ': ' + f(t.g[1].m, 2) + ' frente a ' + f(t.g[0].m, 2) + ' (' + s.l1.toLowerCase() + '); diferencia de ' + f(Math.abs(t.diff), 2) + ' puntos, efecto ' + eff + ' (d = ' + f(t.d, 2) + ').' + planning(eff, t.p, cx.l, cy.l);
     o.three = [['Evidencia', 't = ' + f(t.t, 2) + ', gl = ' + f(t.df, 1) + ', p ' + (t.p < .001 ? '< 0,001' : '= ' + f(t.p, 4)) + '. IC 95 % de la diferencia (' + s.l1 + ' − ' + s.l2 + '): ' + f(t.ci[0], 2) + ' a ' + f(t.ci[1], 2) + '.'],
       ['Tamaño', s.l1 + ': ' + f(t.g[0].m, 2) + ' · ' + s.l2 + ': ' + f(t.g[1].m, 2) + '; diferencia ' + f(t.diff, 2) + (cy.unit ? ' ' + cy.unit : '') + ', d = ' + f(t.d, 2) + ' (efecto ' + eff + ').'],
       ['Relevancia', relevance(t.p, eff, '«' + cx.l + '»') + ' Compruebe además que otra variable no explique la diferencia (cap. 6, módulo 06).']];
@@ -442,13 +473,17 @@
     var a = S.anovaOneWay(gs), eff = S.magnitude(a.eta2, [.01, .06, .14]), o = { tree: 'anova', n: gs.reduce(function (z, g) { return z + g.length; }, 0) };
     o.test = 'ANOVA de un factor'; o.why = 'X ≥ 3 grupos · Y numérica'; if (gs.length === 2) o.why = 'X 2 grupos · Y numérica (F = t²)'; o.p = a.p;
     o.stats = [['F (' + a.d1 + '; ' + a.d2 + ')', f(a.F, 2)], ['η²', f(a.eta2, 3)], ['pares sig.', a.pairs.filter(function (q) { return q.pb < .05; }).length + ' / ' + a.m]];
-    o.svg = chartMeans(labs, a.st, a.gm, 'Media e IC 95 % (varianza residual común)'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
+    a.st.forEach(function (g) { var h = 1.96 * g.sd / Math.sqrt(g.n); g.ci = [g.m - h, g.m + h]; });
+    o.svg = chartMeans(labs, a.st, a.gm, 'Media y IC 95 % · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
-    o.verdict = vd(a.p, 'Se rechaza H₀: alguna media difiere', 'No se rechaza H₀: sin evidencia de diferencias');
+    o.verdict = vd(a.p, V_YES, V_NO); o.tree = 'anova'; o.eff = eff;
+    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' explica el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Bonferroni compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
+    window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: st.meta.id === 'ess11_es' && /^(i_|v_)/.test(cy.k) };
     o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
       ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' explica el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
       ['Relevancia', relevance(a.p, eff, '«' + cx.l + '»')]];
-    o.post = '<table class="res"><thead><tr><th>Par (fila − columna)</th><th class="r">Δ</th><th class="r">p Bonf.</th></tr></thead><tbody>' + a.pairs.map(function (q) { return '<tr><td>' + esc(labs[q.j]) + ' − ' + esc(labs[q.i]) + '</td><td class="r">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '</td><td class="r ' + (q.pb < .05 ? 's' : '') + '">' + fp(q.pb) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var sg = a.pairs.filter(function (q) { return q.pb < .05; }).length;
+    o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Bonferroni</b>' + sg + ' de ' + a.m + ' pares difieren (p<sub>Bonf</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
     var code = head() + rFactor(fx) + '\nmod <- aov(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos)\nanova(mod)\naggregate(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos, mean)\npairwise.t.test(datos$' + rn(cy.k) + ', ' + rRef(fx) + ', p.adjust.method = "bonferroni")';
     return finish(o, code);
   };
@@ -493,7 +528,8 @@
     o.test = 'Correlación r de Pearson'; o.why = 'X numérica · Y numérica'; o.p = r.p;
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
-    o.verdict = vd(r.p, 'Se rechaza H₀: ρ ≠ 0', 'No se rechaza H₀: sin evidencia de correlación');
+    o.verdict = vd(r.p, V_YES, V_NO); o.tree = 'r';
+    o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + '. «' + cx.l + '» explica el ' + f(r.r * r.r * 100, 1) + ' % de las diferencias individuales (efecto ' + eff + ').' + planning(eff, r.p, cx.l, cy.l);
     o.three = [['Evidencia', 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '; IC 95 % de r: ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + '.'],
       ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Explica el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
       ['Relevancia', relevance(r.p, eff, 'esta relación') + ' Correlación no implica causalidad.']];
@@ -503,19 +539,13 @@
   };
 
   // ------------------------------------------------------------------ salida
-  var TREE = [['¿Qué contraste?', 'Y numérica', 'Y categórica'], ['1 variable', 'binom', 'binom'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['2 factores', 'two', '—'], ['X numérica', 'cor', '—']];
-  var TNAME = { binom: 'Binomial', t: 't', chi: 'χ²', anova: 'ANOVA', two: 'ANOVA 2F', cor: 'r de Pearson', '—': '—' };
-  function renderTree(key, row) {
-    var h = ''; TREE.forEach(function (r, i) { r.forEach(function (c, j) {
+  var TREE = [['¿Qué contraste?', 'Y escala', 'Y categ.'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['X numérica', 'r', 'anovaX']];
+  var TNAME = { t: 't de Student', chi: 'χ²', anova: 'ANOVA + Bonf.', r: 'r de Pearson', anovaX: 'ANOVA' };
+  function renderTree(kind, row) {
+    var h = '';
+    TREE.forEach(function (r, i) { r.forEach(function (c, j) {
       if (i === 0 || j === 0) h += '<b>' + esc(c) + '</b>';
-      else {
-        var on = false;
-        if (key === 'chi') on = c === 'chi' && (st.sel.gof ? false : row === i);
-        else if (key === 'bin') on = i === 1 && c === 'binom';
-        else on = c === key;
-        if (c === '—') on = false;
-        h += '<span class="' + (on ? 'on' : '') + '">' + TNAME[c] + '</span>';
-      }
+      else { var on = (kind === c) && (c !== 'chi' || row === i); h += '<span class="' + (on ? 'on' : '') + '">' + TNAME[c] + '</span>'; }
     }); });
     $('tree').innerHTML = h;
   }
@@ -530,18 +560,52 @@
     $('msg').innerHTML = '';
     if (o.error) {
       $('msg').innerHTML = '<div class="err">' + esc(o.error) + '</div>';
-      ['svg', 'test', 'why', 'stat', 'verdict', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; return;
+      ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; return;
     }
     $('svg').innerHTML = o.svg; $('cap').textContent = o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     $('test').textContent = o.test; $('why').textContent = o.why;
     $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + '<div class="p"><span>Valor p</span><b>' + fp(o.p) + '</b></div>';
     var v = $('verdict'); v.textContent = o.verdict; v.classList.toggle('ns', o.p >= .05);
+    $('read').innerHTML = o.read || o.three.map(function (q) { return '<strong>' + esc(q[0]) + '</strong>: ' + esc(q[1]); }).join(' ');
     $('three').innerHTML = o.three.map(function (q) { return '<div><b>' + esc(q[0]) + '</b>' + esc(q[1]) + '</div>'; }).join('');
+    $('threeWrap').style.display = '';
     $('post').innerHTML = o.post || '';
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);
+    var bb = $('bbtn'); if (bb) bb.addEventListener('click', openBonf);
     window.__mediaESS = { tab: st.tab, result: o };
   }
+
+  // ------------------------------------------------------------------ modal de Bonferroni (réplica de la slide 132)
+  var MB = $('bmodal'), MBody = $('bm-body');
+  function buildBonf() {
+    var d = window.__bonf; if (!d) return '';
+    var an = d.an, labs = d.labs, g = d.st, k = labs.length, P = {};
+    an.pairs.forEach(function (q) { P[q.i + '_' + q.j] = q; });
+    var sig = an.pairs.filter(function (q) { return q.pb < .05; }).length;
+    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + sig + ' de ' + an.m + ' pares de grupos difieren de forma significativa. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p corregido (p<sub>Bonf</sub> = p × ' + an.m + ').</p>';
+    h += '<table><thead><tr><th></th>';
+    for (var c = 0; c < k - 1; c++) h += '<th>' + esc(labs[c]) + '<small>x̄ = ' + f(g[c].m, 2) + ' · n = ' + g[c].n + '</small></th>';
+    h += '</tr></thead><tbody>';
+    for (var r = 1; r < k; r++) {
+      h += '<tr><th>' + esc(labs[r]) + '<small>x̄ = ' + f(g[r].m, 2) + ' · n = ' + g[r].n + '</small></th>';
+      for (c = 0; c < k - 1; c++) {
+        if (c >= r) { h += '<td class="na"></td>'; continue; }
+        var q = P[c + '_' + r], cls = q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns';
+        h += '<td class="' + cls + '">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '<small>p<sub>Bonf</sub> ' + fp(q.pb) + '</small></td>';
+      }
+      h += '</tr>';
+    }
+    h += '</tbody></table>';
+    h += '<div class="eb-leg"><span><i style="background:rgba(200,16,46,.20)"></i>p &lt; 0,001</span><span><i style="background:rgba(200,16,46,.13)"></i>p &lt; 0,01</span><span><i style="background:rgba(200,16,46,.07)"></i>p &lt; 0,05</span><span><i style="background:#fff"></i>no significativa</span></div>';
+    h += '<p class="eb-note">Δ positivo: la fila puntúa más que la columna.' + (d.scale ? ' Escala de Schwartz 1–6.' : '') + ' La corrección de Bonferroni multiplica cada p por el número de comparaciones (' + an.m + ') para mantener el error de tipo I global en α = 0,05. Esc o clic fuera para cerrar.</p>';
+    return h;
+  }
+  var lastFocus = null;
+  function openBonf() { MBody.innerHTML = buildBonf(); lastFocus = document.activeElement; MB.classList.add('open'); MB.setAttribute('aria-hidden', 'false'); MB.querySelector('.eb-x').focus(); }
+  function closeBonf() { MB.classList.remove('open'); MB.setAttribute('aria-hidden', 'true'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  MB.addEventListener('click', function (e) { if (e.target === MB || e.target.closest('.eb-x')) closeBonf(); });
+  document.addEventListener('keydown', function (e) { if (MB.classList.contains('open') && e.key === 'Escape') { e.preventDefault(); closeBonf(); } });
 
   // arranque
   init();
