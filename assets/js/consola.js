@@ -7,10 +7,6 @@
   var W = 600, H = 340, curH = 340;
 
   var DATASETS = [
-    { id: 'seg_df', name: 'seg.df · 300 clientes (Chapman y Feit, cap. 5-6)', csv: 'data/seg_df.csv', dic: 'data/seg_df_diccionario.json',
-      src: 'Fuente: Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer; datos simulados del sitio del libro (<code>rintro-chapter5.csv</code>). Contrastes bilaterales, α = 0,05.',
-      presets: [['Vivienda × ingreso','ownHome','income','num'],['Segmento × ingreso','Segment','income','num'],['Edad × ingreso','age','income','num'],['Segmento × edad','Segment','age','num'],['Segmento × suscripción (%)','Segment','subscribe','cat'],['Vivienda × suscripción (%)','ownHome','subscribe','cat']],
-      def: { auto: { x: 'ownHome', y: 'income' }, chi: { x: 'Segment', y: 'subscribe' }, bin: { v: 'subscribe', lv: 'subYes', p0: 0.10 }, t: { y: 'income', x: 'ownHome' }, anova: { y: 'income', x: 'Segment' }, two: { y: 'income', a: 'Segment', b: 'ownHome' }, cor: { x: 'age', y: 'income' } } },
     { id: 'ess11_es', name: 'ESS ronda 11 · España (n = 1.844)', csv: 'data/ess11_es.csv', dic: 'data/ess11_es_diccionario.json',
       src: 'Fuente: European Social Survey ERIC (2025), ESS round 11 – 2023 (DOI 10.21338/ess11-2023), España; subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11». Datos con licencia CC BY-NC-SA 4.0 (uso no comercial). Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
       presets: [['Edad × diversión','edad_t','i_fun','num'],['Sexo × riesgo','sexo','likrisk','num'],['Edad × minutos en Internet','edad','netustm','num'],['Estudios × inmigración','estudios','imwbcnt','num'],['Edad × tradición (%)','edad_t','i_tra','cat'],['Sexo × fumar','sexo','fuma','cat']],

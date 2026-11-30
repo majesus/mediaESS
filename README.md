@@ -24,10 +24,11 @@ La consola carga un CSV de `data/` (o el que suba el estudiante), pide las varia
 
 | Archivo | Descripción |
 |---|---|
-| `data/seg_df.csv` | `seg.df` (300 clientes) del capítulo 5-6 de Chapman y Feit |
 | `data/ess11_es.csv` | European Social Survey, ronda 11, España (1.844 casos, subconjunto docente; véase la presentación más abajo) |
 | `data/*_diccionario.*` | Diccionarios de variables |
 | `data/README.md` | **Origen, licencia, citación y valores de control** |
+
+El conjunto `seg.df` de Chapman y Feit **no** se distribuye en este repositorio; el estudiante lo obtiene del libro o de su sitio web (<https://r-marketing.r-forge.r-project.org/data.html>) y puede cargarlo con «Subir mi CSV».
 
 ## El conjunto de datos ESS: qué es y por qué lo usamos
 
@@ -84,13 +85,13 @@ Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar?
 
 ## Uso en clase
 
-1. Abra el sitio publicado, elija `seg.df` y siga la [guía de práctica](practicas/guia_capitulo6.md).
-2. Copie el código de R y ejecútelo tras `read.csv("data/seg_df.csv")` en R/RStudio: los resultados deben coincidir.
+1. Abra el sitio publicado, el conjunto ESS (cargado por defecto) y siga la [guía de práctica](practicas/guia_capitulo6.md).
+2. Copie el código de R y ejecútelo tras `read.csv("data/ess11_es.csv")` en R/RStudio: los resultados deben coincidir.
 3. Para trabajar en local: `python -m http.server` en la raíz del repositorio y abra <http://localhost:8000>. Abrir `index.html` con doble clic no permite leer los CSV por restricciones del navegador; en ese caso use «Subir mi CSV».
 
 ## Verificación
 
-`node tests/stats.test.js` compara el motor estadístico (`assets/js/stats.js`) con los valores de R/SciPy/statsmodels sobre `seg.df` (χ², binomial, Welch, ANOVA de uno y dos factores, interacción, Yates y correlación). El flujo de GitHub Actions ejecuta esta prueba antes de cada despliegue.
+`node tests/stats.test.js` compara el motor estadístico (`assets/js/stats.js`) con los valores de R/SciPy/statsmodels sobre `ess11_es.csv` (χ², binomial, Welch, ANOVA de uno y dos factores, interacción, Yates y correlación). El flujo de GitHub Actions ejecuta esta prueba antes de cada despliegue.
 
 ## Despliegue en GitHub Pages
 
@@ -98,7 +99,7 @@ El flujo `.github/workflows/pages.yml` publica el sitio estático en cada *push*
 
 ## Licencias
 
-Código: MIT (`LICENSE`). Datos: condiciones propias en `data/README.md` (el subconjunto ESS es CC BY-NC-SA 4.0, uso no comercial; `seg.df` es material docente del libro de Chapman y Feit).
+Código: MIT (`LICENSE`). Datos: condiciones propias en `data/README.md` (el subconjunto ESS es CC BY-NC-SA 4.0, uso no comercial).
 
 ## Referencias
 

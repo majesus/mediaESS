@@ -1,28 +1,28 @@
-# Guía de práctica · Capítulo 6 con la consola mediaESS
+# Guía de práctica · Contrastes del capítulo 6 con la consola mediaESS
 
-Objetivo: reproducir en el navegador los contrastes del módulo `Chapter6-ChapmanFeit.html` sobre `seg.df` y comprobar cada resultado con el código de R que la consola genera. Para cada prueba, redacte las tres lecturas del capítulo: **evidencia** (¿es compatible con el azar?), **tamaño** (¿cuánto difiere?) y **relevancia** (¿qué decisión?).
+Objetivo: reproducir en el navegador, con el conjunto de datos **ESS ronda 11 · España**, los contrastes del módulo `Chapter6-ChapmanFeit.html` (Chapman y Feit, 2019) y comprobar cada resultado con el código de R que la consola genera. Para cada prueba, redacte las tres lecturas del capítulo: **evidencia** (¿es compatible con el azar?), **tamaño** (¿cuánto difiere?) y **relevancia** (¿qué decisión?).
 
-Seleccione el conjunto de datos `seg.df` y utilice las pestañas de la consola. La pestaña **00 Asistente** elige el contraste según el tipo de las variables (categórica × numérica: *t* o ANOVA, sin agrupar la numérica); las demás pestañas fijan la prueba.
+La consola abre por defecto el conjunto ESS. La pestaña **Automática** elige el contraste según el tipo de las variables (categórica × numérica: *t* o ANOVA, sin agrupar la numérica); en modo **Manual** las pestañas fijan la prueba.
 
 | Pestaña | Configuración | Resultado esperado |
 |---|---|---|
-| 01 Chi-cuadrado | Filas `Segment`, columnas `subscribe` | X² = 9,32; gl = 3; p = 0,025 |
-| 01 Chi-cuadrado | Filas `Segment`, columnas `ownHome` (ejercicio 1) | X² = 45,5; gl = 3; p < 0,001 |
-| 01 Chi-cuadrado | Filas `ownHome`, columnas `subscribe`, con y sin Yates | Compare ambos valores de X² |
-| 02 Binomial | `subscribe`, nivel `subYes`, p₀ = 0,10 | 40/300; p = 0,066; IC 9,7 %–17,7 % |
-| 02 Binomial | Cambie p₀ a 0,12 y a 0,15 | ¿Cuándo deja de rechazarse H₀? |
-| 03 t | `income` según `ownHome` | t = −3,27; gl = 285; p = 0,0012 |
-| 04 ANOVA | `income` según `Segment` | F = 81,8; 5 de 6 pares significativos |
-| 05 Dos factores | `income`; A = `Segment`; B = `ownHome` | `ownHome` tras `Segment`: F = 0,31; p = 0,58 |
-| 05 Dos factores | Active la interacción | `Segment:ownHome`: p = 0,76 |
-| 06 Correlación | `age` × `income` | r = 0,51; p < 0,001 |
+| 01 Chi-cuadrado | Filas `fuma`, columnas `edad_t` | X² = 46,48; gl = 4; p < 0,001 |
+| 01 Chi-cuadrado | Filas `sexo`, columnas `fuma`, con y sin Yates | X² = 23,66 sin corrección y 23,12 con Yates; p < 0,001 |
+| 02 Binomial | `fuma`, nivel `Sí`, p₀ = 0,25 | 408/1.843 (22,1 %); p = 0,0043; IC 20,3 %–24,1 % |
+| 02 Binomial | Cambie p₀ a 0,20 y a 0,22 | p = 0,023 y p = 0,89: ¿en qué valor deja de rechazarse H₀? |
+| 03 t | `likrisk` según `sexo` (Welch) | t = −5,85; gl = 1.801; p < 0,001; d de Cohen ≈ −0,27 |
+| 04 ANOVA | `i_fun` según `edad_t` | F = 48,4; η² ≈ 0,096; 9 de 10 pares significativos (Bonferroni) |
+| 05 Dos factores | `i_fun`; A = `edad_t`; B = `sexo` | `edad_t`: F = 48,4; `sexo` tras `edad_t`: F = 0,03; p = 0,87 |
+| 05 Dos factores | Active la interacción | `edad_t:sexo`: p = 0,45 |
+| 06 Correlación | `edad` × `netustm` | r = −0,39; p < 0,001; n = 1.480 |
 
 ## Ejercicios
 
-1. Con `kids` (numérica con pocos valores) como factor, ¿difiere el ingreso entre clientes con hijos y sin hijos? Después, controle `Segment`: ¿se mantiene el efecto?
-2. ¿Difiere la proporción de propietarios entre segmentos? Relacione el resultado con el espejismo del módulo 06.
-3. Repita el análisis de la pestaña 03 en el conjunto ESS (`likrisk` según `sexo`) y comente el tamaño del efecto (d de Cohen).
-4. En ESS, ¿qué variable observable (sexo, edad, estudios, ingresos) discrimina mejor la «apertura al cambio» (`v_ape`)? Justifique con η² y con las comparaciones por pares.
-5. Cargue su propio CSV con «Subir mi CSV» y aplique el contraste que corresponda al tipo de sus variables.
+1. En la pestaña 01, ¿difiere la proporción de fumadores entre niveles de estudios? Compare el resultado con el obtenido por edad y comente el tamaño del efecto (V de Cramér).
+2. En la pestaña 02, ¿para qué valores de p₀ no se rechaza que la proporción de fumadores sea la poblacional? Relacione la amplitud del IC con el tamaño muestral.
+3. En la pestaña 03, repita el contraste con `sexo` y `v_ape` (apertura al cambio): ¿qué concluye? Justifique con evidencia, tamaño y relevancia.
+4. En la pestaña 04, ¿qué variable observable (sexo, edad, estudios, ingresos) discrimina mejor la «apertura al cambio» (`v_ape`)? Justifique con η² y con las comparaciones por pares de Bonferroni.
+5. En la pestaña 05, ¿sigue importando `sexo` para `i_fun` una vez controlada la edad? Relacione la respuesta con el espejismo del módulo 06.
+6. Cargue su propio CSV con «Subir mi CSV» (por ejemplo, el conjunto `seg.df` que acompaña al libro de Chapman y Feit, que puede obtener del sitio del libro) y aplique el contraste que corresponda al tipo de sus variables.
 
-Compruebe siempre el resultado en R con el código que ofrece la consola (botón **Copiar**).
+Compruebe siempre el resultado en R con el código que ofrece la consola (botón **Copiar**), tras `ess <- read.csv("data/ess11_es.csv", na.strings = "NA")`.
