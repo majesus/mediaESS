@@ -1,0 +1,518 @@
+/* mediaESS · interfaz de la consola (sin dependencias; usa window.Stats) */
+(function () {
+  'use strict';
+  var S = window.Stats;
+  var RED = '#C8102E', GOLD = '#D69E2E', SLATE = '#3F4A5A', DARK = '#1A1A1A';
+  var PALETTE = [RED, SLATE, GOLD, DARK, '#7A8B99', '#8B0B1F'];
+  var W = 600, H = 340;
+
+  var DATASETS = [
+    { id: 'seg_df', name: 'seg.df · 300 clientes (Chapman y Feit, cap. 5-6)', csv: 'data/seg_df.csv', dic: 'data/seg_df_diccionario.json',
+      src: 'Fuente: Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer; datos simulados del sitio del libro (<code>rintro-chapter5.csv</code>). Contrastes bilaterales, α = 0,05.',
+      def: { chi: { x: 'Segment', y: 'subscribe' }, bin: { v: 'subscribe', lv: 'subYes', p0: 0.10 }, t: { y: 'income', x: 'ownHome' }, anova: { y: 'income', x: 'Segment' }, two: { y: 'income', a: 'Segment', b: 'ownHome' }, cor: { x: 'age', y: 'income' } } },
+    { id: 'ess11_es', name: 'ESS ronda 11 · España (n = 1.844)', csv: 'data/ess11_es.csv', dic: 'data/ess11_es_diccionario.json',
+      src: 'Fuente: European Social Survey ERIC (2025), ESS11 – integrated file, edition 4.1, España; subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11, edition 4.1». Datos con licencia CC BY-NC-SA 4.0 (uso no comercial). Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
+      def: { chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
+  ];
+  var TABS = [
+    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
+    { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'two', n: '05', l: 'Dos factores' }, { id: 'cor', n: '06', l: 'Correlación' }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var st = { tab: 'chi', ds: null, meta: DATASETS[0], sel: {}, blobUrl: null };
+
+  // ------------------------------------------------------------------ formato
+  function f(v, d) { return isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'; }
+  function fp(p) { return !isFinite(p) ? '—' : p < 0.001 ? '< 0,001' : f(p, 3); }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function rn(n) { return /^[A-Za-z.][A-Za-z0-9._]*$/.test(n) ? n : '`' + n + '`'; }
+  function rs(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+  function rv(a) { return 'c(' + a.map(rs).join(', ') + ')'; }
+
+  // ------------------------------------------------------------------ lectura de CSV
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '');
+    var first = text.split(/\r?\n/, 1)[0], delim = ',';
+    var cnt = { ',': 0, ';': 0, '\t': 0 };
+    for (var i = 0, q = false; i < first.length; i++) { var c = first[i]; if (c === '"') q = !q; else if (!q && cnt[c] !== undefined) cnt[c]++; }
+    delim = cnt[';'] > cnt[','] ? ';' : (cnt['\t'] > cnt[','] ? '\t' : ',');
+    var rows = [], row = [], cell = '', inq = false;
+    for (i = 0; i < text.length; i++) {
+      c = text[i];
+      if (inq) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inq = false; } else cell += c; }
+      else if (c === '"') inq = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+      else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return { rows: rows, delim: delim };
+  }
+  var NA = { '': 1, 'NA': 1, 'N/A': 1, 'NaN': 1, 'nan': 1, 'null': 1, '.': 1, '-': 1 };
+  function buildDataset(parsed, dic, name) {
+    var rows = parsed.rows, head = rows[0].map(function (h) { return h.trim(); }), n = rows.length - 1, decComma = parsed.delim !== ',';
+    var dmap = {}; if (dic) dic.variables.forEach(function (v) { dmap[v.k] = v; });
+    var cols = [];
+    head.forEach(function (h, j) {
+      var raw = [], numOk = 0, nn = 0, i;
+      for (i = 1; i <= n; i++) { var s = (rows[i][j] === undefined ? '' : rows[i][j]).trim(); if (NA[s]) raw.push(null); else { raw.push(s); nn++; if (/^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) numOk++; } }
+      var d = dmap[h] || {}, isNum = d.type ? d.type === 'num' : (nn > 0 && numOk / nn >= 0.95);
+      var col = { k: h, l: d.l || h, type: isNum ? 'num' : 'cat', unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden: d.type === 'id' };
+      if (isNum) col.v = raw.map(function (s) { if (s === null) return null; var x = parseFloat(decComma ? s.replace(',', '.') : s.replace(',', '.')); return isFinite(x) ? x : null; });
+      else col.v = raw;
+      var u = {}; col.v.forEach(function (x) { if (x !== null) u[x] = 1; }); col.nuniq = Object.keys(u).length;
+      if (!d.type && h.toLowerCase() === 'id' && isNum && col.nuniq === n) col.hidden = true;
+      cols.push(col);
+    });
+    return { name: name, n: n, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
+  }
+
+  // ------------------------------------------------------------------ factores
+  var cache = {};
+  function factorOf(col) {
+    if (cache[col.k]) return cache[col.k];
+    var codes = [], levels, binned = false, code = null, m = {}, i;
+    if (col.type === 'cat') {
+      var present = {}; col.v.forEach(function (x) { if (x !== null) present[x] = 1; });
+      levels = (col.dicLevels || []).filter(function (l) { return present[l]; });
+      Object.keys(present).sort(function (a, b) { return a.localeCompare(b, 'en'); }).forEach(function (l) { if (levels.indexOf(l) < 0) levels.push(l); });
+      levels.forEach(function (l, j) { m[l] = j; });
+      codes = col.v.map(function (x) { return x === null ? null : m[x]; });
+    } else if (col.cut && col.cutLabels) {
+      binned = true; levels = col.cutLabels;
+      codes = col.v.map(function (x) { return x === null ? null : (x < col.cut[0] ? 0 : (x < col.cut[1] ? 1 : 2)); });
+      code = { breaks: [-Infinity, col.cut[0], col.cut[1], Infinity], right: false, labels: levels };
+    } else if (col.nuniq <= 6) {
+      var us = {}; col.v.forEach(function (x) { if (x !== null) us[x] = 1; });
+      var vals = Object.keys(us).map(Number).sort(function (a, b) { return a - b; });
+      levels = vals.map(String); vals.forEach(function (x, j) { m[x] = j; });
+      codes = col.v.map(function (x) { return x === null ? null : m[x]; });
+    } else {
+      binned = true;
+      var s = col.v.filter(function (x) { return x !== null; }).sort(function (a, b) { return a - b; });
+      var q1 = S.quantile(s, 1 / 3), q2 = S.quantile(s, 2 / 3);
+      levels = ['Bajo (≤ ' + f(q1, 2) + ')', 'Medio', 'Alto (> ' + f(q2, 2) + ')'];
+      codes = col.v.map(function (x) { return x === null ? null : (x <= q1 ? 0 : (x <= q2 ? 1 : 2)); });
+      code = { breaks: [-Infinity, q1, q2, Infinity], right: true, labels: levels };
+    }
+    return (cache[col.k] = { codes: codes, levels: levels, binned: binned, code: code, col: col });
+  }
+  function rFactor(fa) { // línea de R que reproduce el factor
+    var c = fa.col, v = 'datos$' + rn(c.k);
+    if (fa.binned) {
+      var b = fa.code.breaks.map(function (x) { return x === -Infinity ? '-Inf' : x === Infinity ? 'Inf' : String(+x.toFixed(6)); }).join(', ');
+      return v + '_f <- cut(' + v + ', breaks = c(' + b + '), right = ' + (fa.code.right ? 'TRUE' : 'FALSE') + ',\n    labels = ' + rv(fa.levels) + ')';
+    }
+    if (c.type === 'cat') return v + ' <- factor(' + v + ', levels = ' + rv(fa.levels) + ')';
+    return v + '_f <- factor(' + v + ')';
+  }
+  function rRef(fa) { return 'datos$' + rn(fa.col.k + (fa.col.type === 'num' ? '_f' : '')); }
+  function fname(fa) { return rn(fa.col.k + (fa.col.type === 'num' ? '_f' : '')); }
+
+  // ------------------------------------------------------------------ listas de variables
+  function visible() { return st.ds.cols.filter(function (c) { return !c.hidden; }); }
+  function anyCols() { return visible().filter(function (c) { return c.type === 'cat' ? c.nuniq >= 2 : c.nuniq >= 2; }); }
+  function facCols() { return visible().filter(function (c) { return c.nuniq >= 2 && (c.type === 'cat' ? c.nuniq <= 30 : c.nuniq <= 6); }); }
+  function numCols() { return visible().filter(function (c) { return c.type === 'num' && c.nuniq > 2; }); }
+  function catOnly() { return visible().filter(function (c) { return c.type === 'cat' && c.nuniq >= 2 && c.nuniq <= 30; }); }
+
+  // ------------------------------------------------------------------ interfaz
+  function init() {
+    $('ds').innerHTML = DATASETS.map(function (d, i) { return '<option value="' + i + '">' + esc(d.name) + '</option>'; }).join('') + '<option value="up" hidden></option>';
+    $('tabs').innerHTML = TABS.map(function (t) { return '<button type="button" data-t="' + t.id + '"><em>' + t.n + '</em>' + esc(t.l) + '</button>'; }).join('');
+    $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.tab = b.getAttribute('data-t'); setDefaults(); renderAll(); });
+    $('ds').addEventListener('change', function () { if ($('ds').value !== 'up') loadBuiltin(DATASETS[+$('ds').value]); });
+    $('file').addEventListener('change', function (e) {
+      var fl = e.target.files[0]; if (!fl) return;
+      var rd = new FileReader();
+      rd.onload = function () { useDataset(buildDataset(parseCSV(rd.result), null, fl.name), { id: 'up', name: fl.name, src: 'Archivo cargado por el usuario (' + esc(fl.name) + '); no se envía a ningún servidor.', def: {} }, rd.result, fl.name); };
+      rd.readAsText(fl, 'utf-8');
+    });
+    $('copy').addEventListener('click', function () {
+      var t = $('rcode').textContent, b = $('copy');
+      function ok() { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1400); }
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () {}); else { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (x) {} document.body.removeChild(ta); }
+    });
+    loadBuiltin(DATASETS[0]);
+  }
+  function loadBuiltin(meta) {
+    $('msg').innerHTML = '';
+    Promise.all([fetch(meta.csv).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }), fetch(meta.dic).then(function (r) { return r.ok ? r.json() : null; })])
+      .then(function (a) { useDataset(buildDataset(parseCSV(a[0]), a[1], meta.name), meta, a[0], meta.csv.split('/').pop(), meta.csv); })
+      .catch(function (e) {
+        $('msg').innerHTML = '<div class="err">No se pudo cargar <code>' + esc(meta.csv) + '</code> (' + esc(e.message) + '). Si abrió el archivo con doble clic (<code>file://</code>), sirva la carpeta con <code>python -m http.server</code> o utilice «Subir mi CSV».</div>';
+      });
+  }
+  function useDataset(ds, meta, text, fname_, href) {
+    cache = {}; st.ds = ds; st.meta = meta; ds.text = text;
+    var sel = $('ds'); if (meta.id === 'up') { var o = sel.querySelector('option[value="up"]'); o.hidden = false; o.textContent = 'Archivo propio · ' + meta.name; sel.value = 'up'; } else sel.value = String(DATASETS.indexOf(meta));
+    if (st.blobUrl) { URL.revokeObjectURL(st.blobUrl); st.blobUrl = null; }
+    var dl = $('dl'); if (href) dl.setAttribute('href', href); else { st.blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); dl.setAttribute('href', st.blobUrl); }
+    dl.setAttribute('download', fname_ || 'datos.csv');
+    var nn = ds.cols.filter(function (c) { return !c.hidden; });
+    $('dsinfo').innerHTML = '<b>' + f(ds.n, 0) + '</b> filas · <b>' + nn.length + '</b> variables (' + nn.filter(function (c) { return c.type === 'num'; }).length + ' numéricas, ' + nn.filter(function (c) { return c.type === 'cat'; }).length + ' categóricas)';
+    $('src').innerHTML = meta.src;
+    renderPreview(); setDefaults(); renderAll();
+  }
+  function renderPreview() {
+    var ds = st.ds, cols = ds.cols, k = Math.min(ds.n, 25), h = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c.k) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    for (var i = 0; i < k; i++) h += '<tr>' + cols.map(function (c) { var v = c.v[i]; return '<td>' + (v === null ? '<span style="opacity:.4">NA</span>' : esc(typeof v === 'number' ? f(v, Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 2) : v)) + '</td>'; }).join('') + '</tr>';
+    $('preview').innerHTML = h + '</tbody></table>';
+  }
+
+  // ------------------------------------------------------------------ selección por defecto
+  function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i].k === k) return k; return list.length ? list[0].k : null; }
+  function setDefaults() {
+    var d = (st.meta.def || {})[st.tab] || {}, s = {};
+    var F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
+    function other(list, not) { for (var i = 0; i < list.length; i++) if (list[i].k !== not) return list[i].k; return list.length ? list[0].k : null; }
+    if (st.tab === 'chi') { s.x = pick(C.length ? C : A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.gof = false; s.yates = true; }
+    else if (st.tab === 'bin') { s.v = pick(C.length ? C : F, d.v); var fa = factorOf(st.ds.byK[s.v]); s.lv = d.lv && fa.levels.indexOf(d.lv) >= 0 ? d.lv : fa.levels[0]; s.p0 = d.p0 !== undefined ? d.p0 : 0.5; s.alt = 'two.sided'; }
+    else if (st.tab === 't') { s.y = pick(N, d.y); s.x = pick(F, d.x); var fl = factorOf(st.ds.byK[s.x]).levels; s.l1 = fl[0]; s.l2 = fl[1]; s.welch = true; }
+    else if (st.tab === 'anova') { s.y = pick(N, d.y); s.x = pick(F, d.x); }
+    else if (st.tab === 'two') { s.y = pick(N, d.y); s.a = pick(F, d.a); s.b = d.b && st.ds.byK[d.b] ? d.b : other(F, s.a); s.inter = true; }
+    else { s.x = pick(N, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(N, s.x); }
+    st.sel = s;
+  }
+
+  function selectHTML(id, label, num, list, val) {
+    return '<div class="ctl"><span><em>' + num + '</em>' + esc(label) + '</span><select data-k="' + id + '">' + list.map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === val ? ' selected' : '') + '>' + esc(c.l === c.k ? c.k : c.l + ' (' + c.k + ')') + '</option>'; }).join('') + '</select></div>';
+  }
+  function levelSelect(id, label, num, levels, val) {
+    return '<div class="ctl"><span><em>' + num + '</em>' + esc(label) + '</span><select data-k="' + id + '">' + levels.map(function (l) { return '<option value="' + esc(l) + '"' + (l === val ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>';
+  }
+  function chk(id, label, on) { return '<label class="chk"><input type="checkbox" data-k="' + id + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>'; }
+
+  function renderControls() {
+    var s = st.sel, h = '', F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
+    if (st.tab === 'chi') {
+      h += selectHTML('x', s.gof ? 'Variable categórica' : 'Filas (X)', '01', C.length ? C : A, s.x);
+      if (!s.gof) h += selectHTML('y', 'Columnas (Y)', '02', A, s.y);
+      h += chk('gof', 'Bondad de ajuste (una sola variable, proporciones iguales)', s.gof);
+      if (!s.gof) h += chk('yates', 'Corrección de Yates en tablas 2 × 2 (como <code>chisq.test</code>)', s.yates);
+      h += '<p class="hint">Las variables numéricas se agrupan en tres categorías (puntos de corte del diccionario o terciles).</p>';
+    } else if (st.tab === 'bin') {
+      var fa = factorOf(st.ds.byK[s.v]);
+      h += selectHTML('v', 'Variable', '01', C.length ? C : F, s.v) + levelSelect('lv', 'Nivel «éxito»', '02', fa.levels, s.lv);
+      h += '<div class="ctl"><span><em>03</em>Proporción de referencia p₀</span><input type="number" data-k="p0" min="0.001" max="0.999" step="0.01" value="' + s.p0 + '"></div>';
+      h += '<div class="ctl"><span><em>04</em>Hipótesis alternativa</span><select data-k="alt"><option value="two.sided"' + (s.alt === 'two.sided' ? ' selected' : '') + '>p ≠ p₀ (bilateral)</option><option value="greater"' + (s.alt === 'greater' ? ' selected' : '') + '>p &gt; p₀</option><option value="less"' + (s.alt === 'less' ? ' selected' : '') + '>p &lt; p₀</option></select></div>';
+      h += '<p class="hint">p₀ es un supuesto del analista (p. ej. 10 % en el cap. 6), no un dato de la muestra.</p>';
+    } else if (st.tab === 't') {
+      var fx = factorOf(st.ds.byK[s.x]);
+      h += selectHTML('y', 'Variable numérica (Y)', '01', N, s.y) + selectHTML('x', 'Grupos (X)', '02', F, s.x);
+      if (fx.levels.length > 2) h += levelSelect('l1', 'Grupo 1', '03', fx.levels, s.l1) + levelSelect('l2', 'Grupo 2', '04', fx.levels, s.l2);
+      h += chk('welch', 'Varianzas desiguales (Welch, valor por defecto de R)', s.welch);
+    } else if (st.tab === 'anova') {
+      h += selectHTML('y', 'Variable numérica (Y)', '01', N, s.y) + selectHTML('x', 'Factor (X)', '02', F, s.x) + '<p class="hint">Comparaciones por pares con corrección de Bonferroni y varianza común (<code>pairwise.t.test</code>).</p>';
+    } else if (st.tab === 'two') {
+      h += selectHTML('y', 'Variable numérica (Y)', '01', N, s.y) + selectHTML('a', 'Factor A (se evalúa primero)', '02', F, s.a) + selectHTML('b', 'Factor B (se evalúa tras A)', '03', F, s.b);
+      h += chk('inter', 'Incluir la interacción A:B', s.inter) + '<p class="hint">En <code>anova()</code> el orden importa: cada término se evalúa después de los anteriores (sumas de cuadrados secuenciales).</p>';
+    } else {
+      h += selectHTML('x', 'Variable X', '01', N, s.x) + selectHTML('y', 'Variable Y', '02', N, s.y);
+    }
+    $('controls').innerHTML = h;
+  }
+  $('controls').addEventListener('change', function (e) {
+    var el = e.target, k = el.getAttribute('data-k'); if (!k) return;
+    var v = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) : el.value), s = st.sel;
+    s[k] = v;
+    if (k === 'v') { var fa = factorOf(st.ds.byK[v]); s.lv = fa.levels[0]; }
+    if (k === 'x' && st.tab === 't') { var fl = factorOf(st.ds.byK[v]).levels; s.l1 = fl[0]; s.l2 = fl[1]; }
+    if (st.tab === 'two' && (k === 'a' || k === 'b') && s.a === s.b) { var F = facCols(); for (var i = 0; i < F.length; i++) if (F[i].k !== s[k]) { s[k === 'a' ? 'b' : 'a'] = F[i].k; break; } }
+    renderAll();
+  });
+
+  // ------------------------------------------------------------------ gráficos SVG
+  function txt(x, y, s, o) {
+    o = o || {};
+    return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '"' + (o.a ? ' text-anchor="' + o.a + '"' : '') + ' font-size="' + (o.s || 11) + '" font-weight="' + (o.w || 600) + '" fill="' + (o.c || DARK) + '"' + (o.op ? ' fill-opacity="' + o.op + '"' : '') + ' font-family="Inter, Arial, sans-serif">' + esc(s) + '</text>';
+  }
+  function ticks(lo, hi, n) { var span = hi - lo || 1, stp = Math.pow(10, Math.floor(Math.log10(span / n))), e = span / n / stp; stp *= e >= 5 ? 5 : e >= 2 ? 2 : 1; var out = []; for (var v = Math.ceil(lo / stp) * stp; v <= hi + 1e-9; v += stp) out.push(+v.toFixed(8)); return out; }
+  function tf(v, span) { return f(v, span >= 20 ? 0 : span >= 2 ? 1 : 2); }
+
+  function chartMeans(labels, groups, gm, note) {
+    var L = 150, R = 74, T = 30, B = 40, pw = W - L - R, rowH = Math.min(54, (H - T - B) / labels.length), lo = Infinity, hi = -Infinity;
+    groups.forEach(function (g) { lo = Math.min(lo, g.ci[0], g.m); hi = Math.max(hi, g.ci[1], g.m); });
+    var pad = (hi - lo) * 0.12 || 0.5; lo -= pad; hi += pad;
+    var X0 = function (v) { return L + (v - lo) / (hi - lo) * pw; }, s = '', yEnd = T + rowH * labels.length, tk = ticks(lo, hi, 5);
+    tk.forEach(function (v) { var x = X0(v); s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + yEnd + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(x, yEnd + 15, tf(v, hi - lo), { a: 'middle', s: 10, op: .6 }); });
+    if (isFinite(gm)) { var xg = X0(gm); s += '<line x1="' + xg.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xg.toFixed(1) + '" y2="' + yEnd + '" stroke="' + DARK + '" stroke-dasharray="4 4" stroke-opacity=".55"/>' + txt(xg, T - 10, 'media global ' + f(gm, 2), { a: 'middle', s: 9.5, op: .7, w: 700 }); }
+    var best = 0, worst = 0; groups.forEach(function (g, i) { if (g.m > groups[best].m) best = i; if (g.m < groups[worst].m) worst = i; });
+    groups.forEach(function (g, i) {
+      var y = T + rowH * (i + .5), c = i === best ? RED : (i === worst ? SLATE : DARK);
+      if (i % 2 === 0) s += '<rect x="0" y="' + (y - rowH / 2).toFixed(1) + '" width="' + W + '" height="' + rowH.toFixed(1) + '" fill="#F5F0E8" fill-opacity=".55"/>';
+      s += txt(L - 12, y - 1, labels[i].length > 22 ? labels[i].slice(0, 21) + '…' : labels[i], { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + 12, 'n = ' + f(g.n, 0), { a: 'end', s: 9.5, op: .55 });
+      s += '<line x1="' + X0(g.ci[0]).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + X0(g.ci[1]).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + c + '" stroke-width="3" stroke-linecap="round" stroke-opacity=".55"/>';
+      s += '<circle cx="' + X0(g.m).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="7" fill="' + c + '"/>' + txt(W - R + 10, y + 4, f(g.m, Math.abs(g.m) >= 100 ? 0 : 2), { s: 13, w: 800, c: c });
+    });
+    return s + txt(L, H - 8, note || 'Media e IC 95 %', { s: 9.5, op: .6, w: 700 });
+  }
+  function chartStack(rowsL, tab, colsL, res) {
+    var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = Math.min(50, (H - T - B) / n), cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
+    var s = '', lx = L;
+    colsL.forEach(function (c, j) { if (lx > W - 60) return; s += '<rect x="' + lx + '" y="8" width="11" height="11" fill="' + cols[j % cols.length] + '" fill-opacity=".85"/>' + txt(lx + 15, 17.5, c.length > 24 ? c.slice(0, 23) + '…' : c, { s: 10, w: 700 }); lx += 30 + Math.min(c.length, 24) * 5.6; });
+    var tot = colsL.map(function (_, j) { var a = 0; tab.forEach(function (r) { a += r[j]; }); return a; }), all = tab.concat([tot]), labs = rowsL.concat(['Total']);
+    all.forEach(function (r, i) {
+      var y = T + rowH * i, sm = S.sum(r), x = L, h = rowH * .62;
+      if (i === all.length - 1) s += '<line x1="' + L + '" y1="' + (y - 4) + '" x2="' + (W - R) + '" y2="' + (y - 4) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
+      s += txt(L - 12, y + h / 2 - 1, labs[i].length > 22 ? labs[i].slice(0, 21) + '…' : labs[i], { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + h / 2 + 12, 'n = ' + f(sm, 0), { a: 'end', s: 9.5, op: .55 });
+      r.forEach(function (v, j) {
+        var w = sm ? v / sm * pw : 0, z = i < res.length ? res[i][j] : 0, c = cols[j % cols.length];
+        s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(0, w - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + c + '" fill-opacity="' + (i === all.length - 1 ? .45 : .85) + '"/>';
+        if (w > 34) s += txt(x + w / 2, y + h / 2 + 4, f(v / sm * 100, 0) + ' %', { a: 'middle', s: 11, w: 800, c: c === GOLD ? DARK : '#fff' });
+        if (Math.abs(z) > 1.96 && w > 14) s += txt(x + w / 2, y + h + 11, z > 0 ? '▲' : '▼', { a: 'middle', s: 10, w: 800, c: z > 0 ? RED : SLATE });
+        x += w;
+      });
+    });
+    return s + txt(L, H - 8, '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
+  }
+  function chartBinom(n, p0, x, alt) {
+    var L = 46, R = 16, T = 22, B = 44, pw = W - L - R, ph = H - T - B, sd = Math.sqrt(n * p0 * (1 - p0)), m = n * p0;
+    var a = Math.max(0, Math.floor(Math.min(m - 4.2 * sd, x - 2 * sd - 2))), b = Math.min(n, Math.ceil(Math.max(m + 4.2 * sd, x + 2 * sd + 2)));
+    var pmf = [], mx = 0, d0 = S.dbinom(x, n, p0), k;
+    for (k = a; k <= b; k++) { var p = S.dbinom(k, n, p0); pmf.push(p); mx = Math.max(mx, p); }
+    var bw = pw / (b - a + 1), s = '';
+    var inTail = function (k2) { var d = S.dbinom(k2, n, p0); return alt === 'greater' ? k2 >= x : alt === 'less' ? k2 <= x : d <= d0 * (1 + 1e-7); };
+    pmf.forEach(function (p, i) { var k2 = a + i, h = p / mx * ph; s += '<rect x="' + (L + i * bw).toFixed(1) + '" y="' + (T + ph - h).toFixed(1) + '" width="' + Math.max(.6, bw - (bw > 4 ? 1 : .2)).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (inTail(k2) ? RED : SLATE) + '" fill-opacity="' + (inTail(k2) ? .85 : .45) + '"/>'; });
+    ticks(a, b, 8).forEach(function (v) { s += txt(L + (v - a + .5) * bw, T + ph + 15, f(v, 0), { a: 'middle', s: 10, op: .6 }); });
+    var xo = L + (x - a + .5) * bw; s += '<line x1="' + xo.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xo.toFixed(1) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="2"/>' + txt(xo, T - 9, 'observado: ' + x, { a: 'middle', s: 10.5, w: 800 });
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
+    return s + txt(L, H - 8, 'Distribución B(n = ' + n + ', p₀ = ' + f(p0, 3) + ') bajo H₀ · en rojo: resultados al menos tan extremos que el observado (p)', { s: 9.5, op: .6, w: 700 });
+  }
+  function chartScatter(xs, ys, cr, xl, yl) {
+    var L = 58, R = 16, T = 16, B = 42, pw = W - L - R, ph = H - T - B;
+    var xlo = Math.min.apply(null, xs), xhi = Math.max.apply(null, xs), ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys);
+    var py = (yhi - ylo) * .04 || 1, px = (xhi - xlo) * .02 || 1; ylo -= py; yhi += py; xlo -= px; xhi += px;
+    var X0 = function (v) { return L + (v - xlo) / (xhi - xlo) * pw; }, Y0 = function (v) { return T + ph - (v - ylo) / (yhi - ylo) * ph; }, s = '';
+    ticks(ylo, yhi, 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(L - 6, y + 3.5, tf(v, yhi - ylo), { a: 'end', s: 10, op: .6 }); });
+    ticks(xlo, xhi, 7).forEach(function (v) { s += txt(X0(v), T + ph + 15, tf(v, xhi - xlo), { a: 'middle', s: 10, op: .6 }); });
+    var step = Math.max(1, Math.floor(xs.length / 900)); for (var i = 0; i < xs.length; i += step) s += '<circle cx="' + X0(xs[i]).toFixed(1) + '" cy="' + Y0(ys[i]).toFixed(1) + '" r="2.6" fill="' + RED + '" fill-opacity=".28"/>';
+    s += '<line x1="' + X0(xlo).toFixed(1) + '" y1="' + Y0(cr.a + cr.b * xlo).toFixed(1) + '" x2="' + X0(xhi).toFixed(1) + '" y2="' + Y0(cr.a + cr.b * xhi).toFixed(1) + '" stroke="' + DARK + '" stroke-width="2" stroke-dasharray="6 4"/>';
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
+    return s + txt(L, H - 8, 'X: ' + xl + ' · Y: ' + yl + ' · línea: recta de regresión por mínimos cuadrados', { s: 9.5, op: .6, w: 700 });
+  }
+  function chartInteraction(aL, bL, M, ylab) {
+    var L = 58, R = 120, T = 18, B = 46, pw = W - L - R, ph = H - T - B, lo = Infinity, hi = -Infinity;
+    M.forEach(function (r) { r.forEach(function (c) { if (c && c.n) { lo = Math.min(lo, c.m); hi = Math.max(hi, c.m); } }); });
+    var pad = (hi - lo) * .15 || 1; lo -= pad; hi += pad;
+    var X0 = function (i) { return L + (aL.length === 1 ? pw / 2 : i / (aL.length - 1) * pw); }, Y0 = function (v) { return T + ph - (v - lo) / (hi - lo) * ph; }, s = '';
+    ticks(lo, hi, 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(L - 6, y + 3.5, tf(v, hi - lo), { a: 'end', s: 10, op: .6 }); });
+    aL.forEach(function (l, i) { s += txt(X0(i), T + ph + 16, l.length > 14 ? l.slice(0, 13) + '…' : l, { a: 'middle', s: 10.5, w: 700 }); });
+    bL.forEach(function (l, j) {
+      var c = PALETTE[j % PALETTE.length], pts = [];
+      M[j].forEach(function (cell, i) { if (cell && cell.n) pts.push([X0(i), Y0(cell.m)]); });
+      s += '<polyline fill="none" stroke="' + c + '" stroke-width="2.4" points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>';
+      pts.forEach(function (p) { s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4.5" fill="' + c + '"/>'; });
+      s += '<rect x="' + (W - R + 14) + '" y="' + (T + 6 + j * 18) + '" width="11" height="11" fill="' + c + '"/>' + txt(W - R + 30, T + 15.5 + j * 18, l.length > 12 ? l.slice(0, 11) + '…' : l, { s: 10.5, w: 700 });
+    });
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
+    return s + txt(L, H - 8, 'Media de «' + ylab + '» por cruce de grupos · líneas no paralelas sugieren interacción', { s: 9.5, op: .6, w: 700 });
+  }
+
+  // ------------------------------------------------------------------ textos de lectura
+  function relevance(p, eff, what) {
+    if (p >= .05) return 'No hay evidencia suficiente para actuar sobre ' + what + '. Antes de concluir que «no hay diferencia», recuerde que una muestra pequeña puede no detectarla: no significativo no equivale a igual.';
+    if (eff === 'despreciable' || eff === 'pequeño') return 'La diferencia es estadísticamente detectable pero ' + (eff === 'despreciable' ? 'mínima' : 'pequeña') + ': valore si compensa el coste de actuar sobre ' + what + ' antes de tomar una decisión.';
+    return 'La diferencia es detectable y de magnitud ' + eff + ': ' + what + ' es una base razonable para decidir, siempre que sea accionable y no responda a una variable de confusión.';
+  }
+  function vd(p, yes, no) { return p < .05 ? yes + ' (p < 0,05)' : no; }
+  function dupes(cols) { var idx = []; for (var i = 0; i < cols[0].length; i++) { var ok = true; for (var j = 0; j < cols.length; j++) if (cols[j][i] === null || cols[j][i] === undefined) { ok = false; break; } if (ok) idx.push(i); } return idx; }
+  function head() { var path = st.meta.csv || ('data/' + st.meta.name); return 'datos <- read.csv(' + rs(path) + ', stringsAsFactors = FALSE)\n'; }
+
+  // ------------------------------------------------------------------ cálculos por pestaña
+  var calc = {};
+
+  calc.chi = function (s) {
+    var cx = st.ds.byK[s.x], fx = factorOf(cx), o = { tree: 'chi' }, code = head(), tab, rl, cl, i;
+    if (s.gof) {
+      var cnt = fx.levels.map(function () { return 0; }), n = 0; fx.codes.forEach(function (c) { if (c !== null) { cnt[c]++; n++; } });
+      var g = S.chisqGof(cnt);
+      o.test = 'χ² de bondad de ajuste'; o.why = '1 variable categórica · proporciones iguales'; o.p = g.p; o.n = n;
+      o.stats = [['χ² (gl ' + g.df + ')', f(g.stat, 2)], ['celdas E < 5', g.low], ['n', f(n, 0)]];
+      var T0 = fx.levels.map(function (l, j) { return [cnt[j]]; });
+      o.svg = chartStack(['Observado'], [cnt], fx.levels, [g.res.map(function (z) { return z; })]); o.cap = cx.l + ' · distribución observada';
+      o.verdict = vd(g.p, 'Se rechaza H₀: las categorías no son equiprobables', 'No se rechaza H₀: compatible con proporciones iguales');
+      o.three = [['Evidencia', 'χ² = ' + f(g.stat, 2) + ', gl = ' + g.df + ', p ' + (g.p < .001 ? '< 0,001' : '= ' + f(g.p, 3)) + '.'], ['Tamaño', 'Frecuencias observadas: ' + fx.levels.map(function (l, j) { return l + ' ' + cnt[j] + ' (' + f(cnt[j] / n * 100, 1) + ' %)'; }).join(' · ') + '.'], ['Relevancia', g.p < .05 ? 'La distribución no es uniforme; compare con la composición esperada antes de interpretar.' : 'No hay evidencia de desequilibrio; la muestra es compatible con una distribución uniforme.']];
+      o.post = ''; code += (fx.binned ? rFactor(fx) + '\n' : rFactor(fx) + '\n') + 'chisq.test(table(' + rRef(fx) + '))';
+      return finish(o, code);
+    }
+    var cy = st.ds.byK[s.y], fy = factorOf(cy);
+    var idx = dupes([fx.codes, fy.codes]); tab = fx.levels.map(function () { return fy.levels.map(function () { return 0; }); });
+    idx.forEach(function (j) { tab[fx.codes[j]][fy.codes[j]]++; });
+    rl = []; var tb = []; tab.forEach(function (r, j) { if (S.sum(r) > 0) { rl.push(fx.levels[j]); tb.push(r); } });
+    var keepC = fy.levels.map(function (_, j) { return tb.some(function (r) { return r[j] > 0; }); }); cl = fy.levels.filter(function (_, j) { return keepC[j]; });
+    tb = tb.map(function (r) { return r.filter(function (_, j) { return keepC[j]; }); });
+    if (rl.length < 2 || cl.length < 2) return err('La tabla de contingencia necesita al menos dos filas y dos columnas con datos.');
+    var c = S.chisqTest(tb, s.yates), eff = S.magnitude(c.V, [.1, .2, .3]);
+    o.test = c.yates ? 'χ² de independencia (Yates)' : 'χ² de independencia'; o.why = 'X categórica · Y categórica'; o.p = c.p; o.n = c.N;
+    o.treeRow = rl.length === 2 && cl.length === 2 ? 1 : 2;
+    o.stats = [['χ² (gl ' + c.df + ')', f(c.stat, 2)], ['V de Cramér', f(c.V, 3)], ['celdas E < 5', c.low + ' / ' + c.cells]];
+    o.svg = chartStack(rl, tb, cl, c.stdres); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
+    var bi = 0, bj = 0; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { if (z > c.stdres[bi][bj]) { bi = a; bj = b; } }); });
+    o.verdict = vd(c.p, 'Se rechaza H₀: hay asociación', 'No se rechaza H₀: sin evidencia de asociación');
+    o.three = [['Evidencia', 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)) + (c.low ? '. Atención: ' + c.low + ' celdas con frecuencia esperada < 5; el contraste puede no ser fiable.' : '.')],
+      ['Tamaño', 'V de Cramér = ' + f(c.V, 2) + ' (efecto ' + eff + '). Mayor exceso sobre lo esperado: «' + rl[bi] + '» en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % de la fila frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total).'],
+      ['Relevancia', relevance(c.p, eff, 'la segmentación por «' + cx.l + '»')]];
+    var cells = []; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { cells.push({ a: a, b: b, z: z }); }); });
+    cells.sort(function (u, v) { return Math.abs(v.z) - Math.abs(u.z); });
+    o.post = '<table class="res"><thead><tr><th>Celda mayor desviación</th><th class="r">Obs.</th><th class="r">Esp.</th><th class="r">z</th></tr></thead><tbody>' + cells.slice(0, 6).map(function (q) { return '<tr><td>' + esc(rl[q.a]) + ' · ' + esc(cl[q.b]) + '</td><td class="r">' + tb[q.a][q.b] + '</td><td class="r">' + f(c.E[q.a][q.b], 1) + '</td><td class="r ' + (Math.abs(q.z) > 1.96 ? 's' : '') + '" style="' + (Math.abs(q.z) > 1.96 ? 'color:var(--accent);font-weight:800' : '') + '">' + f(q.z, 1) + '</td></tr>'; }).join('') + '</tbody></table>';
+    code += (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\ntabla <- table(' + rRef(fy) + ', ' + rRef(fx) + ')\ntabla\nchisq.test(tabla' + (c.yates ? '' : (rl.length === 2 && cl.length === 2 ? ', correct = FALSE' : '')) + ')\nchisq.test(tabla)$stdres   # residuos tipificados';
+    if (rl.length === 2 && cl.length === 2) code = code.replace('chisq.test(tabla)$stdres', 'chisq.test(tabla, correct = FALSE)$stdres');
+    return finish(o, code);
+  };
+
+  calc.bin = function (s) {
+    var cv = st.ds.byK[s.v], fv = factorOf(cv), li = fv.levels.indexOf(s.lv), x = 0, n = 0;
+    if (!(s.p0 > 0 && s.p0 < 1)) return err('La proporción de referencia p₀ debe estar entre 0 y 1.');
+    fv.codes.forEach(function (c) { if (c !== null) { n++; if (c === li) x++; } });
+    var b = S.binomTest(x, n, s.p0, s.alt), eff = S.magnitude(b.h, [.2, .5, .8]), o = { tree: 'bin', n: n };
+    o.test = 'Prueba binomial exacta'; o.why = '1 proporción · frente a un valor de referencia'; o.p = b.p;
+    o.stats = [['éxitos / n', f(x, 0) + ' / ' + f(n, 0)], ['proporción', f(b.est * 100, 1) + ' %'], ['IC 95 %', f(b.ci[0] * 100, 1) + '–' + f(b.ci[1] * 100, 1) + ' %']];
+    o.svg = chartBinom(n, s.p0, x, s.alt); o.cap = cv.l + ' = «' + s.lv + '» frente a p₀ = ' + f(s.p0 * 100, 1) + ' %';
+    var inCI = s.p0 >= b.ci[0] && s.p0 <= b.ci[1];
+    o.verdict = vd(b.p, 'Se rechaza H₀: la proporción difiere de p₀', 'No se rechaza H₀: compatible con p₀ = ' + f(s.p0 * 100, 1) + ' %');
+    o.three = [['Evidencia', x + ' de ' + n + ' casos (' + f(b.est * 100, 1) + ' %); p exacto ' + (b.p < .001 ? '< 0,001' : '= ' + f(b.p, 3)) + '. El IC 95 % de Clopper-Pearson (' + f(b.ci[0] * 100, 1) + ' %–' + f(b.ci[1] * 100, 1) + ' %) ' + (inCI ? 'incluye' : 'no incluye') + ' p₀.'],
+      ['Tamaño', 'Diferencia de ' + f((b.est - s.p0) * 100, 1) + ' puntos porcentuales respecto de p₀ (h de Cohen = ' + f(b.h, 2) + ', efecto ' + eff + ').'],
+      ['Relevancia', b.p >= .05 ? 'Resultado no concluyente: el intervalo es amplio. Con más casos la prueba tendría más potencia para detectar una desviación de este tamaño.' : 'La proporción real difiere de la referencia: revise si p₀ era un supuesto razonable y si la desviación tiene consecuencias comerciales.']];
+    o.post = '';
+    var code = head() + rFactor(fv) + '\nx <- sum(' + rRef(fv) + ' == ' + rs(s.lv) + ', na.rm = TRUE)\nn <- sum(!is.na(' + rRef(fv) + '))\nbinom.test(x, n, p = ' + s.p0 + (s.alt !== 'two.sided' ? ', alternative = ' + rs(s.alt) : '') + ')';
+    return finish(o, code);
+  };
+
+  function groupsOf(ycol, fx, levels) { // levels: índices de nivel
+    return levels.map(function (lv) { var a = []; for (var i = 0; i < ycol.v.length; i++) if (fx.codes[i] === lv && ycol.v[i] !== null) a.push(ycol.v[i]); return a; });
+  }
+
+  calc.t = function (s) {
+    var cy = st.ds.byK[s.y], cx = st.ds.byK[s.x], fx = factorOf(cx), i1 = fx.levels.indexOf(s.l1), i2 = fx.levels.indexOf(s.l2);
+    if (i1 < 0 || i2 < 0 || i1 === i2) return err('Elija dos grupos distintos.');
+    var gs = groupsOf(cy, fx, [i1, i2]);
+    if (gs[0].length < 2 || gs[1].length < 2) return err('Cada grupo necesita al menos dos observaciones.');
+    var t = S.tTest(gs[0], gs[1], !s.welch), eff = S.magnitude(t.d, [.2, .5, .8]), o = { tree: 't', n: gs[0].length + gs[1].length };
+    o.test = s.welch ? 't de Student (Welch)' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
+    o.stats = [['t (gl ' + f(t.df, 1) + ')', f(t.t, 3)], ['d de Cohen', f(t.d, 2)], ['Δ medias', f(t.diff, 2)]];
+    var gi = t.g.map(function (g) { var h = S.qt(.975, g.n - 1) * g.sd / Math.sqrt(g.n); return { n: g.n, m: g.m, ci: [g.m - h, g.m + h] }; });
+    var all = gs[0].concat(gs[1]);
+    o.svg = chartMeans([s.l1, s.l2], gi, S.mean(all), 'Media e IC 95 % de cada grupo'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
+    o.verdict = vd(t.p, 'Se rechaza H₀: las medias difieren', 'No se rechaza H₀: sin evidencia de diferencia');
+    o.three = [['Evidencia', 't = ' + f(t.t, 2) + ', gl = ' + f(t.df, 1) + ', p ' + (t.p < .001 ? '< 0,001' : '= ' + f(t.p, 4)) + '. IC 95 % de la diferencia (' + s.l1 + ' − ' + s.l2 + '): ' + f(t.ci[0], 2) + ' a ' + f(t.ci[1], 2) + '.'],
+      ['Tamaño', s.l1 + ': ' + f(t.g[0].m, 2) + ' · ' + s.l2 + ': ' + f(t.g[1].m, 2) + '; diferencia ' + f(t.diff, 2) + (cy.unit ? ' ' + cy.unit : '') + ', d = ' + f(t.d, 2) + ' (efecto ' + eff + ').'],
+      ['Relevancia', relevance(t.p, eff, '«' + cx.l + '»') + ' Compruebe además que otra variable no explique la diferencia (cap. 6, módulo 06).']];
+    o.post = '';
+    var code = head() + rFactor(fx) + '\nt.test(' + rn(cy.k) + ' ~ ' + fname(fx) + ',\n       data = droplevels(subset(datos, ' + fname(fx) + ' %in% ' + rv([s.l1, s.l2]) + ')),\n       var.equal = ' + (s.welch ? 'FALSE' : 'TRUE') + ')   # diferencia = media(' + s.l1 + ') − media(' + s.l2 + ')';
+    return finish(o, code);
+  };
+
+  calc.anova = function (s) {
+    var cy = st.ds.byK[s.y], cx = st.ds.byK[s.x], fx = factorOf(cx), idx = [], i, gs = [], labs = [];
+    var all = fx.levels.map(function (_, j) { return j; }); var raw = groupsOf(cy, fx, all);
+    raw.forEach(function (g, j) { if (g.length > 1) { gs.push(g); labs.push(fx.levels[j]); } });
+    if (gs.length < 2) return err('Se necesitan al menos dos grupos con más de una observación.');
+    var a = S.anovaOneWay(gs), eff = S.magnitude(a.eta2, [.01, .06, .14]), o = { tree: 'anova', n: gs.reduce(function (z, g) { return z + g.length; }, 0) };
+    o.test = 'ANOVA de un factor'; o.why = 'X ≥ 3 grupos · Y numérica'; if (gs.length === 2) o.why = 'X 2 grupos · Y numérica (F = t²)'; o.p = a.p;
+    o.stats = [['F (' + a.d1 + '; ' + a.d2 + ')', f(a.F, 2)], ['η²', f(a.eta2, 3)], ['pares sig.', a.pairs.filter(function (q) { return q.pb < .05; }).length + ' / ' + a.m]];
+    o.svg = chartMeans(labs, a.st, a.gm, 'Media e IC 95 % (varianza residual común)'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
+    var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
+    o.verdict = vd(a.p, 'Se rechaza H₀: alguna media difiere', 'No se rechaza H₀: sin evidencia de diferencias');
+    o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
+      ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' explica el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
+      ['Relevancia', relevance(a.p, eff, '«' + cx.l + '»')]];
+    o.post = '<table class="res"><thead><tr><th>Par (fila − columna)</th><th class="r">Δ</th><th class="r">p Bonf.</th></tr></thead><tbody>' + a.pairs.map(function (q) { return '<tr><td>' + esc(labs[q.j]) + ' − ' + esc(labs[q.i]) + '</td><td class="r">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '</td><td class="r ' + (q.pb < .05 ? 's' : '') + '">' + fp(q.pb) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var code = head() + rFactor(fx) + '\nmod <- aov(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos)\nanova(mod)\naggregate(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos, mean)\npairwise.t.test(datos$' + rn(cy.k) + ', ' + rRef(fx) + ', p.adjust.method = "bonferroni")';
+    return finish(o, code);
+  };
+
+  calc.two = function (s) {
+    var cy = st.ds.byK[s.y], ca = st.ds.byK[s.a], cb = st.ds.byK[s.b], fa = factorOf(ca), fb = factorOf(cb);
+    if (s.a === s.b) return err('Elija dos factores distintos.');
+    var idx = dupes([cy.v, fa.codes, fb.codes]);
+    var y = idx.map(function (i) { return cy.v[i]; }), ia = idx.map(function (i) { return fa.codes[i]; }), ib = idx.map(function (i) { return fb.codes[i]; });
+    // reindexa niveles presentes
+    function compact(codes, levels) { var u = {}, lv = []; codes.forEach(function (c) { u[c] = 1; }); levels.forEach(function (l, j) { if (u[j]) { u[j] = lv.length; lv.push(l); } }); return { codes: codes.map(function (c) { return u[c]; }), levels: lv }; }
+    var A = compact(ia, fa.levels), B = compact(ib, fb.levels);
+    if (A.levels.length < 2 || B.levels.length < 2) return err('Cada factor necesita al menos dos niveles con datos.');
+    var colsA = S.dummies(A.codes, A.levels.length), colsB = S.dummies(B.codes, B.levels.length);
+    var terms = [{ name: ca.k, cols: colsA }, { name: cb.k, cols: colsB }]; if (s.inter) terms.push({ name: ca.k + ':' + cb.k, cols: S.interaction(colsA, colsB) });
+    var m = S.lmSequential(y, terms), mA = S.lmSequential(y, [terms[0]]), mB = S.lmSequential(y, [terms[1]]);
+    var cmp = S.compareModels(mA, S.lmSequential(y, terms.slice(0, 2))), rowB = m.rows[1], rowI = s.inter ? m.rows[2] : null;
+    var o = { tree: 'two', n: y.length };
+    o.test = 'ANOVA de dos factores'; o.why = 'X1 y X2 categóricas · Y numérica (secuencial)'; o.p = rowB.p;
+    o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rowB.df + '; ' + m.res.df + ')', f(rowB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rowB.p)], ['R² del modelo', f(m.r2, 3)]];
+    // medias por celda
+    var M = B.levels.map(function () { return A.levels.map(function () { return { n: 0, s: 0 }; }); });
+    y.forEach(function (v, i) { var c = M[B.codes[i]][A.codes[i]]; c.n++; c.s += v; }); M.forEach(function (r) { r.forEach(function (c) { c.m = c.n ? c.s / c.n : NaN; }); });
+    o.svg = chartInteraction(A.levels, B.levels, M, cy.l); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
+    var pAlone = mB.rows[0].p, FA = mB.rows[0].F;
+    o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» no aporta tras «' + ca.k + '»');
+    o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + (pAlone < .001 ? '< 0,001' : '= ' + f(pAlone, 4)) + '. Tras controlar «' + ca.k + '»: F = ' + f(rowB.F, 2) + ', p ' + (rowB.p < .001 ? '< 0,001' : '= ' + f(rowB.p, 3)) + (rowI ? '. Interacción: p ' + (rowI.p < .001 ? '< 0,001' : '= ' + f(rowI.p, 3)) + '.' : '.')],
+      ['Tamaño', 'η² parcial de «' + cb.k + '» = ' + f(rowB.eta2p, 3) + ' (' + S.magnitude(rowB.eta2p, [.01, .06, .14]) + '); de «' + ca.k + '» = ' + f(m.rows[0].eta2p, 3) + '.'],
+      ['Relevancia', (pAlone < .05 && rowB.p >= .05) ? 'Posible espejismo: «' + cb.k + '» parece importar por sí sola, pero desaparece al controlar «' + ca.k + '» (variable de confusión). Segmente por «' + ca.k + '».' : (rowB.p < .05 ? '«' + cb.k + '» conserva su efecto dentro de cada nivel de «' + ca.k + '»: es una base válida para segmentar.' : 'Ninguna de las dos pruebas aporta evidencia sobre «' + cb.k + '».')]];
+    var rowsH = m.rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="r">' + r.df + '</td><td class="r">' + f(r.F, 2) + '</td><td class="r ' + (r.p < .05 ? 's' : '') + '">' + fp(r.p) + '</td></tr>'; }).join('') + '<tr><td>Residuos</td><td class="r">' + m.res.df + '</td><td class="r">—</td><td class="r">—</td></tr>';
+    o.post = '<table class="res"><thead><tr><th>Término</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsH + '</tbody></table><p class="hint" style="margin-top:6px">anova(Y ~ A) → anova(Y ~ A + B): Pr(&gt;F) = ' + fp(cmp.p) + ' (¿merece la pena añadir «' + esc(cb.k) + '»?).</p>';
+    var code = head() + rFactor(fa) + '\n' + rFactor(fb) + '\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fb) + ', data = datos))                      # B sola\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + (s.inter ? ' + ' + fname(fa) + ':' + fname(fb) : '') + ', data = datos))\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ', data = datos),\n      aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', data = datos))';
+    return finish(o, code);
+  };
+
+  calc.cor = function (s) {
+    var cx = st.ds.byK[s.x], cy = st.ds.byK[s.y];
+    if (s.x === s.y) return err('Elija dos variables distintas.');
+    var idx = dupes([cx.v, cy.v]), xs = idx.map(function (i) { return cx.v[i]; }), ys = idx.map(function (i) { return cy.v[i]; });
+    if (xs.length < 4) return err('Se necesitan al menos 4 pares completos.');
+    var r = S.corTest(xs, ys), eff = S.magnitude(r.r, [.1, .3, .5]), o = { tree: 'cor', n: xs.length };
+    o.test = 'Correlación r de Pearson'; o.why = 'X numérica · Y numérica'; o.p = r.p;
+    o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
+    o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
+    o.verdict = vd(r.p, 'Se rechaza H₀: ρ ≠ 0', 'No se rechaza H₀: sin evidencia de correlación');
+    o.three = [['Evidencia', 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '; IC 95 % de r: ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + '.'],
+      ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Explica el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
+      ['Relevancia', relevance(r.p, eff, 'esta relación') + ' Correlación no implica causalidad.']];
+    o.post = '';
+    var code = head() + 'cor.test(datos$' + rn(cx.k) + ', datos$' + rn(cy.k) + ')\nsummary(lm(' + rn(cy.k) + ' ~ ' + rn(cx.k) + ', data = datos))';
+    return finish(o, code);
+  };
+
+  // ------------------------------------------------------------------ salida
+  var TREE = [['¿Qué contraste?', 'Y numérica', 'Y categórica'], ['1 variable', 'binom', 'binom'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['2 factores', 'two', '—'], ['X numérica', 'cor', '—']];
+  var TNAME = { binom: 'Binomial', t: 't', chi: 'χ²', anova: 'ANOVA', two: 'ANOVA 2F', cor: 'r de Pearson', '—': '—' };
+  function renderTree(key, row) {
+    var h = ''; TREE.forEach(function (r, i) { r.forEach(function (c, j) {
+      if (i === 0 || j === 0) h += '<b>' + esc(c) + '</b>';
+      else {
+        var on = false;
+        if (key === 'chi') on = c === 'chi' && (st.sel.gof ? false : row === i);
+        else if (key === 'bin') on = i === 1 && c === 'binom';
+        else on = c === key;
+        if (c === '—') on = false;
+        h += '<span class="' + (on ? 'on' : '') + '">' + TNAME[c] + '</span>';
+      }
+    }); });
+    $('tree').innerHTML = h;
+  }
+  function err(m) { return { error: m }; }
+  function finish(o, code) { o.code = code; return o; }
+
+  function renderAll() {
+    if (!st.ds) return;
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === st.tab); });
+    renderControls();
+    var o; try { o = calc[st.tab](st.sel); } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
+    $('msg').innerHTML = '';
+    if (o.error) {
+      $('msg').innerHTML = '<div class="err">' + esc(o.error) + '</div>';
+      ['svg', 'test', 'why', 'stat', 'verdict', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; return;
+    }
+    $('svg').innerHTML = o.svg; $('cap').textContent = o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
+    $('test').textContent = o.test; $('why').textContent = o.why;
+    $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + '<div class="p"><span>Valor p</span><b>' + fp(o.p) + '</b></div>';
+    var v = $('verdict'); v.textContent = o.verdict; v.classList.toggle('ns', o.p >= .05);
+    $('three').innerHTML = o.three.map(function (q) { return '<div><b>' + esc(q[0]) + '</b>' + esc(q[1]) + '</div>'; }).join('');
+    $('post').innerHTML = o.post || '';
+    $('rcode').textContent = o.code;
+    renderTree(o.tree, o.treeRow);
+    window.__mediaESS = { tab: st.tab, result: o };
+  }
+
+  // arranque
+  init();
+})();

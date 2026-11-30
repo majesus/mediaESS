@@ -1,0 +1,39 @@
+variable,etiqueta,bloque,tipo,valores_o_niveles,variable_ess_de_origen,n_validos,n_perdidos
+id,Identificador del caso (fila),Identificador,identificador,1-1844,,1844,0
+sexo,Sexo,Observable · sociodemográfica,categórica (factor),Hombre | Mujer,gndr,1844,0
+edad,Edad (años),Observable · sociodemográfica,numérica,16-90,agea,1835,9
+edad_t,Edad (tramos),Observable · sociodemográfica,categórica (factor),16-29 | 30-44 | 45-59 | 60-74 | 75+,agea (agrupada),1835,9
+estudios,Nivel de estudios,Observable · sociodemográfica,categórica (factor),Básicos | Medios | Superiores,eisced (agrupada),1838,6
+ingresos,Ingresos del hogar (deciles),Observable · sociodemográfica,categórica (factor),Bajos | Medios | Altos,"hinctnta (D1-3, D4-7, D8-10)",1547,297
+habitat,Hábitat,Observable · sociodemográfica,categórica (factor),Gran ciudad | Ciudad o pueblo | Rural,domicil (agrupada),1841,3
+laboral,Situación laboral,Observable · sociodemográfica,categórica (factor),Trabaja | Estudia | Desempleo | Jubilación | Tareas del hogar,mnactic (agrupada),1787,57
+v_ape,Apertura al cambio (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1836,8
+v_pro,Autopromoción (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1834,10
+v_con,Conservación (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1836,8
+v_tra,Autotrascendencia (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1836,8
+i_fun,Buscar diversión y placer,Valores humanos (Schwartz),numérica,1-6,impfun (invertida),1832,12
+i_adv,Buscar aventura y emociones,Valores humanos (Schwartz),numérica,1-6,impadv (invertida),1835,9
+i_nov,Novedad y variedad,Valores humanos (Schwartz),numérica,1-6,impdiff (invertida),1833,11
+i_cre,Creatividad y originalidad,Valores humanos (Schwartz),numérica,1-6,ipcrtiv (invertida),1828,16
+i_env,Cuidar la naturaleza,Valores humanos (Schwartz),numérica,1-6,impenv (invertida),1832,12
+i_tra,Seguir la tradición,Valores humanos (Schwartz),numérica,1-6,imptrad (invertida),1834,10
+i_seg,Vivir en un entorno seguro,Valores humanos (Schwartz),numérica,1-6,impsafe (invertida),1832,12
+i_ric,"Ser rico, tener dinero",Valores humanos (Schwartz),numérica,1-6,imprich (invertida),1831,13
+i_exi,Éxito y reconocimiento,Valores humanos (Schwartz),numérica,1-6,ipsuces (invertida),1829,15
+ppltrst,Confianza en los demás,Actitudes,numérica,0-10,ppltrst,1840,4
+polintr,Interés por la política,Actitudes,numérica,1-4,polintr (invertida: 4 = mucho),1843,1
+lrscale,Ideología: izquierda (0) – derecha (10),Actitudes,numérica,0-10,lrscale,1685,159
+rlgdgr,Religiosidad,Actitudes,numérica,0-10,rlgdgr,1837,7
+wrclmch,Preocupación por el cambio climático,Actitudes,numérica,1-5,wrclmch,1814,30
+ccrdprs,Responsabilidad personal ante el clima,Actitudes,numérica,0-10,ccrdprs,1793,51
+imwbcnt,La inmigración mejora el país,Actitudes,numérica,0-10,imwbcnt,1809,35
+stflife,Satisfacción con la vida,Estilo de vida y bienestar,numérica,0-10,stflife,1835,9
+happy,Felicidad,Estilo de vida y bienestar,numérica,0-10,happy,1842,2
+likrisk,Gusto por el riesgo,Estilo de vida y bienestar,numérica,0-6,likrisk,1843,1
+sclmeet,Vida social: frecuencia de encuentros,Estilo de vida y bienestar,numérica,1-7,sclmeet,1844,0
+dosprt,Días con deporte en la última semana,Estilo de vida y bienestar,numérica,0-7,dosprt,1836,8
+health,Salud percibida (5 = muy buena),Estilo de vida y bienestar,numérica,1-5,health (invertida),1843,1
+fuma,Fuma actualmente,Estilo de vida y bienestar,categórica (factor),No | Sí,cgtsmok (agrupada),1843,1
+netustm,Minutos diarios en Internet (usuarios),Consumo de medios,numérica,0-1440,netustm,1484,360
+nwspol,Minutos diarios de noticias,Consumo de medios,numérica,0-1440,nwspol,1843,1
+netdia,Usa Internet a diario,Consumo de medios,categórica (factor),No | Sí,netusoft (5 = a diario),1844,0

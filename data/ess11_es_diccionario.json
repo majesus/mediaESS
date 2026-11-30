@@ -1,0 +1,665 @@
+{
+ "dataset": "ess11_es",
+ "title": "European Social Survey, ronda 11 · España",
+ "n": 1844,
+ "observable": [
+  "sexo",
+  "edad_t",
+  "edad",
+  "estudios",
+  "ingresos",
+  "habitat",
+  "laboral"
+ ],
+ "variables": [
+  {
+   "k": "id",
+   "l": "Identificador del caso (fila)",
+   "g": "Identificador",
+   "type": "id"
+  },
+  {
+   "k": "sexo",
+   "l": "Sexo",
+   "g": "Observable · sociodemográfica",
+   "type": "cat",
+   "levels": [
+    "Hombre",
+    "Mujer"
+   ],
+   "src": "gndr"
+  },
+  {
+   "k": "edad",
+   "l": "Edad (años)",
+   "g": "Observable · sociodemográfica",
+   "type": "num",
+   "range": "16-90",
+   "src": "agea",
+   "lo": 16.0,
+   "hi": 90.0,
+   "unit": "años"
+  },
+  {
+   "k": "edad_t",
+   "l": "Edad (tramos)",
+   "g": "Observable · sociodemográfica",
+   "type": "cat",
+   "levels": [
+    "16-29",
+    "30-44",
+    "45-59",
+    "60-74",
+    "75+"
+   ],
+   "src": "agea (agrupada)"
+  },
+  {
+   "k": "estudios",
+   "l": "Nivel de estudios",
+   "g": "Observable · sociodemográfica",
+   "type": "cat",
+   "levels": [
+    "Básicos",
+    "Medios",
+    "Superiores"
+   ],
+   "src": "eisced (agrupada)"
+  },
+  {
+   "k": "ingresos",
+   "l": "Ingresos del hogar (deciles)",
+   "g": "Observable · sociodemográfica",
+   "type": "cat",
+   "levels": [
+    "Bajos",
+    "Medios",
+    "Altos"
+   ],
+   "src": "hinctnta (D1-3, D4-7, D8-10)"
+  },
+  {
+   "k": "habitat",
+   "l": "Hábitat",
+   "g": "Observable · sociodemográfica",
+   "type": "cat",
+   "levels": [
+    "Gran ciudad",
+    "Ciudad o pueblo",
+    "Rural"
+   ],
+   "src": "domicil (agrupada)"
+  },
+  {
+   "k": "laboral",
+   "l": "Situación laboral",
+   "g": "Observable · sociodemográfica",
+   "type": "cat",
+   "levels": [
+    "Trabaja",
+    "Estudia",
+    "Desempleo",
+    "Jubilación",
+    "Tareas del hogar"
+   ],
+   "src": "mnactic (agrupada)"
+  },
+  {
+   "k": "v_ape",
+   "l": "Apertura al cambio (índice de Schwartz)",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "media de ítems PVQ (índice de orden superior)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Baja (< 3,5)",
+    "Media (3,5-4,5)",
+    "Alta (> 4,5)"
+   ]
+  },
+  {
+   "k": "v_pro",
+   "l": "Autopromoción (índice de Schwartz)",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "media de ítems PVQ (índice de orden superior)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Baja (< 3,5)",
+    "Media (3,5-4,5)",
+    "Alta (> 4,5)"
+   ]
+  },
+  {
+   "k": "v_con",
+   "l": "Conservación (índice de Schwartz)",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "media de ítems PVQ (índice de orden superior)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Baja (< 3,5)",
+    "Media (3,5-4,5)",
+    "Alta (> 4,5)"
+   ]
+  },
+  {
+   "k": "v_tra",
+   "l": "Autotrascendencia (índice de Schwartz)",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "media de ítems PVQ (índice de orden superior)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Baja (< 3,5)",
+    "Media (3,5-4,5)",
+    "Alta (> 4,5)"
+   ]
+  },
+  {
+   "k": "i_fun",
+   "l": "Buscar diversión y placer",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "impfun (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_adv",
+   "l": "Buscar aventura y emociones",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "impadv (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_nov",
+   "l": "Novedad y variedad",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "impdiff (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_cre",
+   "l": "Creatividad y originalidad",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "ipcrtiv (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_env",
+   "l": "Cuidar la naturaleza",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "impenv (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_tra",
+   "l": "Seguir la tradición",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "imptrad (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_seg",
+   "l": "Vivir en un entorno seguro",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "impsafe (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_ric",
+   "l": "Ser rico, tener dinero",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "imprich (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "i_exi",
+   "l": "Éxito y reconocimiento",
+   "g": "Valores humanos (Schwartz)",
+   "type": "num",
+   "range": "1-6",
+   "src": "ipsuces (invertida)",
+   "lo": 1.0,
+   "hi": 6.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Poco o nada como yo (1-3)",
+    "Algo como yo (4)",
+    "Como yo (5-6)"
+   ]
+  },
+  {
+   "k": "ppltrst",
+   "l": "Confianza en los demás",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "0-10",
+   "src": "ppltrst",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Bajo (0-3)",
+    "Medio (4-6)",
+    "Alto (7-10)"
+   ]
+  },
+  {
+   "k": "polintr",
+   "l": "Interés por la política",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "1-4",
+   "src": "polintr (invertida: 4 = mucho)",
+   "lo": 1.0,
+   "hi": 4.0,
+   "cut": [
+    2.5,
+    3.5
+   ],
+   "cutLabels": [
+    "Nada o poco (1-2)",
+    "Bastante (3)",
+    "Mucho (4)"
+   ]
+  },
+  {
+   "k": "lrscale",
+   "l": "Ideología: izquierda (0) – derecha (10)",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "0-10",
+   "src": "lrscale",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Izquierda (0-3)",
+    "Centro (4-6)",
+    "Derecha (7-10)"
+   ]
+  },
+  {
+   "k": "rlgdgr",
+   "l": "Religiosidad",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "0-10",
+   "src": "rlgdgr",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Bajo (0-3)",
+    "Medio (4-6)",
+    "Alto (7-10)"
+   ]
+  },
+  {
+   "k": "wrclmch",
+   "l": "Preocupación por el cambio climático",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "1-5",
+   "src": "wrclmch",
+   "lo": 1.0,
+   "hi": 5.0,
+   "cut": [
+    2.5,
+    3.5
+   ],
+   "cutLabels": [
+    "Poca o ninguna (1-2)",
+    "Algo (3)",
+    "Mucha (4-5)"
+   ]
+  },
+  {
+   "k": "ccrdprs",
+   "l": "Responsabilidad personal ante el clima",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "0-10",
+   "src": "ccrdprs",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Bajo (0-3)",
+    "Medio (4-6)",
+    "Alto (7-10)"
+   ]
+  },
+  {
+   "k": "imwbcnt",
+   "l": "La inmigración mejora el país",
+   "g": "Actitudes",
+   "type": "num",
+   "range": "0-10",
+   "src": "imwbcnt",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Bajo (0-3)",
+    "Medio (4-6)",
+    "Alto (7-10)"
+   ]
+  },
+  {
+   "k": "stflife",
+   "l": "Satisfacción con la vida",
+   "g": "Estilo de vida y bienestar",
+   "type": "num",
+   "range": "0-10",
+   "src": "stflife",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Bajo (0-3)",
+    "Medio (4-6)",
+    "Alto (7-10)"
+   ]
+  },
+  {
+   "k": "happy",
+   "l": "Felicidad",
+   "g": "Estilo de vida y bienestar",
+   "type": "num",
+   "range": "0-10",
+   "src": "happy",
+   "lo": 0.0,
+   "hi": 10.0,
+   "cut": [
+    3.5,
+    6.5
+   ],
+   "cutLabels": [
+    "Bajo (0-3)",
+    "Medio (4-6)",
+    "Alto (7-10)"
+   ]
+  },
+  {
+   "k": "likrisk",
+   "l": "Gusto por el riesgo",
+   "g": "Estilo de vida y bienestar",
+   "type": "num",
+   "range": "0-6",
+   "src": "likrisk",
+   "lo": 0.0,
+   "hi": 6.0,
+   "cut": [
+    1.5,
+    3.5
+   ],
+   "cutLabels": [
+    "Poco (0-1)",
+    "Algo (2-3)",
+    "Mucho (4-6)"
+   ]
+  },
+  {
+   "k": "sclmeet",
+   "l": "Vida social: frecuencia de encuentros",
+   "g": "Estilo de vida y bienestar",
+   "type": "num",
+   "range": "1-7",
+   "src": "sclmeet",
+   "lo": 1.0,
+   "hi": 7.0,
+   "cut": [
+    3.5,
+    5.5
+   ],
+   "cutLabels": [
+    "Mensual o menos",
+    "Semanal",
+    "Varias veces por semana"
+   ]
+  },
+  {
+   "k": "dosprt",
+   "l": "Días con deporte en la última semana",
+   "g": "Estilo de vida y bienestar",
+   "type": "num",
+   "range": "0-7",
+   "src": "dosprt",
+   "lo": 0.0,
+   "hi": 7.0,
+   "cut": [
+    1.5,
+    4.5
+   ],
+   "cutLabels": [
+    "0-1 días",
+    "2-4 días",
+    "5-7 días"
+   ],
+   "unit": "días"
+  },
+  {
+   "k": "health",
+   "l": "Salud percibida (5 = muy buena)",
+   "g": "Estilo de vida y bienestar",
+   "type": "num",
+   "range": "1-5",
+   "src": "health (invertida)",
+   "lo": 1.0,
+   "hi": 5.0,
+   "cut": [
+    3.5,
+    4.5
+   ],
+   "cutLabels": [
+    "Regular o peor",
+    "Buena",
+    "Muy buena"
+   ]
+  },
+  {
+   "k": "fuma",
+   "l": "Fuma actualmente",
+   "g": "Estilo de vida y bienestar",
+   "type": "cat",
+   "levels": [
+    "No",
+    "Sí"
+   ],
+   "src": "cgtsmok (agrupada)"
+  },
+  {
+   "k": "netustm",
+   "l": "Minutos diarios en Internet (usuarios)",
+   "g": "Consumo de medios",
+   "type": "num",
+   "range": "0-1440",
+   "src": "netustm",
+   "lo": 0.0,
+   "hi": 1440.0,
+   "cut": [
+    119.5,
+    299.5
+   ],
+   "cutLabels": [
+    "Menos de 2 h",
+    "2 a 5 h",
+    "5 h o más"
+   ],
+   "unit": "min"
+  },
+  {
+   "k": "nwspol",
+   "l": "Minutos diarios de noticias",
+   "g": "Consumo de medios",
+   "type": "num",
+   "range": "0-1440",
+   "src": "nwspol",
+   "lo": 0.0,
+   "hi": 1440.0,
+   "cut": [
+    29.5,
+    89.5
+   ],
+   "cutLabels": [
+    "Menos de 30 min",
+    "30 a 89 min",
+    "90 min o más"
+   ],
+   "unit": "min"
+  },
+  {
+   "k": "netdia",
+   "l": "Usa Internet a diario",
+   "g": "Consumo de medios",
+   "type": "cat",
+   "levels": [
+    "No",
+    "Sí"
+   ],
+   "src": "netusoft (5 = a diario)"
+  }
+ ]
+}

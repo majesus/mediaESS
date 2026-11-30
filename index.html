@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mediaESS · Consola de contrastes</title>
+<meta name="description" content="Consola interactiva para calcular en el navegador chi-cuadrado, binomial, t, ANOVA, dos factores y correlación sobre un CSV (seg.df de Chapman y Feit, European Social Survey o un archivo propio).">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/consola.css">
+</head>
+<body>
+<div class="wrap">
+<header class="masthead">
+  <div class="brand-mark">PM.</div>
+  <div class="masthead-stack"><div class="masthead-text">Planificación de medios · Comunicación · Material docente</div><div class="masthead-text">Consola mediaESS · cálculo en el navegador</div></div>
+</header>
+<div class="eyebrow">Laboratorio / Contrastes</div>
+<h1>Consola de contrastes sobre un CSV</h1>
+<p class="sub">Elija un conjunto de datos, una prueba y las variables: la consola aplica el contraste que corresponde, <strong>lo calcula en su navegador</strong> (sin servidor) y le entrega el resultado con las tres lecturas del capítulo 6 —evidencia, tamaño y relevancia— y el código de <strong>R</strong> equivalente para comprobarlo.</p>
+
+<nav class="tabs" id="tabs" aria-label="Prueba estadística"></nav>
+
+<div class="grid">
+  <aside class="panel" aria-label="Datos y variables">
+    <h3><span>Datos</span></h3>
+    <div class="ctl"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
+    <div class="row"><label class="btn" for="file" style="cursor:pointer">Subir mi CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn" id="dl" href="#" download>Descargar CSV</a></div>
+    <div class="dsinfo" id="dsinfo">—</div>
+    <h3 style="margin-top:2px"><span>Variables</span></h3>
+    <div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
+    <div class="tree" id="tree" aria-label="Qué contraste corresponde a cada combinación de variables"></div>
+  </aside>
+
+  <section class="mid">
+    <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del contraste"></svg></figure>
+    <div class="panel d">
+      <div class="code-h"><h3 style="flex:1"><span>Código de R equivalente</span></h3><button class="btn red" id="copy" type="button">Copiar</button></div>
+      <pre class="code" id="rcode">—</pre>
+      <p class="hint">Pegue el código en R/RStudio tras <code>read.csv()</code> del mismo archivo; los resultados deben coincidir con los de la consola.</p>
+    </div>
+    <details class="panel"><summary>Vista previa de los datos</summary><div class="datawrap" id="preview"></div></details>
+  </section>
+
+  <aside class="panel d" aria-live="polite">
+    <h3><span>Contraste aplicado</span></h3>
+    <span class="why" id="why">—</span>
+    <p class="test" id="test">—</p>
+    <div class="stat" id="stat"></div>
+    <div class="verdict" id="verdict">—</div>
+    <div class="three" id="three"></div>
+    <div id="post"></div>
+    <div id="msg"></div>
+  </aside>
+</div>
+
+<p class="src" id="src"></p>
+<footer class="pie"><span>mediaESS · github.com/majesus/mediaESS</span><span>Todos los cálculos se ejecutan localmente · ningún dato sale de su equipo</span></footer>
+</div>
+<script src="assets/js/stats.js"></script>
+<script src="assets/js/consola.js"></script>
+</body>
+</html>
