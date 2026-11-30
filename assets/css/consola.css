@@ -148,3 +148,6 @@ footer.pie{margin-top:18px;border-top:2px solid var(--dark);padding-top:8px;disp
 .modebar .hint{flex:1;min-width:240px}
 .tabs button:disabled{color:var(--dark)}
 .tabs button.on:disabled{color:var(--cream)}
+details.panel{gap:0}
+details.panel>summary{padding:2px 0}
+.code-h{gap:10px;align-items:flex-start}

@@ -37,11 +37,10 @@
 
   <section class="mid">
     <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg></figure>
-    <div class="panel d">
-      <div class="code-h"><h3 style="flex:1"><span>Código de R equivalente</span></h3><button class="btn red" id="copy" type="button">Copiar</button></div>
-      <pre class="code" id="rcode">—</pre>
-      <p class="hint">Pegue el código en R/RStudio tras <code>read.csv()</code> del mismo archivo; los resultados deben coincidir con los de la consola.</p>
-    </div>
+    <details class="panel d" id="codebox"><summary>Código de R equivalente</summary>
+      <div class="code-h" style="margin-top:9px"><p class="hint" style="flex:1">Pegue el código en R/RStudio tras <code>read.csv()</code> del mismo archivo; los resultados deben coincidir con los de la consola.</p><button class="btn red" id="copy" type="button">Copiar</button></div>
+      <pre class="code" id="rcode" style="margin-top:9px">—</pre>
+    </details>
     <details class="panel"><summary>Vista previa de los datos</summary><div class="datawrap" id="preview"></div></details>
   </section>
 
