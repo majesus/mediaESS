@@ -25,9 +25,60 @@ La consola carga un CSV de `data/` (o el que suba el estudiante), pide las varia
 | Archivo | Descripción |
 |---|---|
 | `data/seg_df.csv` | `seg.df` (300 clientes) del capítulo 5-6 de Chapman y Feit |
-| `data/ess11_es.csv` | European Social Survey, ronda 11, España (1.844 casos, subconjunto docente) |
+| `data/ess11_es.csv` | European Social Survey, ronda 11, España (1.844 casos, subconjunto docente; véase la presentación más abajo) |
 | `data/*_diccionario.*` | Diccionarios de variables |
 | `data/README.md` | **Origen, licencia, citación y valores de control** |
+
+## El conjunto de datos ESS: qué es y por qué lo usamos
+
+### Qué es la European Social Survey
+
+La **European Social Survey (ESS)** es una encuesta transnacional de orientación académica que se realiza en Europa desde 2001, cada dos años, con muestras transversales nuevas en cada ronda. La coordina el **ESS ERIC** (consorcio de infraestructura de investigación europea, constituido en 2013, con sede central en City St George's, University of London) y participan más de treinta países. Su objetivo es medir **actitudes, creencias y pautas de comportamiento** de poblaciones diversas, con un cuestionario y unos procedimientos de muestreo comparables entre países y a lo largo del tiempo. España participa a través del Centro de Investigaciones Sociológicas (CIS) y ha estado presente en todas las rondas hasta la fecha.
+
+### Qué datos tiene este repositorio
+
+El archivo `data/ess11_es.csv` contiene **1.844 casos de España de la ronda 11 (2023/24)**, con 37 variables recodificadas para docencia (véase `data/ess11_es_diccionario.csv`). Se trata de un **subconjunto docente**, no del archivo oficial: conserva solo las variables necesarias para la práctica, agrupa algunas categorías y **no incluye los pesos de análisis** (`anweight`). Los datos originales, con su documentación completa, se descargan gratuitamente del portal de datos del ESS (<https://www.europeansocialsurvey.org/data>) tras un registro breve.
+
+### Diseño de la encuesta (por qué los resultados son interpretables)
+
+Según la documentación metodológica del ESS, las muestras deben representar a **todas las personas de 15 años o más** residentes en el país, sin límite superior de edad, y la selección debe hacerse por **métodos probabilísticos estrictos en todas las etapas**. Cada país debe alcanzar un tamaño de muestra efectivo mínimo de 1.500 casos (800 en países con menos de dos millones de habitantes), una vez descontado el efecto de diseño. Para corregir las probabilidades de selección desiguales y ajustar por edad, sexo, educación y región, el ESS proporciona ponderaciones (`dweight`, `pspwght`, `anweight`); en esta práctica se trabaja **sin ponderar**, de modo que los contrastes describen la muestra y **no deben generalizarse mecánicamente a la población española**. El modo de aplicación (presencial o autoadministrado) varía por ronda y país; la transición a la autoadministración está en curso en el ESS, y el modo concreto de España en la ronda 11 no se ha verificado para este documento.
+
+### Qué variables se emplean y por qué
+
+La lógica de la práctica es la de la slide 132 de *Planificación de medios*: un planificador solo puede **observar** el perfil sociodemográfico de una audiencia, pero decide sobre rasgos que **no observa** (valores, actitudes, estilo de vida y consumo de medios). La pregunta es cuánto del perfil profundo se puede **inferir** del observable, y con qué fuerza. El diccionario agrupa las 37 variables en consecuencia:
+
+| Bloque | Variables | Papel en la práctica |
+|---|---|---|
+| **Perfil observable** (7) | `sexo`, `edad`, `edad_t`, `estudios`, `ingresos`, `habitat`, `laboral` | Variable X (grupos o predictor): lo que el planificador ve |
+| **Valores humanos de Schwartz** (13) | Cuatro índices de orden superior (`v_ape`, `v_pro`, `v_con`, `v_tra`) y nueve ítems (`i_fun`, `i_adv`, `i_nov`, `i_cre`, `i_env`, `i_tra`, `i_seg`, `i_ric`, `i_exi`) | Variable Y (escala 1–6): el perfil profundo motivacional |
+| **Actitudes** (7) | `ppltrst`, `polintr`, `lrscale`, `rlgdgr`, `wrclmch`, `ccrdprs`, `imwbcnt` | Variable Y: confianza, política, religiosidad, clima, inmigración |
+| **Estilo de vida y bienestar** (7) | `stflife`, `happy`, `likrisk`, `sclmeet`, `dosprt`, `health`, `fuma` | Variable Y: bienestar, riesgo, vida social, deporte, salud, tabaco |
+| **Consumo de medios** (3) | `netustm`, `nwspol`, `netdia` | Variable Y: uso de Internet y noticias, directamente relevante para planificar soportes |
+
+Los valores de Schwartz proceden de la escala de **21 ítems** (Portrait Values Questionnaire) que el ESS incluye en todas las rondas desde la primera. En el archivo se han invertido para que **6 signifique «se parece mucho a mí»**, de modo que valores altos indican mayor identificación con el valor. Un valor, a diferencia de un dato sociodemográfico, expresa lo que una persona considera deseable, por lo que ofrece una base de segmentación más estable que la edad o el sexo y más próxima a la motivación hacia el consumo y a la receptividad a un mensaje.
+
+### Cómo se enlaza con la práctica de contrastes
+
+La consola elige el contraste según el **tipo** de las dos variables, el mismo criterio de la slide 132 y del capítulo 6 de Chapman y Feit:
+
+| X (observable) | Y (profunda) | Contraste | Pregunta que responde |
+|---|---|---|---|
+| Categórica de 2 grupos (`sexo`) | Escala (`likrisk`) | *t* de Student (Welch) | ¿Difiere la media entre hombres y mujeres? |
+| Categórica de ≥ 3 grupos (`edad_t`) | Escala (`i_fun`) | ANOVA + Bonferroni | ¿Algún grupo de edad difiere y cuáles, por pares? |
+| Categórica (`sexo`) | Categórica (`fuma`) | χ² de independencia | ¿Está asociado el perfil con el hábito? |
+| Numérica (`edad`) | Escala (`netustm`) | *r* de Pearson | ¿Cuánto crece o decrece el uso de Internet con la edad? |
+
+Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar? valor p), **tamaño** (¿cuánto difiere? *d* de Cohen, η², V de Cramér o *r*) y **relevancia** (¿qué decisión de planificación permite?). Con 1.844 casos casi cualquier diferencia es estadísticamente significativa, por lo que el tamaño del efecto es el criterio decisivo: una diferencia real pero pequeña convierte a la variable observable en un *proxy* débil que conviene combinar con otros datos.
+
+### Qué está verificado y qué no
+
+**Verificado en las fuentes oficiales del ESS** (consultadas el 30 de noviembre de 2026): naturaleza, periodicidad y objetivo de la encuesta; coordinación por el ESS ERIC; población objetivo, muestreo probabilístico y tamaño efectivo mínimo; existencia de pesos de diseño y de análisis; escala de valores de 21 ítems en todas las rondas; ronda 11 como «2023/24» con 31 países en la fase de trabajo de campo (cifra de enero de 2024, no necesariamente final); participación de España a través del CIS; edición 4.1 y atribución para citar.
+
+**Procedente de este repositorio, no contrastado con el archivo original:** que el subconjunto tenga 1.844 casos (es el recuento del CSV, no una cifra oficial), la recodificación de cada variable y su correspondencia con los nombres originales del ESS (indicada como inferida en `data/README.md`), y los puntos de corte de las categorías.
+
+**No localizado en las páginas consultadas:** fechas exactas del trabajo de campo en España, tasa de respuesta, modo de aplicación en España en la ronda 11 y etiquetas literales de la escala de respuesta de los valores (6 = «se parece mucho a mí» procede de la slide y del diccionario). Antes de citar cualquiera de estas cifras en un trabajo, compruébela en la documentación oficial.
+
+**Cita y licencia.** European Social Survey European Research Infrastructure (ESS ERIC) (2025). *ESS11 – integrated file, edition 4.1* [Data set]. Sikt. Datos adaptados: «Adapted from ESS Round 11, edition 4.1». Licencia **CC BY-NC-SA 4.0** (uso no comercial, con atribución y compartir igual); la documentación del ESS es CC BY-SA 4.0. El ESS ERIC y Sikt no son responsables de los análisis ni de las interpretaciones aquí presentados. Condiciones completas en <https://www.europeansocialsurvey.org/contact/disclaimer>.
 
 ## Uso en clase
 
