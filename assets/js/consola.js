@@ -9,18 +9,18 @@
   var DATASETS = [
     { id: 'seg_df', name: 'seg.df · 300 clientes (Chapman y Feit, cap. 5-6)', csv: 'data/seg_df.csv', dic: 'data/seg_df_diccionario.json',
       src: 'Fuente: Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer; datos simulados del sitio del libro (<code>rintro-chapter5.csv</code>). Contrastes bilaterales, α = 0,05.',
-      def: { chi: { x: 'Segment', y: 'subscribe' }, bin: { v: 'subscribe', lv: 'subYes', p0: 0.10 }, t: { y: 'income', x: 'ownHome' }, anova: { y: 'income', x: 'Segment' }, two: { y: 'income', a: 'Segment', b: 'ownHome' }, cor: { x: 'age', y: 'income' } } },
+      def: { auto: { x: 'ownHome', y: 'income' }, chi: { x: 'Segment', y: 'subscribe' }, bin: { v: 'subscribe', lv: 'subYes', p0: 0.10 }, t: { y: 'income', x: 'ownHome' }, anova: { y: 'income', x: 'Segment' }, two: { y: 'income', a: 'Segment', b: 'ownHome' }, cor: { x: 'age', y: 'income' } } },
     { id: 'ess11_es', name: 'ESS ronda 11 · España (n = 1.844)', csv: 'data/ess11_es.csv', dic: 'data/ess11_es_diccionario.json',
       src: 'Fuente: European Social Survey ERIC (2025), ESS11 – integrated file, edition 4.1, España; subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11, edition 4.1». Datos con licencia CC BY-NC-SA 4.0 (uso no comercial). Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
-      def: { chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
+      def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
   var TABS = [
-    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
+    { id: 'auto', n: '00', l: 'Asistente' }, { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
     { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'two', n: '05', l: 'Dos factores' }, { id: 'cor', n: '06', l: 'Correlación' }
   ];
 
   var $ = function (id) { return document.getElementById(id); };
-  var st = { tab: 'chi', ds: null, meta: DATASETS[0], sel: {}, blobUrl: null };
+  var st = { tab: 'auto', ds: null, meta: DATASETS[0], sel: {}, blobUrl: null };
 
   // ------------------------------------------------------------------ formato
   function f(v, d) { return isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'; }
@@ -167,7 +167,8 @@
     var d = (st.meta.def || {})[st.tab] || {}, s = {};
     var F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
     function other(list, not) { for (var i = 0; i < list.length; i++) if (list[i].k !== not) return list[i].k; return list.length ? list[0].k : null; }
-    if (st.tab === 'chi') { s.x = pick(C.length ? C : A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.gof = false; s.yates = true; }
+    if (st.tab === 'auto') { s.x = pick(A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.mode = 'num'; }
+    else if (st.tab === 'chi') { s.x = pick(C.length ? C : A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.gof = false; s.yates = true; }
     else if (st.tab === 'bin') { s.v = pick(C.length ? C : F, d.v); var fa = factorOf(st.ds.byK[s.v]); s.lv = d.lv && fa.levels.indexOf(d.lv) >= 0 ? d.lv : fa.levels[0]; s.p0 = d.p0 !== undefined ? d.p0 : 0.5; s.alt = 'two.sided'; }
     else if (st.tab === 't') { s.y = pick(N, d.y); s.x = pick(F, d.x); var fl = factorOf(st.ds.byK[s.x]).levels; s.l1 = fl[0]; s.l2 = fl[1]; s.welch = true; }
     else if (st.tab === 'anova') { s.y = pick(N, d.y); s.x = pick(F, d.x); }
@@ -186,12 +187,18 @@
 
   function renderControls() {
     var s = st.sel, h = '', F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
-    if (st.tab === 'chi') {
+    if (st.tab === 'auto') {
+      var cyA = st.ds.byK[s.y];
+      h += selectHTML('x', 'Variable observable (X)', '01', A, s.x) + selectHTML('y', 'Variable profunda (Y)', '02', A, s.y);
+      if (cyA && cyA.type === 'num' && cyA.nuniq > 2) h += '<div class="ctl"><span><em>03</em>Tratar Y como</span><select data-k="mode"><option value="num"' + (s.mode === 'num' ? ' selected' : '') + '>Escala · medias (sin agrupar)</option><option value="cat"' + (s.mode === 'cat' ? ' selected' : '') + '>Categorías · % (agrupa Y)</option></select></div>';
+      h += '<p class="hint">El asistente elige el contraste según el tipo de las dos variables y <strong>no agrupa ninguna variable numérica salvo que usted lo pida</strong> (Y como categorías).</p>';
+    } else if (st.tab === 'chi') {
+      A = A.map(function (c) { return c.type === 'num' && c.nuniq > 2 ? { k: c.k, l: c.l + ' — numérica, se agrupa', nuniq: c.nuniq, type: c.type } : c; });
       h += selectHTML('x', s.gof ? 'Variable categórica' : 'Filas (X)', '01', C.length ? C : A, s.x);
       if (!s.gof) h += selectHTML('y', 'Columnas (Y)', '02', A, s.y);
       h += chk('gof', 'Bondad de ajuste (una sola variable, proporciones iguales)', s.gof);
       if (!s.gof) h += chk('yates', 'Corrección de Yates en tablas 2 × 2 (como <code>chisq.test</code>)', s.yates);
-      h += '<p class="hint">Las variables numéricas se agrupan en tres categorías (puntos de corte del diccionario o terciles).</p>';
+      h += '<p class="hint">Aquí las variables numéricas deben agruparse para formar la tabla (cortes del diccionario o terciles). Para contrastar una variable categórica con una numérica sin agrupar use el <strong>Asistente</strong> (t de Student o ANOVA).</p>';
     } else if (st.tab === 'bin') {
       var fa = factorOf(st.ds.byK[s.v]);
       h += selectHTML('v', 'Variable', '01', C.length ? C : F, s.v) + levelSelect('lv', 'Nivel «éxito»', '02', fa.levels, s.lv);
@@ -322,6 +329,29 @@
 
   // ------------------------------------------------------------------ cálculos por pestaña
   var calc = {};
+
+  calc.auto = function (s) {
+    if (s.x === s.y) return err('Elija dos variables distintas.');
+    var cx = st.ds.byK[s.x], cy = st.ds.byK[s.y], xCat = cx.type === 'cat' || cx.nuniq === 2;
+    var yNum = cy.type === 'num' && cy.nuniq > 2 && s.mode !== 'cat', o, how;
+    function present(catCol, numCol) { // niveles de catCol con al menos 2 datos de numCol
+      var fa = factorOf(catCol), cnt = fa.levels.map(function () { return 0; });
+      fa.codes.forEach(function (c, i) { if (c !== null && numCol.v[i] !== null) cnt[c]++; });
+      return fa.levels.filter(function (l, j) { return cnt[j] > 1; });
+    }
+    function viaGroups(numCol, catCol, why) {
+      var lv = present(catCol, numCol);
+      if (lv.length < 2) return err('Se necesitan al menos dos grupos con más de una observación.');
+      var r = lv.length === 2 ? calc.t({ y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true }) : calc.anova({ y: numCol.k, x: catCol.k });
+      if (!r.error) r.why = why + ' → ' + (lv.length === 2 ? 't de Student (2 grupos)' : 'ANOVA (' + lv.length + ' grupos)'); return r;
+    }
+    if (xCat && yNum) o = viaGroups(cy, cx, 'X categórica · Y numérica');
+    else if (!xCat && yNum) { o = calc.cor({ x: s.x, y: s.y }); if (!o.error) o.why = 'X numérica · Y numérica → r de Pearson'; }
+    else if (xCat && !yNum) { o = calc.chi({ x: s.x, y: s.y, yates: true, gof: false }); if (!o.error) o.why = 'X categórica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' → χ²'; }
+    else { o = viaGroups(cx, cy, 'X numérica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' (se compara la media de X entre las categorías de Y)'); }
+    if (!o.error && !yNum && cy.type === 'num') o.why += ' · cortes: ' + factorOf(cy).levels.join(' | ');
+    return o;
+  };
 
   calc.chi = function (s) {
     var cx = st.ds.byK[s.x], fx = factorOf(cx), o = { tree: 'chi' }, code = head(), tab, rl, cl, i;

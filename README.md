@@ -10,6 +10,7 @@ La consola carga un CSV de `data/` (o el que suba el estudiante), pide las varia
 
 | Pestaña | Equivalente en R | Módulo del capítulo 6 |
 |---|---|---|
+| 00 Asistente | Elige el contraste según el tipo de las dos variables (categórica × numérica → *t* o ANOVA; categórica × categórica → χ²; numérica × numérica → *r*). **No agrupa ninguna variable numérica** salvo que se pida tratar Y como categorías | 02–06 |
 | 01 Chi-cuadrado | `chisq.test()` (independencia, bondad de ajuste, Yates) | 02 |
 | 02 Binomial | `binom.test()` (p exacto e IC de Clopper-Pearson) | 03 |
 | 03 *t* de Student | `t.test()` (Welch o varianzas iguales) | 04 |

@@ -16,7 +16,7 @@ h1{font-family:'Bebas Neue','Impact',sans-serif;font-weight:400;font-size:56px;l
 .sub{margin:0 0 14px;font-size:14px;max-width:980px}
 .sub strong{font-weight:700}
 
-.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--dark);margin:6px 0 12px}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--dark);margin:6px 0 12px}
 .tabs button{font:800 10.5px 'Inter',sans-serif;letter-spacing:.09em;text-transform:uppercase;padding:9px 6px;border:0;border-right:1px solid var(--dark);background:transparent;color:var(--dark);cursor:pointer;line-height:1.2;text-align:center}
 .tabs button:last-child{border-right:0}
 .tabs button em{display:block;font:normal 400 20px 'Bebas Neue','Impact',sans-serif;color:var(--accent);line-height:.9;letter-spacing:.02em}

@@ -2,7 +2,7 @@
 
 Objetivo: reproducir en el navegador los contrastes del módulo `Chapter6-ChapmanFeit.html` sobre `seg.df` y comprobar cada resultado con el código de R que la consola genera. Para cada prueba, redacte las tres lecturas del capítulo: **evidencia** (¿es compatible con el azar?), **tamaño** (¿cuánto difiere?) y **relevancia** (¿qué decisión?).
 
-Seleccione el conjunto de datos `seg.df` y utilice las pestañas de la consola.
+Seleccione el conjunto de datos `seg.df` y utilice las pestañas de la consola. La pestaña **00 Asistente** elige el contraste según el tipo de las variables (categórica × numérica: *t* o ANOVA, sin agrupar la numérica); las demás pestañas fijan la prueba.
 
 | Pestaña | Configuración | Resultado esperado |
 |---|---|---|
