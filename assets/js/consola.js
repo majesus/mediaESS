@@ -179,6 +179,7 @@
     else if (key() === 'anova') { s.y = pick(N, d.y); s.x = pick(F, d.x); }
     else if (key() === 'two') { s.y = pick(N, d.y); s.a = pick(F, d.a); s.b = d.b && st.ds.byK[d.b] ? d.b : other(F, s.a); s.inter = true; }
     else { s.x = pick(N, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(N, s.x); }
+    s.z = ''; s.zi = true; s.zm = 'cat';
     st.sel = s;
   }
 
@@ -190,6 +191,15 @@
   }
   function chk(id, label, on) { return '<label class="chk"><input type="checkbox" data-k="' + id + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>'; }
 
+  function thirdBlock(s) {
+    var opts = anyCols().filter(function (c) { return c.k !== s.x && c.k !== s.y; }), zc = st.ds.byK[s.z], numZ = zc && zc.type === 'num' && zc.nuniq > 2;
+    var h = '<details class="ctl3" id="ctl3"' + (s.z || s.zopen ? ' open' : '') + '><summary>Tercera variable · control e interacción</summary><div class="ctl3b">';
+    h += '<div class="ctl"><span>Variable de control (Z)</span><select data-k="z"><option value="">— ninguna —</option>' + opts.map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === s.z ? ' selected' : '') + '>' + esc(c.l === c.k ? c.k : c.l + ' (' + c.k + ')') + '</option>'; }).join('') + '</select></div>';
+    if (numZ) h += '<div class="ctl"><span>Tratar Z como</span><div class="seg" role="group" aria-label="Tipo de la variable de control"><button type="button" data-zm="num" class="' + (s.zm === 'num' ? 'on' : '') + '">Escala</button><button type="button" data-zm="cat" class="' + (s.zm === 'cat' ? 'on' : '') + '">Categorías</button></div></div>';
+    if (s.z) h += chk('zi', 'Incluir la interacción X × Z', s.zi);
+    h += '<p class="hint">' + (s.z ? 'Comprueba si la asociación persiste, se atenúa, desaparece o cambia según Z (confusión, supresión o moderación).' : 'Elija Z para comprobar si una tercera variable altera o enmascara la asociación entre X e Y.') + '</p></div></details>';
+    return h;
+  }
   function renderControls() {
     var s = st.sel, h = '', F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
     if (key() === 'auto') {
@@ -229,17 +239,21 @@
     } else {
       h += selectHTML('x', 'Variable X', '01', N, s.x) + selectHTML('y', 'Variable Y', '02', N, s.y);
     }
+    if (key() !== 'bin' && key() !== 'two') h += thirdBlock(s);
     $('controls').innerHTML = h;
   }
   $('controls').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.hasAttribute('data-mode')) { st.sel.mode = b.getAttribute('data-mode'); renderAll(); }
+    else if (b.hasAttribute('data-zm')) { st.sel.zm = b.getAttribute('data-zm'); renderAll(); }
     else if (b.hasAttribute('data-preset')) { var q = st.meta.presets[+b.getAttribute('data-preset')]; if (st.ds.byK[q[1]] && st.ds.byK[q[2]]) { st.sel.x = q[1]; st.sel.y = q[2]; st.sel.mode = q[3]; renderAll(); } }
   });
+  $('controls').addEventListener('toggle', function (e) { if (e.target.id === 'ctl3' && st.sel) st.sel.zopen = e.target.open; }, true);
   $('controls').addEventListener('change', function (e) {
     var el = e.target, k = el.getAttribute('data-k'); if (!k) return;
     var v = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) : el.value), s = st.sel;
     s[k] = v;
+    if (k === 'z') { var zz = st.ds.byK[v]; s.zm = zz ? zDefaultMode(zz) : 'cat'; if (v) s.zopen = true; }
     if (k === 'v') { var fa = factorOf(st.ds.byK[v]); s.lv = fa.levels[0]; }
     if (k === 'x' && key() === 't') { var fl = factorOf(st.ds.byK[v]).levels; s.l1 = fl[0]; s.l2 = fl[1]; }
     if (key() === 'two' && (k === 'a' || k === 'b') && s.a === s.b) { var F = facCols(); for (var i = 0; i < F.length; i++) if (F[i].k !== s[k]) { s[k === 'a' ? 'b' : 'a'] = F[i].k; break; } }
@@ -315,22 +329,47 @@
     s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
     return s + txt(L, H - 8, 'X: ' + xl + ' · Y: ' + yl + ' · línea: recta de regresión por mínimos cuadrados', { s: 9.5, op: .6, w: 700 });
   }
-  function chartInteraction(aL, bL, M, ylab) {
-    var L = 58, R = 120, T = 18, B = 46, pw = W - L - R, ph = H - T - B, lo = Infinity, hi = -Infinity;
-    M.forEach(function (r) { r.forEach(function (c) { if (c && c.n) { lo = Math.min(lo, c.m); hi = Math.max(hi, c.m); } }); });
-    var pad = (hi - lo) * .15 || 1; lo -= pad; hi += pad;
-    var X0 = function (i) { return L + (aL.length === 1 ? pw / 2 : i / (aL.length - 1) * pw); }, Y0 = function (v) { return T + ph - (v - lo) / (hi - lo) * ph; }, s = '';
-    ticks(lo, hi, 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(L - 6, y + 3.5, tf(v, hi - lo), { a: 'end', s: 10, op: .6 }); });
-    aL.forEach(function (l, i) { s += txt(X0(i), T + ph + 16, l.length > 14 ? l.slice(0, 13) + '…' : l, { a: 'middle', s: 10.5, w: 700 }); });
-    bL.forEach(function (l, j) {
-      var c = PALETTE[j % PALETTE.length], pts = [];
-      M[j].forEach(function (cell, i) { if (cell && cell.n) pts.push([X0(i), Y0(cell.m)]); });
-      s += '<polyline fill="none" stroke="' + c + '" stroke-width="2.4" points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>';
-      pts.forEach(function (p) { s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4.5" fill="' + c + '"/>'; });
-      s += '<rect x="' + (W - R + 14) + '" y="' + (T + 6 + j * 18) + '" width="11" height="11" fill="' + c + '"/>' + txt(W - R + 30, T + 15.5 + j * 18, l.length > 12 ? l.slice(0, 11) + '…' : l, { s: 10.5, w: 700 });
+  // líneas por niveles de un moderador (gráfico clásico de interacción): puntos con IC 95 %, ligeramente desplazados
+  function chartLines(xL, series, o) {
+    o = o || {}; curH = H;
+    var L = 58, R = 138, T = 22, B = 50, pw = W - L - R, ph = H - T - B, lo = Infinity, hi = -Infinity, pct = !!o.pct;
+    series.forEach(function (sr) { sr.pts.forEach(function (c) { if (c && c.n) { lo = Math.min(lo, isFinite(c.lo) ? c.lo : c.m, c.m); hi = Math.max(hi, isFinite(c.hi) ? c.hi : c.m, c.m); } }); });
+    var pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad; if (pct) { lo = Math.max(0, lo); hi = Math.min(1, hi); }
+    var step = xL.length === 1 ? 0 : pw / (xL.length - 1), dodge = Math.min(11, step / (series.length + 1) || 0);
+    var X0 = function (i, j) { return L + (xL.length === 1 ? pw / 2 : (i / (xL.length - 1)) * pw * .86 + pw * .07) + (j - (series.length - 1) / 2) * dodge; };
+    var Y0 = function (v) { return T + ph - (v - lo) / (hi - lo) * ph; }, s = '', fy = function (v) { return pct ? f(v * 100, 0) + ' %' : tf(v, hi - lo); };
+    ticks(lo, hi, 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(L - 6, y + 3.5, fy(v), { a: 'end', s: 10, op: .6 }); });
+    xL.forEach(function (l, i) { s += txt(X0(i, (series.length - 1) / 2), T + ph + 16, l.length > 14 ? l.slice(0, 13) + '…' : l, { a: 'middle', s: 10.5, w: 700 }); });
+    series.forEach(function (sr, j) {
+      var c = sr.color, pts = [];
+      sr.pts.forEach(function (cell, i) { if (cell && cell.n) pts.push({ x: X0(i, j), y: Y0(cell.m), lo: cell.lo, hi: cell.hi }); });
+      s += '<polyline fill="none" stroke="' + c + '" stroke-width="' + (sr.dash ? 1.8 : 2.4) + '"' + (sr.dash ? ' stroke-dasharray="5 4" stroke-opacity=".7"' : '') + ' points="' + pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>';
+      if (!sr.dash) pts.forEach(function (p) {
+        if (isFinite(p.lo) && isFinite(p.hi)) s += '<line x1="' + p.x.toFixed(1) + '" y1="' + Y0(p.lo).toFixed(1) + '" x2="' + p.x.toFixed(1) + '" y2="' + Y0(p.hi).toFixed(1) + '" stroke="' + c + '" stroke-width="1.6" stroke-opacity=".5"/><line x1="' + (p.x - 3).toFixed(1) + '" y1="' + Y0(p.lo).toFixed(1) + '" x2="' + (p.x + 3).toFixed(1) + '" y2="' + Y0(p.lo).toFixed(1) + '" stroke="' + c + '" stroke-opacity=".5"/><line x1="' + (p.x - 3).toFixed(1) + '" y1="' + Y0(p.hi).toFixed(1) + '" x2="' + (p.x + 3).toFixed(1) + '" y2="' + Y0(p.hi).toFixed(1) + '" stroke="' + c + '" stroke-opacity=".5"/>';
+        s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4.5" fill="' + c + '" stroke="#fff" stroke-width="1"/>';
+      });
+      var ly = T + 8 + j * 19;
+      s += '<line x1="' + (W - R + 14) + '" y1="' + (ly + 5) + '" x2="' + (W - R + 28) + '" y2="' + (ly + 5) + '" stroke="' + c + '" stroke-width="' + (sr.dash ? 1.8 : 3) + '"' + (sr.dash ? ' stroke-dasharray="4 3"' : '') + '/>' + txt(W - R + 33, ly + 9, sr.label.length > 14 ? sr.label.slice(0, 13) + '…' : sr.label, { s: 10.5, w: 700 });
     });
     s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
-    return s + txt(L, H - 8, 'Media de «' + ylab + '» por cruce de grupos · líneas no paralelas sugieren interacción', { s: 9.5, op: .6, w: 700 });
+    return s + txt(L, H - 8, o.note || 'Líneas no paralelas sugieren interacción · barras: IC 95 %', { s: 9.5, op: .6, w: 700 });
+  }
+  // rectas por grupo (o pendientes simples) sobre la nube de puntos
+  function chartSlopes(groups, xl, yl, note) {
+    curH = H;
+    var L = 58, R = 138, T = 16, B = 44, pw = W - L - R, ph = H - T - B, xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity;
+    groups.forEach(function (g) { g.xs.forEach(function (v, i) { xlo = Math.min(xlo, v); xhi = Math.max(xhi, v); ylo = Math.min(ylo, g.ys[i]); yhi = Math.max(yhi, g.ys[i]); }); });
+    var py = (yhi - ylo) * .04 || 1, px = (xhi - xlo) * .02 || 1; ylo -= py; yhi += py; xlo -= px; xhi += px;
+    var X0 = function (v) { return L + (v - xlo) / (xhi - xlo) * pw; }, Y0 = function (v) { return T + ph - (v - ylo) / (yhi - ylo) * ph; }, s = '';
+    ticks(ylo, yhi, 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(L - 6, y + 3.5, tf(v, yhi - ylo), { a: 'end', s: 10, op: .6 }); });
+    ticks(xlo, xhi, 7).forEach(function (v) { s += txt(X0(v), T + ph + 15, tf(v, xhi - xlo), { a: 'middle', s: 10, op: .6 }); });
+    groups.forEach(function (g) { if (!g.xs.length) return; var stp = Math.max(1, Math.floor(g.xs.length / 500)); for (var i = 0; i < g.xs.length; i += stp) s += '<circle cx="' + X0(g.xs[i]).toFixed(1) + '" cy="' + Y0(g.ys[i]).toFixed(1) + '" r="2.4" fill="' + g.color + '" fill-opacity="' + (g.faint ? .12 : .24) + '"/>'; });
+    groups.forEach(function (g, j) {
+      s += '<line x1="' + X0(g.x0).toFixed(1) + '" y1="' + Y0(g.a + g.b * g.x0).toFixed(1) + '" x2="' + X0(g.x1).toFixed(1) + '" y2="' + Y0(g.a + g.b * g.x1).toFixed(1) + '" stroke="' + g.color + '" stroke-width="2.6" stroke-linecap="round"/>';
+      var ly = T + 8 + j * 19; s += '<line x1="' + (W - R + 14) + '" y1="' + (ly + 5) + '" x2="' + (W - R + 28) + '" y2="' + (ly + 5) + '" stroke="' + g.color + '" stroke-width="3"/>' + txt(W - R + 33, ly + 9, g.label.length > 15 ? g.label.slice(0, 14) + '…' : g.label, { s: 10.5, w: 700 });
+    });
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
+    return s + txt(L, H - 8, note || ('X: ' + xl + ' · Y: ' + yl), { s: 9.5, op: .6, w: 700 });
   }
 
   // ------------------------------------------------------------------ textos de lectura
@@ -394,10 +433,10 @@
       o.test = 'χ² de bondad de ajuste'; o.why = '1 variable categórica · proporciones iguales'; o.p = g.p; o.n = n;
       o.stats = [['χ² (gl ' + g.df + ')', f(g.stat, 2)], ['celdas E < 5', g.low], ['n', f(n, 0)]];
       var T0 = fx.levels.map(function (l, j) { return [cnt[j]]; });
-      o.svg = chartStack(['Observado'], [cnt], fx.levels, [g.res.map(function (z) { return z; })]); o.cap = cx.l + ' · distribución observada';
+      o.svg = chartStack(['Observado'], [cnt], fx.levels, [g.stdres]); window.__zres = { kind: 'gof', z: g.stdres, lv: fx.levels, O: cnt, E: g.E, pr: g.probs, N: n, k: cnt.length }; o.cap = cx.l + ' · distribución observada';
       o.verdict = vd(g.p, 'Se rechaza H₀: las categorías no son equiprobables', 'No se rechaza H₀: compatible con proporciones iguales');
       o.three = [['Evidencia', 'χ² = ' + f(g.stat, 2) + ', gl = ' + g.df + ', p ' + (g.p < .001 ? '< 0,001' : '= ' + f(g.p, 3)) + '.'], ['Tamaño', 'Frecuencias observadas: ' + fx.levels.map(function (l, j) { return l + ' ' + cnt[j] + ' (' + f(cnt[j] / n * 100, 1) + ' %)'; }).join(' · ') + '.'], ['Relevancia', g.p < .05 ? 'La distribución no es uniforme; compare con la composición esperada antes de interpretar.' : 'No hay evidencia de desequilibrio; la muestra es compatible con una distribución uniforme.']];
-      o.post = ''; code += (fx.binned ? rFactor(fx) + '\n' : rFactor(fx) + '\n') + 'chisq.test(table(' + rRef(fx) + '))';
+      o.post = '<button type="button" class="lnk" id="zbtn" style="padding:0">¿Qué es un residuo tipificado? Ver explicación ▸</button>'; code += (fx.binned ? rFactor(fx) + '\n' : rFactor(fx) + '\n') + 'chisq.test(table(' + rRef(fx) + '))';
       return finish(o, code);
     }
     var cy = st.ds.byK[s.y], fy = factorOf(cy);
@@ -420,7 +459,8 @@
       ['Relevancia', relevance(c.p, eff, 'la segmentación por «' + cx.l + '»')]];
     var cells = []; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { cells.push({ a: a, b: b, z: z }); }); });
     cells.sort(function (u, v) { return Math.abs(v.z) - Math.abs(u.z); });
-    o.post = '<b class="post-h">Residuos tipificados corregidos (mayores |z|)</b><table class="res"><tbody>' + cells.slice(0, 6).map(function (q) { return '<tr><td>' + esc(rl[q.a]) + ' · ' + esc(cl[q.b]) + '</td><td class="r">z = ' + f(q.z, 1) + '</td><td class="' + (Math.abs(q.z) > 1.96 ? 's' : '') + '">' + (q.z > 1.96 ? '▲' : q.z < -1.96 ? '▼' : '·') + '</td></tr>'; }).join('') + '</tbody></table>';
+    window.__zres = { kind: 'chi', rl: rl, cl: cl, tb: tb, c: c, cx: cx.l, cy: cy.l };
+    o.post = '<b class="post-h">Residuos tipificados corregidos (mayores |z|)<button type="button" class="lnk" id="zbtn">¿qué es?</button></b><table class="res"><tbody>' + cells.slice(0, 6).map(function (q) { return '<tr><td>' + esc(rl[q.a]) + ' · ' + esc(cl[q.b]) + '</td><td class="r">z = ' + f(q.z, 1) + '</td><td class="' + (Math.abs(q.z) > 1.96 ? 's' : '') + '">' + (q.z > 1.96 ? '▲' : q.z < -1.96 ? '▼' : '·') + '</td></tr>'; }).join('') + '</tbody></table>';
     code += (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\ntabla <- table(' + rRef(fy) + ', ' + rRef(fx) + ')\ntabla\nchisq.test(tabla' + (c.yates ? '' : (rl.length === 2 && cl.length === 2 ? ', correct = FALSE' : '')) + ')\nchisq.test(tabla)$stdres   # residuos tipificados';
     if (rl.length === 2 && cl.length === 2) code = code.replace('chisq.test(tabla)$stdres', 'chisq.test(tabla, correct = FALSE)$stdres');
     return finish(o, code);
@@ -492,6 +532,13 @@
     return finish(o, code);
   };
 
+  function compactF(codes, levels) { var u = {}, lv = []; codes.forEach(function (c) { u[c] = 1; }); levels.forEach(function (l, j) { if (u[j]) { u[j] = lv.length; lv.push(l); } }); return { codes: codes.map(function (c) { return u[c]; }), levels: lv }; }
+  function cellGrid(y, ia, ib, nA, nB) { // grid[j de B][i de A] = {n, m, lo, hi}
+    var g = [], i, j; for (j = 0; j < nB; j++) { g[j] = []; for (i = 0; i < nA; i++) g[j][i] = { n: 0, s: 0, q: 0 }; }
+    y.forEach(function (v, t) { var c = g[ib[t]][ia[t]]; c.n++; c.s += v; c.q += v * v; });
+    g.forEach(function (r) { r.forEach(function (c) { c.m = c.n ? c.s / c.n : NaN; var sd = c.n > 1 ? Math.sqrt(Math.max(0, (c.q - c.n * c.m * c.m) / (c.n - 1))) : NaN, h = c.n > 1 ? S.qt(.975, c.n - 1) * sd / Math.sqrt(c.n) : NaN; c.lo = c.m - h; c.hi = c.m + h; }); });
+    return g;
+  }
   calc.two = function (s) {
     var cy = st.ds.byK[s.y], ca = st.ds.byK[s.a], cb = st.ds.byK[s.b], fa = factorOf(ca), fb = factorOf(cb);
     if (s.a === s.b) return err('Elija dos factores distintos.');
@@ -508,10 +555,8 @@
     var o = { tree: 'two', n: y.length };
     o.test = 'ANOVA de dos factores'; o.why = 'X1 y X2 categóricas · Y numérica (secuencial)'; o.p = rowB.p;
     o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rowB.df + '; ' + m.res.df + ')', f(rowB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rowB.p)], ['R² del modelo', f(m.r2, 3)]];
-    // medias por celda
-    var M = B.levels.map(function () { return A.levels.map(function () { return { n: 0, s: 0 }; }); });
-    y.forEach(function (v, i) { var c = M[B.codes[i]][A.codes[i]]; c.n++; c.s += v; }); M.forEach(function (r) { r.forEach(function (c) { c.m = c.n ? c.s / c.n : NaN; }); });
-    o.svg = chartInteraction(A.levels, B.levels, M, cy.l); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
+    var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length);
+    o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }), { note: 'Media por cruce de grupos · barras: IC 95 % · líneas no paralelas sugieren interacción' }); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
     var pAlone = mB.rows[0].p, FA = mB.rows[0].F;
     o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» no aporta tras «' + ca.k + '»');
     o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + (pAlone < .001 ? '< 0,001' : '= ' + f(pAlone, 4)) + '. Tras controlar «' + ca.k + '»: F = ' + f(rowB.F, 2) + ', p ' + (rowB.p < .001 ? '< 0,001' : '= ' + f(rowB.p, 3)) + (rowI ? '. Interacción: p ' + (rowI.p < .001 ? '< 0,001' : '= ' + f(rowI.p, 3)) + '.' : '.')],
@@ -542,6 +587,176 @@
     return finish(o, code);
   };
 
+  // ------------------------------------------------------------------ tercera variable: control e interacción
+  var ZMAX = 6;
+  function zSpec(s) {
+    var zc = st.ds.byK[s.z]; if (!zc) return null;
+    var num = zc.type === 'num' && zc.nuniq > 2 && s.zm !== 'cat';
+    return { col: zc, num: num, fac: num ? null : factorOf(zc) };
+  }
+  function zDefaultMode(zc) { return zc.type === 'num' && zc.nuniq > 6 ? 'num' : 'cat'; }
+  function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
+  // clasificación del cambio al introducir la tercera variable
+  function classify(o) { // {pB, pA, pI, eB, eA, xl, zl}
+    var tail = ' Interprete los efectos principales con cautela.';
+    if (isFinite(o.pI) && o.pI < .05) return { k: 'mod', h: 'Moderación', t: 'La relación depende de «' + o.zl + '» (interacción, ' + pTxt(o.pI) + ').' + tail };
+    if (o.pB < .05 && o.pA >= .05) return { k: 'conf', h: 'Desaparece', t: 'La asociación con «' + o.xl + '» se desvanece al controlar «' + o.zl + '» (' + pTxt(o.pA) + '): es probable que «' + o.zl + '» la explique, es decir, una variable de confusión.' };
+    if (o.pB >= .05 && o.pA < .05) return { k: 'sup', h: 'Aflora', t: 'La asociación con «' + o.xl + '» solo se detecta al controlar «' + o.zl + '» (' + pTxt(o.pA) + '): «' + o.zl + '» la estaba enmascarando (supresión).' };
+    if (o.pB < .05 && o.pA < .05) {
+      var drop = o.eB ? 1 - o.eA / o.eB : 0;
+      return drop > .3 ? { k: 'att', h: 'Se atenúa', t: 'La asociación con «' + o.xl + '» persiste (' + pTxt(o.pA) + ') pero se reduce un ' + f(drop * 100, 0) + ' % al controlar «' + o.zl + '»: parte de ella se debía a esta variable.' } : { k: 'ok', h: 'Persiste', t: 'La asociación con «' + o.xl + '» se mantiene al controlar «' + o.zl + '» (' + pTxt(o.pA) + '): no se explica por esta tercera variable.' };
+    }
+    return { k: 'ns', h: 'Sin efecto', t: 'Ni antes ni después de controlar «' + o.zl + '» hay evidencia de asociación con «' + o.xl + '».' };
+  }
+  function ctlCard(zl, head, rows, cl, intro) {
+    return '<div class="ctlcard"><b class="post-h">Control por «' + esc(zl) + '»</b>' + (intro ? '<p class="hint" style="margin:0 0 5px">' + intro + '</p>' : '') +
+      '<table class="res"><thead><tr>' + head.map(function (h, i) { return '<th' + (i ? ' class="r"' : '') + '>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + '>' + r.c.map(function (c, i) { return '<td class="' + (i ? 'r ' : '') + (r.sig && r.sig[i] ? 's' : '') + '">' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table><div class="ctlv ' + cl.k + '"><b>' + cl.h + '</b> · ' + cl.t + '</div></div>';
+  }
+  function control(o, s) {
+    var m = o.manual, Z = zSpec(s); if (!m || !Z) return err('No se puede añadir la variable de control a este contraste.');
+    var b = m.sel, zc = Z.col, tab = m.tab;
+    if (zc.k === b.x || zc.k === b.y) return err('La tercera variable debe ser distinta de X e Y.');
+    if (tab === 'chi' && b.gof) return err('La bondad de ajuste no admite tercera variable.');
+    if (!Z.num && Z.fac.levels.length > ZMAX + 4 && zc.type === 'cat') return err('«' + zc.l + '» tiene demasiados niveles (' + Z.fac.levels.length + ') para usarla como control.');
+    var fn = tab === 't' || tab === 'anova' ? (Z.num ? ctlAncova : ctlTwoWay) : tab === 'cor' ? (Z.num ? ctlPartial : ctlModCor) : tab === 'chi' ? ctlStrata : null;
+    if (!fn) return err('Este contraste no admite tercera variable.');
+    return fn(o, s, b, Z, tab);
+  }
+  function grpSetup(b, tab) { // Y numérica, X factor (en t, restringido a los dos grupos elegidos)
+    var cy = st.ds.byK[b.y], cx = st.ds.byK[b.x], fx = factorOf(cx);
+    if (tab === 't') { var i1 = fx.levels.indexOf(b.l1), i2 = fx.levels.indexOf(b.l2); fx = { codes: fx.codes.map(function (c) { return c === i1 ? 0 : c === i2 ? 1 : null; }), levels: [b.l1, b.l2] }; }
+    return { cy: cy, cx: cx, fx: fx };
+  }
+  function ctlTwoWay(o, s, b, Z, tab) {
+    var g = grpSetup(b, tab), cy = g.cy, cx = g.cx, zc = Z.col, fz = Z.fac;
+    var idx = dupes([cy.v, g.fx.codes, fz.codes]), y = idx.map(function (i) { return cy.v[i]; });
+    var A = compactF(idx.map(function (i) { return g.fx.codes[i]; }), g.fx.levels), B = compactF(idx.map(function (i) { return fz.codes[i]; }), fz.levels);
+    if (A.levels.length < 2 || B.levels.length < 2) return err('X y la variable de control necesitan al menos dos niveles con datos.');
+    if (B.levels.length > ZMAX) return err('«' + zc.l + '» tiene ' + B.levels.length + ' niveles; el gráfico admite hasta ' + ZMAX + '. Agrúpela o elija otra variable.');
+    var cA = S.dummies(A.codes, A.levels.length), cB = S.dummies(B.codes, B.levels.length);
+    var mB = S.lmSequential(y, [{ name: cx.k, cols: cA }]);
+    var terms = [{ name: zc.k, cols: cB }, { name: cx.k, cols: cA }]; if (s.zi) terms.push({ name: cx.k + ':' + zc.k, cols: S.interaction(cA, cB) });
+    var mm = S.lmSequential(y, terms), rz = mm.rows[0], rx = mm.rows[1], ri = s.zi ? mm.rows[2] : null;
+    var cl = classify({ pB: mB.rows[0].p, pA: rx.p, pI: ri ? ri.p : NaN, eB: mB.rows[0].eta2p, eA: rx.eta2p, xl: cx.l, zl: zc.l });
+    var rows = [{ c: [esc(cx.k) + ' sola', mB.rows[0].df, f(mB.rows[0].F, 2), fp(mB.rows[0].p), f(mB.rows[0].eta2p, 3)], sig: { 3: mB.rows[0].p < .05 } },
+      { c: [esc(zc.k), rz.df, f(rz.F, 2), fp(rz.p), f(rz.eta2p, 3)], sig: { 3: rz.p < .05 } },
+      { c: [esc(cx.k) + ' <i>tras ' + esc(zc.k) + '</i>', rx.df, f(rx.F, 2), fp(rx.p), f(rx.eta2p, 3)], sig: { 3: rx.p < .05 }, cls: 'key' }];
+    if (ri) rows.push({ c: [esc(cx.k) + ' × ' + esc(zc.k), ri.df, f(ri.F, 2), fp(ri.p), f(ri.eta2p, 3)], sig: { 3: ri.p < .05 } });
+    var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length), marg = cellGrid(y, A.codes, y.map(function () { return 0; }), A.levels.length, 1)[0];
+    var series = B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }).concat([{ label: 'Total', color: DARK, dash: true, pts: marg }]);
+    var r = { n: y.length, cl: cl, svg: chartLines(A.levels, series, { note: 'Media e IC 95 % por nivel de Z · línea discontinua: total, sin controlar' }), cap: cy.l + ' · ' + cx.l.toLowerCase() + ' × ' + zc.l.toLowerCase() };
+    r.post = ctlCard(zc.l, ['Término', 'gl', 'F', 'p', 'η² parcial'], rows, cl, 'Modelo secuencial: «' + esc(zc.k) + '» entra primero y «' + esc(cx.k) + '» se evalúa después.');
+    r.three = ['Control', 'Sin controlar, «' + cx.k + '»: F = ' + f(mB.rows[0].F, 2) + ', ' + pTxt(mB.rows[0].p) + '. Tras «' + zc.k + '»: F = ' + f(rx.F, 2) + ', ' + pTxt(rx.p) + (ri ? '; interacción: ' + pTxt(ri.p) : '') + '. ' + cl.t];
+    var fa = rFactor(factorOf(cx)), fzc = rFactor(factorOf(zc));
+    r.code = (tab === 't' ? '# se mantienen solo los dos grupos comparados\n' : '') + fa + '\n' + fzc + '\n' + 'mod <- aov(' + rn(cy.k) + ' ~ ' + fname(factorOf(zc)) + ' + ' + fname(factorOf(cx)) + (s.zi ? ' + ' + fname(factorOf(zc)) + ':' + fname(factorOf(cx)) : '') + ', data = datos)\nanova(mod)   # ' + cx.k + ' se evalúa tras ' + zc.k + '\nwith(datos, interaction.plot(' + rRef(factorOf(cx)).replace('datos$', '') + ', ' + rRef(factorOf(zc)).replace('datos$', '') + ', ' + rn(cy.k) + '))';
+    return r;
+  }
+  function ctlAncova(o, s, b, Z, tab) {
+    var g = grpSetup(b, tab), cy = g.cy, cx = g.cx, zc = Z.col;
+    var idx = dupes([cy.v, g.fx.codes, zc.v]), y = idx.map(function (i) { return cy.v[i]; }), zv = idx.map(function (i) { return zc.v[i]; });
+    var A = compactF(idx.map(function (i) { return g.fx.codes[i]; }), g.fx.levels);
+    if (A.levels.length < 2) return err('X necesita al menos dos niveles con datos.');
+    var cA = S.dummies(A.codes, A.levels.length), mB = S.lmSequential(y, [{ name: cx.k, cols: cA }]);
+    var terms = [{ name: zc.k, cols: [zv] }, { name: cx.k, cols: cA }]; if (s.zi) terms.push({ name: cx.k + ':' + zc.k, cols: S.interaction(cA, [zv]) });
+    var mm = S.lmSequential(y, terms), rz = mm.rows[0], rx = mm.rows[1], ri = s.zi ? mm.rows[2] : null;
+    var cl = classify({ pB: mB.rows[0].p, pA: rx.p, pI: ri ? ri.p : NaN, eB: mB.rows[0].eta2p, eA: rx.eta2p, xl: cx.l, zl: zc.l });
+    var rows = [{ c: [esc(cx.k) + ' sola', mB.rows[0].df, f(mB.rows[0].F, 2), fp(mB.rows[0].p), f(mB.rows[0].eta2p, 3)], sig: { 3: mB.rows[0].p < .05 } },
+      { c: [esc(zc.k) + ' <i>(covariable)</i>', rz.df, f(rz.F, 2), fp(rz.p), f(rz.eta2p, 3)], sig: { 3: rz.p < .05 } },
+      { c: [esc(cx.k) + ' <i>ajustada por ' + esc(zc.k) + '</i>', rx.df, f(rx.F, 2), fp(rx.p), f(rx.eta2p, 3)], sig: { 3: rx.p < .05 }, cls: 'key' }];
+    if (ri) rows.push({ c: [esc(cx.k) + ' × ' + esc(zc.k) + ' <i>(pendientes)</i>', ri.df, f(ri.F, 2), fp(ri.p), f(ri.eta2p, 3)], sig: { 3: ri.p < .05 } });
+    var zlo = Math.min.apply(null, zv), zhi = Math.max.apply(null, zv), groups = [], common = null;
+    if (!s.zi) { var dm = S.dummies(A.codes, A.levels.length); common = S.olsFit(y, [zv].concat(dm)); }
+    A.levels.forEach(function (l, j) {
+      var xs = [], ys = []; A.codes.forEach(function (c, i) { if (c === j) { xs.push(zv[i]); ys.push(y[i]); } });
+      var ab = common ? { a: common.beta[0] + (j > 0 ? common.beta[1 + j] : 0), b: common.beta[1] } : (function () { var r = S.corTest(xs, ys); return { a: r.a, b: r.b }; })();
+      groups.push({ label: l, color: PALETTE[j % PALETTE.length], xs: xs, ys: ys, a: ab.a, b: ab.b, x0: zlo, x1: zhi });
+    });
+    var r = { n: y.length, cl: cl, svg: chartSlopes(groups, zc.l, cy.l, 'Una recta por grupo de X · ' + (s.zi ? 'pendientes libres' : 'pendiente común (ANCOVA)')), cap: cy.l + ' · ' + cx.l.toLowerCase() + ' ajustada por ' + zc.l.toLowerCase() };
+    r.post = ctlCard(zc.l, ['Término', 'gl', 'F', 'p', 'η² parcial'], rows, cl, 'ANCOVA secuencial: la covariable «' + esc(zc.k) + '» entra primero.');
+    r.three = ['Control', 'Sin controlar, «' + cx.k + '»: F = ' + f(mB.rows[0].F, 2) + ', ' + pTxt(mB.rows[0].p) + '. Ajustando por «' + zc.k + '»: F = ' + f(rx.F, 2) + ', ' + pTxt(rx.p) + (ri ? '; interacción: ' + pTxt(ri.p) : '') + '. ' + cl.t];
+    r.code = rFactor(factorOf(cx)) + '\nmod <- lm(' + rn(cy.k) + ' ~ ' + rn(zc.k) + ' + ' + fname(factorOf(cx)) + (s.zi ? ' + ' + rn(zc.k) + ':' + fname(factorOf(cx)) : '') + ', data = datos)\nanova(mod)   # ANCOVA secuencial: ' + cx.k + ' se evalúa tras ' + zc.k;
+    return r;
+  }
+  function ctlPartial(o, s, b, Z) {
+    var cx = st.ds.byK[b.x], cy = st.ds.byK[b.y], zc = Z.col, idx = dupes([cx.v, cy.v, zc.v]);
+    var xs = idx.map(function (i) { return cx.v[i]; }), ys = idx.map(function (i) { return cy.v[i]; }), zv = idx.map(function (i) { return zc.v[i]; });
+    if (xs.length < 6) return err('Se necesitan al menos 6 casos completos.');
+    var pc = S.partialCor(xs, ys, zv), biv = S.corTest(xs, ys), mm = null, ri = null;
+    if (s.zi) { mm = S.lmSequential(ys, [{ name: 'x', cols: [xs] }, { name: 'z', cols: [zv] }, { name: 'xz', cols: [xs.map(function (v, i) { return v * zv[i]; })] }]); ri = mm.rows[2]; }
+    var cl = classify({ pB: biv.p, pA: pc.p, pI: ri ? ri.p : NaN, eB: Math.abs(biv.r), eA: Math.abs(pc.r), xl: cx.l, zl: zc.l });
+    var rows = [{ c: ['r de «' + esc(cx.k) + '» e «' + esc(cy.k) + '»', f(biv.r, 3), fp(biv.p)], sig: { 2: biv.p < .05 } },
+      { c: ['r parcial, controlando «' + esc(zc.k) + '»', f(pc.r, 3), fp(pc.p)], sig: { 2: pc.p < .05 }, cls: 'key' },
+      { c: ['r con «' + esc(zc.k) + '» (X · Y)', f(pc.rxz, 2) + ' · ' + f(pc.ryz, 2), '—'] }];
+    if (ri) rows.push({ c: [esc(cx.k) + ' × ' + esc(zc.k) + ' <i>(moderación)</i>', 'F = ' + f(ri.F, 2), fp(ri.p)], sig: { 2: ri.p < .05 } });
+    var r = { n: xs.length, cl: cl };
+    if (s.zi) { // pendientes simples a −1 DE, media y +1 DE de Z
+      var fit = S.olsFit(ys, [xs, zv, xs.map(function (v, i) { return v * zv[i]; })]), mz = S.mean(zv), sz = Math.sqrt(S.variance(zv)), xlo = Math.min.apply(null, xs), xhi = Math.max.apply(null, xs);
+      var gr = [[-1, zc.k + ' −1 DE', SLATE], [0, zc.k + ' media', GOLD], [1, zc.k + ' +1 DE', RED]].map(function (q) { var z0 = mz + q[0] * sz; return { label: q[1] + ' (' + tf(z0, 20) + ')', color: q[2], xs: q[0] === 0 ? xs : [], ys: q[0] === 0 ? ys : [], faint: true, a: fit.beta[0] + fit.beta[2] * z0, b: fit.beta[1] + fit.beta[3] * z0, x0: xlo, x1: xhi }; });
+      r.svg = chartSlopes(gr, cx.l, cy.l, 'Pendientes simples de Y sobre X con Z en su media y a ±1 desviación típica'); r.cap = cy.l + ' × ' + cx.l + ' · moderada por ' + zc.l.toLowerCase();
+    } else { // gráfico de variable añadida
+      var rx = S.olsFit(xs, [zv]), ry = S.olsFit(ys, [zv]), ex = [], ey = [];
+      xs.forEach(function (v, i) { ex.push(v - (rx.beta[0] + rx.beta[1] * zv[i])); ey.push(ys[i] - (ry.beta[0] + ry.beta[1] * zv[i])); });
+      r.svg = chartScatter(ex, ey, S.corTest(ex, ey), cx.l + ' (residuo tras controlar ' + zc.l + ')', cy.l + ' (residuo)'); r.cap = cy.l + ' × ' + cx.l + ' · residuos tras controlar ' + zc.l.toLowerCase();
+    }
+    r.post = ctlCard(zc.l, ['Medida', 'valor', 'p'], rows, cl, 'La correlación parcial elimina de X e Y lo que explica «' + esc(zc.k) + '».');
+    r.three = ['Control', 'r = ' + f(biv.r, 3) + ' sin controlar; r parcial = ' + f(pc.r, 3) + ' (' + pTxt(pc.p) + ') al controlar «' + zc.k + '»' + (ri ? '; interacción: ' + pTxt(ri.p) : '') + '. ' + cl.t];
+    r.code = 'd <- na.omit(datos[, ' + rv([cx.k, cy.k, zc.k]) + '])\nlibrary(ppcor)\npcor.test(d$' + rn(cx.k) + ', d$' + rn(cy.k) + ', d$' + rn(zc.k) + ')   # correlación parcial' + (s.zi ? '\nsummary(lm(' + rn(cy.k) + ' ~ ' + rn(cx.k) + ' * ' + rn(zc.k) + ', data = d))   # interacción (moderación)' : '');
+    return r;
+  }
+  function ctlModCor(o, s, b, Z) {
+    var cx = st.ds.byK[b.x], cy = st.ds.byK[b.y], zc = Z.col, fz = Z.fac, idx = dupes([cx.v, cy.v, fz.codes]);
+    var xs = idx.map(function (i) { return cx.v[i]; }), ys = idx.map(function (i) { return cy.v[i]; }), B = compactF(idx.map(function (i) { return fz.codes[i]; }), fz.levels);
+    if (B.levels.length < 2) return err('La variable de control necesita al menos dos niveles con datos.');
+    if (B.levels.length > ZMAX) return err('«' + zc.l + '» tiene ' + B.levels.length + ' niveles; el gráfico admite hasta ' + ZMAX + '.');
+    var cB = S.dummies(B.codes, B.levels.length), biv = S.corTest(xs, ys);
+    var terms = [{ name: 'z', cols: cB }, { name: 'x', cols: [xs] }]; if (s.zi) terms.push({ name: 'xz', cols: S.interaction([xs], cB) });
+    var mm = S.lmSequential(ys, terms), rx = mm.rows[1], ri = s.zi ? mm.rows[2] : null;
+    var cl = classify({ pB: biv.p, pA: rx.p, pI: ri ? ri.p : NaN, eB: Math.abs(biv.r), eA: Math.sqrt(rx.eta2p), xl: cx.l, zl: zc.l });
+    var xlo = Math.min.apply(null, xs), xhi = Math.max.apply(null, xs), common = s.zi ? null : S.olsFit(ys, [xs].concat(cB)), gr = [], rows = [], st0 = [];
+    rows.push({ c: ['Todos los casos', xs.length, f(biv.r, 3), fp(biv.p)], sig: { 3: biv.p < .05 }, cls: 'tot' });
+    B.levels.forEach(function (l, j) {
+      var gx = [], gy = []; B.codes.forEach(function (c, i) { if (c === j) { gx.push(xs[i]); gy.push(ys[i]); } });
+      var cr = gx.length > 3 ? S.corTest(gx, gy) : null, ab = common ? { a: common.beta[0] + (j > 0 ? common.beta[1 + j] : 0), b: common.beta[1] } : (cr ? { a: cr.a, b: cr.b } : { a: NaN, b: NaN });
+      rows.push({ c: [esc(l), gx.length, cr ? f(cr.r, 3) : '—', cr ? fp(cr.p) : '—'], sig: { 3: cr && cr.p < .05 } });
+      if (isFinite(ab.a)) gr.push({ label: l, color: PALETTE[j % PALETTE.length], xs: gx, ys: gy, a: ab.a, b: ab.b, x0: xlo, x1: xhi });
+    });
+    if (ri) rows.push({ c: ['Interacción ' + esc(cx.k) + ' × ' + esc(zc.k) + ' <i>(F = ' + f(ri.F, 2) + ')</i>', '', '', fp(ri.p)], sig: { 3: ri.p < .05 } });
+    var r = { n: xs.length, cl: cl, svg: chartSlopes(gr, cx.l, cy.l, 'Recta de Y sobre X en cada nivel de Z · ' + (s.zi ? 'pendientes libres' : 'pendiente común')), cap: cy.l + ' × ' + cx.l + ' · por ' + zc.l.toLowerCase() };
+    r.post = ctlCard(zc.l, ['Grupo', 'n', 'r', 'p'], rows, cl, 'Correlación dentro de cada nivel de «' + esc(zc.k) + '»; la interacción contrasta si las pendientes difieren.');
+    r.three = ['Control', 'r global = ' + f(biv.r, 3) + '; dentro de grupos, «' + cx.k + '» tras «' + zc.k + '»: F = ' + f(rx.F, 2) + ', ' + pTxt(rx.p) + (ri ? '; interacción: ' + pTxt(ri.p) : '') + '. ' + cl.t];
+    r.code = rFactor(factorOf(zc)) + '\nmod <- lm(' + rn(cy.k) + ' ~ ' + fname(factorOf(zc)) + ' + ' + rn(cx.k) + (s.zi ? ' + ' + rn(cx.k) + ':' + fname(factorOf(zc)) : '') + ', data = datos)\nanova(mod)\nby(datos, ' + rRef(factorOf(zc)) + ', function(d) cor.test(d$' + rn(cx.k) + ', d$' + rn(cy.k) + '))';
+    return r;
+  }
+  function ctlStrata(o, s, b, Z) {
+    var cx = st.ds.byK[b.x], cy = st.ds.byK[b.y], zc = Z.col, fx = factorOf(cx), fy = factorOf(cy), fz = Z.fac || factorOf(zc);
+    var idx = dupes([fx.codes, fy.codes, fz.codes]);
+    var A = compactF(idx.map(function (i) { return fx.codes[i]; }), fx.levels), C = compactF(idx.map(function (i) { return fy.codes[i]; }), fy.levels), B = compactF(idx.map(function (i) { return fz.codes[i]; }), fz.levels);
+    if (A.levels.length < 2 || C.levels.length < 2 || B.levels.length < 2) return err('X, Y y la variable de control necesitan al menos dos niveles con datos.');
+    if (B.levels.length > ZMAX) return err('«' + zc.l + '» tiene ' + B.levels.length + ' niveles; el gráfico admite hasta ' + ZMAX + '. Agrúpela o elija otra variable.');
+    var nA = A.levels.length, nC = C.levels.length, tabs = B.levels.map(function () { return A.levels.map(function () { return C.levels.map(function () { return 0; }); }); }), pooled = A.levels.map(function () { return C.levels.map(function () { return 0; }); });
+    A.codes.forEach(function (a, i) { tabs[B.codes[i]][a][C.codes[i]]++; pooled[a][C.codes[i]]++; });
+    var cb = S.chisqTest(pooled, nA === 2 && nC === 2 ? s.yates !== false : false), cmh = S.cmhTest(tabs, true), eB = cb.V;
+    var vs = tabs.map(function (t) { var c = S.chisqTest(t, false); return c; }), vm = S.mean(vs.map(function (c) { return c.V; }));
+    var bi = 0, bj = 0; cb.stdres.forEach(function (r, a) { r.forEach(function (z, c) { if (z > cb.stdres[bi][bj]) { bi = a; bj = c; } }); });
+    var hasBD = cmh.bd && isFinite(cmh.bd.p), pI = s.zi && hasBD ? cmh.bd.p : NaN;
+    var cl = classify({ pB: cb.p, pA: cmh.p, pI: pI, eB: eB, eA: vm, xl: cx.l, zl: zc.l });
+    var rows = [{ c: ['Sin controlar', cb.N, f(cb.V, 3), f(cb.stat, 2), fp(cb.p)], sig: { 4: cb.p < .05 }, cls: 'tot' }];
+    B.levels.forEach(function (l, j) { var c = vs[j]; rows.push({ c: [esc(l), c.N, f(c.V, 3), f(c.stat, 2), fp(c.p)], sig: { 4: c.p < .05 } }); });
+    rows.push({ c: ['CMH · asociación ajustada por «' + esc(zc.k) + '»', cb.N, '', f(cmh.stat, 2), fp(cmh.p)], sig: { 4: cmh.p < .05 }, cls: 'key' });
+    if (s.zi && hasBD) rows.push({ c: ['Homogeneidad de odds (Breslow-Day)', '', '', f(cmh.bd.stat, 2), fp(cmh.bd.p)], sig: { 4: cmh.bd.p < .05 } });
+    var yl = C.levels[bj], series = B.levels.map(function (l, j) {
+      return { label: l, color: PALETTE[j % PALETTE.length], pts: A.levels.map(function (_, a) { var n = S.sum(tabs[j][a]), k = tabs[j][a][bj]; if (!n) return null; var w = S.wilson(k, n); return { n: n, m: k / n, lo: w[0], hi: w[1] }; }) };
+    }).concat([{ label: 'Total', color: DARK, dash: true, pts: A.levels.map(function (_, a) { var n = S.sum(pooled[a]), k = pooled[a][bj]; return n ? { n: n, m: k / n } : null; }) }]);
+    var r = { n: cb.N, cl: cl, svg: chartLines(A.levels, series, { pct: true, note: '% en «' + (yl.length > 22 ? yl.slice(0, 21) + '…' : yl) + '» por nivel de Z · IC 95 % de Wilson · discontinua: total' }), cap: cy.l + ' (' + yl + ') · ' + cx.l.toLowerCase() + ' × ' + zc.l.toLowerCase() };
+    var extra = cmh.or ? ' Odds ratio común (Mantel-Haenszel): ' + f(cmh.or, 2) + ' (IC 95 % ' + f(cmh.orCI[0], 2) + '–' + f(cmh.orCI[1], 2) + ').' : (nA === 2 && nC === 2 ? '' : ' Prueba CMH generalizada (gl = ' + cmh.df + ').');
+    r.post = ctlCard(zc.l, ['Estrato', 'n', 'V', 'χ²', 'p'], rows, cl, 'χ² dentro de cada nivel de «' + esc(zc.k) + '» y prueba de Cochran-Mantel-Haenszel (CMH).' + extra);
+    r.three = ['Control', 'Sin controlar: χ² = ' + f(cb.stat, 2) + ', ' + pTxt(cb.p) + '. Estratificando por «' + zc.k + '» (CMH): χ² = ' + f(cmh.stat, 2) + ', gl = ' + cmh.df + ', ' + pTxt(cmh.p) + (s.zi && hasBD ? '; Breslow-Day: ' + pTxt(cmh.bd.p) : '') + '.' + extra + ' ' + cl.t];
+    r.code = rFactor(fx) + '\n' + rFactor(fy) + '\n' + rFactor(factorOf(zc)) + '\ntab3 <- table(' + rRef(fx) + ', ' + rRef(fy) + ', ' + rRef(factorOf(zc)) + ')\nmantelhaen.test(tab3)   # Cochran-Mantel-Haenszel' + (nA === 2 && nC === 2 ? '\nlibrary(DescTools)\nBreslowDayTest(tab3, OR = NA, correct = FALSE)   # ¿es común el odds ratio?' : '') + '\napply(tab3, 3, function(t) chisq.test(t)$p.value)   # un χ² por estrato';
+    return r;
+  }
+
   // ------------------------------------------------------------------ salida
   var TREE = [['¿Qué contraste?', 'Y escala', 'Y categ.'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['X numérica', 'r', 'anovaX']];
   var TNAME = { t: 't de Student', chi: 'χ²', anova: 'ANOVA + Bonf.', r: 'r de Pearson', anovaX: 'ANOVA' };
@@ -568,11 +783,16 @@
       ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; return;
     }
     if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
+    if (st.sel.z && key() !== 'bin' && key() !== 'two') {
+      var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
+      if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
+      else { o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
+    }
     var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : st.tab;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode === 'auto'; });
     document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); });
     $('modehint').textContent = st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
-    $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
+    $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     $('test').textContent = o.test; $('why').textContent = o.why;
     $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + '<div class="p"><span>Valor p</span><b>' + fp(o.p) + '</b></div>';
     var v = $('verdict'); v.textContent = o.verdict; v.classList.toggle('ns', o.p >= .05);
@@ -582,7 +802,8 @@
     $('post').innerHTML = o.post || '';
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);
-    var bb = $('bbtn'); if (bb) bb.addEventListener('click', openBonf);
+    var bb = $('bbtn'); if (bb) bb.addEventListener('click', function () { openModal('Laboratorio ESS · ANOVA · comparaciones post hoc', 'Comparaciones por pares (Bonferroni)', buildBonf()); });
+    var zb = $('zbtn'); if (zb) zb.addEventListener('click', function () { openModal('Laboratorio ESS · χ² · lectura de las celdas', 'Residuo tipificado', buildZres()); });
     window.__mediaESS = { tab: key(), result: o };
   }
 
@@ -612,8 +833,28 @@
     return h;
   }
   var lastFocus = null;
-  function openBonf() { MBody.innerHTML = buildBonf(); lastFocus = document.activeElement; MB.classList.add('open'); MB.setAttribute('aria-hidden', 'false'); MB.querySelector('.eb-x').focus(); }
+  function openModal(eye, title, html) { $('bm-e').textContent = eye; $('bm-t').textContent = title; MBody.innerHTML = html; lastFocus = document.activeElement; MB.classList.add('open'); MB.setAttribute('aria-hidden', 'false'); MB.querySelector('.eb-x').focus(); }
   function closeBonf() { MB.classList.remove('open'); MB.setAttribute('aria-hidden', 'true'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  // modal «residuo tipificado»
+  function buildZres() {
+    var d = window.__zres; if (!d) return '';
+    var h = '<p class="eb-sum">Un <strong>residuo tipificado</strong> mide cuántas desviaciones típicas se aleja una celda de la tabla de lo que cabría esperar si las variables fueran independientes. Sirve para saber <strong>en qué celdas</strong> se concentra una asociación que el χ² solo declara «en conjunto».</p>';
+    var ex, k, thr;
+    if (d.kind === 'chi') {
+      var c = d.c, bi = 0, bj = 0; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { if (Math.abs(z) > Math.abs(c.stdres[bi][bj])) { bi = a; bj = b; } }); });
+      var O = d.tb[bi][bj], E = c.E[bi][bj], rs = c.rs[bi], cs = c.cs[bj], N = c.N, zs = (O - E) / Math.sqrt(E); k = c.cells; thr = S.qnorm(1 - .025 / k);
+      h += '<div class="zf">z<sub>ij</sub> = (O<sub>ij</sub> − E<sub>ij</sub>) / √[ E<sub>ij</sub> · (1 − total fila<sub>i</sub> / N) · (1 − total columna<sub>j</sub> / N) ],&nbsp; con E<sub>ij</sub> = total fila<sub>i</sub> × total columna<sub>j</sub> / N</div>';
+      h += '<table class="zex"><thead><tr><th>Celda con mayor |z|</th><th>O</th><th>E</th><th>Fila</th><th>Columna</th><th>N</th><th>(O − E)/√E</th><th>z tipificado</th></tr></thead><tbody><tr><td>' + esc(d.rl[bi]) + ' · ' + esc(d.cl[bj]) + '</td><td>' + O + '</td><td>' + f(E, 1) + '</td><td>' + rs + '</td><td>' + cs + '</td><td>' + N + '</td><td>' + f(zs, 2) + '</td><td><strong>' + f(c.stdres[bi][bj], 2) + '</strong></td></tr></tbody></table>';
+    } else {
+      k = d.k; thr = S.qnorm(1 - .025 / k);
+      h += '<div class="zf">z<sub>i</sub> = (O<sub>i</sub> − E<sub>i</sub>) / √[ E<sub>i</sub> · (1 − p<sub>i</sub>) ],&nbsp; con E<sub>i</sub> = N · p<sub>i</sub> (aquí, categorías equiprobables)</div>';
+      h += '<table class="zex"><thead><tr><th>Categoría</th><th>O</th><th>E</th><th>z tipificado</th></tr></thead><tbody>' + d.lv.map(function (l, i) { return '<tr><td>' + esc(l) + '</td><td>' + d.O[i] + '</td><td>' + f(d.E[i], 1) + '</td><td>' + f(d.z[i], 2) + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    h += '<div class="zcols"><div><h4>Cómo se lee</h4><p>Bajo independencia, z sigue aproximadamente una <strong>distribución normal estándar</strong>. Por eso |z| &gt; 1,96 señala una celda que se desvía más de lo que permite el azar al 5 %.</p><p><strong>▲</strong> (z positivo): hay más casos de los esperados. <strong>▼</strong> (z negativo): hay menos. El signo indica la dirección; el valor, la intensidad.</p><p>Se «tipifica» (corrige) dividiendo por la varianza que realmente tiene el residuo, que es menor que E porque los totales de fila y columna están fijados; el residuo simple (O − E)/√E <em>subestima</em> la desviación y no sigue una N(0, 1).</p></div>';
+    h += '<div><h4>Qué no dice</h4><p><strong>Comparaciones múltiples.</strong> Con ' + k + ' celdas se espera que alrededor del 5 % supere 1,96 por azar. Un umbral conservador (Bonferroni) es |z| &gt; ' + f(thr, 2) + '.</p><p><strong>Tamaño.</strong> Un z grande puede deberse a una muestra grande; la magnitud de la asociación la da la V de Cramér, no z.</p><p><strong>Validez.</strong> Exige frecuencias esperadas razonables (E ≥ 5 aprox.).</p><p><strong>No es un error estándar.</strong> El error estándar mide la precisión de un estimador (la variabilidad de una media o una proporción entre muestras); el residuo tipificado mide la discrepancia de una celda respecto del modelo de independencia.</p></div></div>';
+    h += '<p class="eb-note">En R: <code>chisq.test(tabla)$stdres</code> (residuos tipificados) frente a <code>$residuals</code> (residuos de Pearson, sin corregir). Esc o clic fuera para cerrar.</p>';
+    return h;
+  }
   MB.addEventListener('click', function (e) { if (e.target === MB || e.target.closest('.eb-x')) closeBonf(); });
   document.addEventListener('keydown', function (e) { if (MB.classList.contains('open') && e.key === 'Escape') { e.preventDefault(); closeBonf(); } });
 

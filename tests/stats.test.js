@@ -40,4 +40,27 @@ near(m.rows[0].F, 0.0018423725, 1e-6, 'F sexo sola'); near(m.rows[0].p, 0.965767
 // correlación edad–netustm (n = 1480): r = −0,386119; p = 8,1952e-54
 const ea = num('edad'), nt = num('netustm'), pr = ea.map((x, i) => [x, nt[i]]).filter(p => !isNaN(p[0]) && !isNaN(p[1]));
 const r = S.corTest(pr.map(p => p[0]), pr.map(p => p[1])); near(r.r, -0.3861186125258878, 1e-9, 'r'); near(r.p, 8.195247826069887e-54, 1e-5, 'r p');
+
+// ---- control por una tercera variable (statsmodels / SciPy) ----
+const edC = col('edad_t'), est = col('estudios');
+// CMH 2×2×K sexo × fuma | edad_t: X2 = 25,6712 (corrección de continuidad); OR_MH = 0,55388, IC [0,44125; 0,69526]; Breslow-Day = 4,4683 (gl 4; p = 0,34633)
+const ok3 = (i) => sexo[i] !== 'NA' && fuma[i] !== 'NA' && edC[i] !== 'NA';
+const strata = lv(edC).map(e => { const ix = rows.map((_, i) => i).filter(i => ok3(i) && edC[i] === e); const T = [[0, 0], [0, 0]]; const sl = lv(sexo), fl = lv(fuma); ix.forEach(i => T[sl.indexOf(sexo[i])][fl.indexOf(fuma[i])]++); return T; });
+let h = S.cmhTest(strata, true);
+near(h.stat, 25.671222596509878, 1e-9, 'CMH'); near(h.p, 4.0481890850596614e-07, 1e-6, 'CMH p'); near(h.or, 0.5538804287067909, 1e-9, 'OR MH');
+near(h.orCI[0], 0.4412476174674704, 1e-6, 'OR lo'); near(h.orCI[1], 0.695263877151779, 1e-6, 'OR hi'); near(h.bd.stat, 4.468268743514433, 1e-9, 'Breslow-Day'); near(h.bd.p, 0.3463265850227455, 1e-7, 'BD p');
+// CMH generalizado estudios × edad_t | sexo: X2 = 142,2537; gl = 8
+const strata2 = lv(sexo).map(sx => { const el = lv(est), dl = lv(edC), T = el.map(() => dl.map(() => 0)); rows.forEach((_, i) => { if (sexo[i] === sx && est[i] !== 'NA' && edC[i] !== 'NA') T[el.indexOf(est[i])][dl.indexOf(edC[i])]++; }); return T; });
+h = S.cmhTest(strata2, true); near(h.stat, 142.25366917412592, 1e-9, 'CMH general'); assert.strictEqual(h.df, 8);
+// correlación parcial edad–netustm | polintr (n = 1479): r = −0,395042; t = −16,5208; p = 2,1757e-56
+const pol = num('polintr'), tri = ea.map((x, i) => [x, nt[i], pol[i]]).filter(q => q.every(v => !isNaN(v)));
+const pc = S.partialCor(tri.map(q => q[0]), tri.map(q => q[1]), tri.map(q => q[2]));
+near(pc.r, -0.3950424531859914, 1e-9, 'r parcial'); near(pc.t, -16.5207890873103, 1e-8, 't parcial'); near(pc.p, 2.1757003987042275e-56, 1e-5, 'p parcial');
+// mínimos cuadrados i_fun ~ edad * polintr (n = 1822)
+const tr2 = ea.map((x, i) => [fun[i], x, pol[i]]).filter(q => q.every(v => !isNaN(v)));
+const fit = S.olsFit(tr2.map(q => q[0]), [tr2.map(q => q[1]), tr2.map(q => q[2]), tr2.map(q => q[1] * q[2])]);
+[5.403540018606429, -0.029049127115462158, -0.09539969243078457, 0.003094463795553804].forEach((b, i) => near(fit.beta[i], b, 1e-8, 'beta' + i));
+[0.2153911562608941, 0.003920756707629178, 0.0886352711945674, 0.0016302877319008917].forEach((b, i) => near(fit.se[i], b, 1e-8, 'se' + i));
+// IC de Wilson 171/968: [0,153920; 0,201942]
+const w = S.wilson(171, 968); near(w[0], 0.15391955796323087, 1e-9, 'wilson lo'); near(w[1], 0.20194245603271893, 1e-9, 'wilson hi');
 console.log(`OK · ${ok} comprobaciones superadas`);

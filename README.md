@@ -20,6 +20,18 @@ La consola carga un CSV de `data/` (o el que suba el estudiante), pide las varia
 | 05 Dos factores | `anova(aov(y ~ A + B + A:B))` (sumas de cuadrados secuenciales) | 06 |
 | 06 Correlación | `cor.test()`, `lm()` | — |
 
+## Tercera variable: control e interacción
+
+En los contrastes que lo admiten (Asistente, χ², *t*, ANOVA y correlación) un panel plegable, **«Tercera variable · control e interacción»**, permite añadir una variable de control Z y, opcionalmente, la interacción X × Z. La consola compara la asociación bivariada con la asociación una vez controlada Z y la clasifica como **persiste**, **se atenúa**, **desaparece** (posible confusión), **aflora** (supresión: Z la enmascaraba) o **moderación** (la relación depende de Z), y dibuja el gráfico de interacción correspondiente.
+
+| Contraste base | Z categórica | Z numérica |
+|---|---|---|
+| *t* o ANOVA (Y numérica, X categórica) | ANOVA de dos factores secuencial (Z entra primero) con interacción; líneas de medias con IC 95 % por nivel de Z | ANCOVA con interacción (homogeneidad de pendientes); rectas por grupo |
+| Correlación (X, Y numéricas) | Correlación dentro de cada nivel de Z, prueba de interacción; rectas por nivel | Correlación parcial (`ppcor`) y, con interacción, pendientes simples a −1 DE, media y +1 DE de Z |
+| χ² (X, Y categóricas) | Cochran-Mantel-Haenszel (CMH), χ² por estrato y, en 2 × 2, razón de odds común con IC y prueba de Breslow-Day (homogeneidad); líneas de % con IC de Wilson | Z se agrupa en categorías (cortes del diccionario o terciles) |
+
+La binomial exacta no admite tercera variable. En las tablas de χ² hay un modal, **«¿Qué es un residuo tipificado?»**, que explica el estadístico, cómo leer ▲/▼, el umbral de Bonferroni para varias celdas y por qué no es un error estándar. La validación frente a SciPy/statsmodels incluye CMH (2 × 2 × K y generalizada), Breslow-Day, razón de odds de Mantel-Haenszel, correlación parcial, mínimos cuadrados y el IC de Wilson.
+
 ## Datos
 
 | Archivo | Descripción |
@@ -91,7 +103,7 @@ Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar?
 
 ## Verificación
 
-`node tests/stats.test.js` compara el motor estadístico (`assets/js/stats.js`) con los valores de R/SciPy/statsmodels sobre `ess11_es.csv` (χ², binomial, Welch, ANOVA de uno y dos factores, interacción, Yates y correlación). El flujo de GitHub Actions ejecuta esta prueba antes de cada despliegue.
+`node tests/stats.test.js` compara el motor estadístico (`assets/js/stats.js`) con los valores de R/SciPy/statsmodels sobre `ess11_es.csv` (χ², binomial, Welch, ANOVA de uno y dos factores, interacción, Yates, correlación, CMH, Breslow-Day, correlación parcial y mínimos cuadrados). El flujo de GitHub Actions ejecuta esta prueba antes de cada despliegue.
 
 ## Despliegue en GitHub Pages
 

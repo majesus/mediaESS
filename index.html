@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mediaESS · Consola de contrastes</title>
-<meta name="description" content="Consola interactiva para calcular en el navegador chi-cuadrado, binomial, t, ANOVA, dos factores y correlación sobre un CSV (European Social Survey, ronda 11, España, o un archivo propio).">
+<meta name="description" content="Consola interactiva para calcular en el navegador chi-cuadrado, binomial, t, ANOVA, dos factores y correlación sobre un CSV, con control por una tercera variable e interacción (European Social Survey, ronda 11, España, o un archivo propio).">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/consola.css">
@@ -57,7 +57,7 @@
   </aside>
 </div>
 
-<div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
+<div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
 
 <p class="src" id="src"></p>
 <footer class="pie"><span>mediaESS · github.com/majesus/mediaESS</span><span>Todos los cálculos se ejecutan localmente · ningún dato sale de su equipo</span></footer>

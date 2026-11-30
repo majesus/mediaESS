@@ -136,7 +136,7 @@
     var ps = sum(p); p = p.map(function (x) { return x / ps; });
     var x2 = 0, E = [], low = 0;
     for (var i = 0; i < k; i++) { E[i] = N * p[i]; if (E[i] < 5) low++; x2 += Math.pow(counts[i] - E[i], 2) / E[i]; }
-    return { stat: x2, df: k - 1, p: pChi(x2, k - 1), E: E, N: N, low: low, res: counts.map(function (o, i) { return (o - E[i]) / Math.sqrt(E[i]); }) };
+    return { stat: x2, df: k - 1, p: pChi(x2, k - 1), E: E, N: N, low: low, res: counts.map(function (o, i) { return (o - E[i]) / Math.sqrt(E[i]); }), stdres: counts.map(function (o, i) { return (o - E[i]) / Math.sqrt(E[i] * (1 - p[i])); }), probs: p };
   }
 
   // ---------------------------------------------------------------- binomial exacta
@@ -266,6 +266,86 @@
     return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
   }
 
+
+  // ---------------------------------------------------------------- mínimos cuadrados y control por una tercera variable
+  /** lm(y ~ cols): coeficientes con error estándar (la primera columna es la constante) */
+  function olsFit(y, cols) {
+    var n = y.length, k = cols.length + 1, X = [], i, j, l;
+    for (i = 0; i < n; i++) { var r = [1]; for (j = 0; j < cols.length; j++) r.push(cols[j][i]); X.push(r); }
+    var A = [], b = [];
+    for (j = 0; j < k; j++) { A[j] = []; b[j] = 0; for (l = 0; l < k; l++) A[j][l] = 0; }
+    for (i = 0; i < n; i++) for (j = 0; j < k; j++) { b[j] += X[i][j] * y[i]; for (l = 0; l < k; l++) A[j][l] += X[i][j] * X[i][l]; }
+    var M = A.map(function (r, a) { var e = []; for (var c = 0; c < k; c++) e.push(a === c ? 1 : 0); return r.concat(e); });
+    for (j = 0; j < k; j++) {
+      var piv = j; for (i = j + 1; i < k; i++) if (Math.abs(M[i][j]) > Math.abs(M[piv][j])) piv = i;
+      var tmp = M[j]; M[j] = M[piv]; M[piv] = tmp;
+      var d = M[j][j]; for (l = 0; l < 2 * k; l++) M[j][l] /= d;
+      for (i = 0; i < k; i++) if (i !== j) { var q = M[i][j]; if (q !== 0) for (l = 0; l < 2 * k; l++) M[i][l] -= q * M[j][l]; }
+    }
+    var inv = M.map(function (r) { return r.slice(k); }), beta = [];
+    for (j = 0; j < k; j++) { beta[j] = 0; for (l = 0; l < k; l++) beta[j] += inv[j][l] * b[l]; }
+    var rss = 0; for (i = 0; i < n; i++) { var f = 0; for (j = 0; j < k; j++) f += X[i][j] * beta[j]; rss += (y[i] - f) * (y[i] - f); }
+    var df = n - k, mse = rss / df;
+    return { beta: beta, se: inv.map(function (r, a) { return Math.sqrt(mse * r[a]); }), df: df, mse: mse, rss: rss, n: n };
+  }
+  /** correlación parcial de x e y controlando z (ppcor::pcor.test): t con n − 3 gl */
+  function partialCor(x, y, z) {
+    var n = x.length, rxy = corTest(x, y).r, rxz = corTest(x, z).r, ryz = corTest(y, z).r;
+    var r = (rxy - rxz * ryz) / Math.sqrt((1 - rxz * rxz) * (1 - ryz * ryz)), df = n - 3, t = r * Math.sqrt(df / (1 - r * r));
+    return { r: r, t: t, df: df, p: pT2(t, df), rxy: rxy, rxz: rxz, ryz: ryz, n: n };
+  }
+  /** IC de Wilson para una proporción */
+  function wilson(k, n, conf) {
+    var z = qnorm(1 - (1 - (conf || 0.95)) / 2), p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+    return [Math.max(0, c - h), Math.min(1, c + h)];
+  }
+  /** Cochran-Mantel-Haenszel para K tablas I × J (R: mantelhaen.test; con corrección de continuidad en 2 × 2) y,
+   *  para 2 × 2 × K, razón de odds de Mantel-Haenszel con IC (Robins-Breslow-Greenland) y prueba de Breslow-Day. */
+  function cmhTest(tabs, correct) {
+    var I = tabs[0].length, J = tabs[0][0].length, d = (I - 1) * (J - 1), diff = [], cov = [], a, b, k, i, j, i2, j2;
+    for (a = 0; a < d; a++) { diff[a] = 0; cov[a] = []; for (b = 0; b < d; b++) cov[a][b] = 0; }
+    tabs.forEach(function (t) {
+      var rs = t.map(sum), cs = [], N = sum(rs); for (j = 0; j < J; j++) { cs[j] = 0; for (i = 0; i < I; i++) cs[j] += t[i][j]; }
+      if (N < 2) return;
+      for (i = 0; i < I - 1; i++) for (j = 0; j < J - 1; j++) {
+        diff[i * (J - 1) + j] += t[i][j] - rs[i] * cs[j] / N;
+        for (i2 = 0; i2 < I - 1; i2++) for (j2 = 0; j2 < J - 1; j2++)
+          cov[i * (J - 1) + j][i2 * (J - 1) + j2] += rs[i] * ((i === i2 ? N : 0) - rs[i2]) * cs[j] * ((j === j2 ? N : 0) - cs[j2]) / (N * N * (N - 1));
+      }
+    });
+    var stat;
+    if (d === 1) { var yt = correct && Math.abs(diff[0]) >= 0.5 ? 0.5 : 0; stat = Math.pow(Math.abs(diff[0]) - yt, 2) / cov[0][0]; }
+    else {
+      var M = cov.map(function (r, x) { return r.concat(diff[x]); });
+      for (j = 0; j < d; j++) { var pv = j; for (i = j + 1; i < d; i++) if (Math.abs(M[i][j]) > Math.abs(M[pv][j])) pv = i; var tmp = M[j]; M[j] = M[pv]; M[pv] = tmp;
+        for (i = 0; i < d; i++) if (i !== j) { var q = M[i][j] / M[j][j]; for (k = j; k <= d; k++) M[i][k] -= q * M[j][k]; } }
+      stat = 0; for (j = 0; j < d; j++) stat += diff[j] * (M[j][d] / M[j][j]);
+    }
+    var out = { stat: stat, df: d, p: pChi(stat, d), K: tabs.length };
+    if (I === 2 && J === 2) {
+      var R = 0, Sx = 0, PR = 0, PS = 0, QR = 0, QS = 0, sel = [];
+      tabs.forEach(function (t) {
+        var A = t[0][0], B = t[0][1], C = t[1][0], D = t[1][1], N = A + B + C + D; if (N < 1) return;
+        var P = (A + D) / N, Q = (B + C) / N, r1 = A * D / N, s1 = B * C / N;
+        R += r1; Sx += s1; PR += P * r1; PS += P * s1; QR += Q * r1; QS += Q * s1; sel.push(t);
+      });
+      var orMH = R / Sx, se = Math.sqrt(PR / (2 * R * R) + (PS + QR) / (2 * R * Sx) + QS / (2 * Sx * Sx)), zq = qnorm(0.975);
+      out.or = orMH; out.orCI = [Math.exp(Math.log(orMH) - zq * se), Math.exp(Math.log(orMH) + zq * se)];
+      var bd = 0, kb = 0;
+      sel.forEach(function (t) {
+        var A = t[0][0], B = t[0][1], C = t[1][0], D = t[1][1], N = A + B + C + D, r1 = A + B, c1 = A + C;
+        if (r1 === 0 || c1 === 0 || r1 === N || c1 === N) return;
+        var lo = Math.max(0, r1 + c1 - N), hi = Math.min(r1, c1), qa = 1 - orMH, qb = N - r1 - c1 + orMH * (r1 + c1), qc = -orMH * r1 * c1, e1;
+        if (Math.abs(qa) < 1e-12) e1 = -qc / qb;
+        else { var disc = Math.sqrt(qb * qb - 4 * qa * qc), x1 = (-qb + disc) / (2 * qa), x2 = (-qb - disc) / (2 * qa); e1 = (x1 >= lo - 1e-9 && x1 <= hi + 1e-9) ? x1 : x2; }
+        var v = 1 / (1 / e1 + 1 / (r1 - e1) + 1 / (c1 - e1) + 1 / (N - r1 - c1 + e1));
+        bd += Math.pow(A - e1, 2) / v; kb++;
+      });
+      out.bd = { stat: bd, df: kb - 1, p: kb > 1 ? pChi(bd, kb - 1) : NaN };
+    }
+    return out;
+  }
+
   /** magnitud verbal del efecto según umbrales convencionales de Cohen */
   function magnitude(v, cuts) { var a = Math.abs(v); return a < cuts[0] ? 'despreciable' : a < cuts[1] ? 'pequeño' : a < cuts[2] ? 'moderado' : 'grande'; }
 
@@ -273,6 +353,6 @@
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,
-    interaction: interaction, compareModels: compareModels, anovaOneWay: anovaOneWay, corTest: corTest, magnitude: magnitude
+    interaction: interaction, compareModels: compareModels, anovaOneWay: anovaOneWay, corTest: corTest, magnitude: magnitude, olsFit: olsFit, partialCor: partialCor, wilson: wilson, cmhTest: cmhTest
   };
 });
