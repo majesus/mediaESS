@@ -17,12 +17,12 @@
       def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
   var TABS = [
-    { id: 'auto', n: '00', l: 'Asistente' }, { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
+    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
     { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'two', n: '05', l: 'Dos factores' }, { id: 'cor', n: '06', l: 'Correlación' }
   ];
 
   var $ = function (id) { return document.getElementById(id); };
-  var st = { tab: 'auto', ds: null, meta: DATASETS[0], sel: {}, blobUrl: null };
+  var st = { mode: 'auto', tab: 'chi', autoSel: null, ds: null, meta: DATASETS[0], sel: {}, blobUrl: null };
 
   // ------------------------------------------------------------------ formato
   function f(v, d) { return isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'; }
@@ -120,10 +120,17 @@
   function catOnly() { return visible().filter(function (c) { return c.type === 'cat' && c.nuniq >= 2 && c.nuniq <= 30; }); }
 
   // ------------------------------------------------------------------ interfaz
+  function key() { return st.mode === 'auto' ? 'auto' : st.tab; }
   function init() {
     $('ds').innerHTML = DATASETS.map(function (d, i) { return '<option value="' + i + '">' + esc(d.name) + '</option>'; }).join('') + '<option value="up" hidden></option>';
     $('tabs').innerHTML = TABS.map(function (t) { return '<button type="button" data-t="' + t.id + '"><em>' + t.n + '</em>' + esc(t.l) + '</button>'; }).join('');
-    $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; st.tab = b.getAttribute('data-t'); setDefaults(); renderAll(); });
+    $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || st.mode === 'auto') return; st.tab = b.getAttribute('data-t'); setDefaults(); renderAll(); });
+    $('modeseg').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var m = b.getAttribute('data-m'); if (m === st.mode) return;
+      if (m === 'manual') { var cur = window.__mediaESS && window.__mediaESS.result; st.autoSel = st.sel; st.mode = 'manual'; if (cur && cur.manual) { st.tab = cur.manual.tab; st.sel = cur.manual.sel; } else setDefaults(); }
+      else { st.mode = 'auto'; if (st.autoSel) st.sel = st.autoSel; else setDefaults(); }
+      renderAll();
+    });
     $('ds').addEventListener('change', function () { if ($('ds').value !== 'up') loadBuiltin(DATASETS[+$('ds').value]); });
     $('file').addEventListener('change', function (e) {
       var fl = e.target.files[0]; if (!fl) return;
@@ -155,7 +162,7 @@
     var nn = ds.cols.filter(function (c) { return !c.hidden; });
     $('dsinfo').innerHTML = '<b>' + f(ds.n, 0) + '</b> filas · <b>' + nn.length + '</b> variables (' + nn.filter(function (c) { return c.type === 'num'; }).length + ' numéricas, ' + nn.filter(function (c) { return c.type === 'cat'; }).length + ' categóricas)';
     $('src').innerHTML = meta.src;
-    renderPreview(); setDefaults(); renderAll();
+    renderPreview(); st.mode = 'auto'; st.autoSel = null; setDefaults(); renderAll();
   }
   function renderPreview() {
     var ds = st.ds, cols = ds.cols, k = Math.min(ds.n, 25), h = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c.k) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -166,15 +173,15 @@
   // ------------------------------------------------------------------ selección por defecto
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i].k === k) return k; return list.length ? list[0].k : null; }
   function setDefaults() {
-    var d = (st.meta.def || {})[st.tab] || {}, s = {};
+    var d = (st.meta.def || {})[key()] || {}, s = {};
     var F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
     function other(list, not) { for (var i = 0; i < list.length; i++) if (list[i].k !== not) return list[i].k; return list.length ? list[0].k : null; }
-    if (st.tab === 'auto') { s.x = pick(A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.mode = 'num'; }
-    else if (st.tab === 'chi') { s.x = pick(C.length ? C : A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.gof = false; s.yates = true; }
-    else if (st.tab === 'bin') { s.v = pick(C.length ? C : F, d.v); var fa = factorOf(st.ds.byK[s.v]); s.lv = d.lv && fa.levels.indexOf(d.lv) >= 0 ? d.lv : fa.levels[0]; s.p0 = d.p0 !== undefined ? d.p0 : 0.5; s.alt = 'two.sided'; }
-    else if (st.tab === 't') { s.y = pick(N, d.y); s.x = pick(F, d.x); var fl = factorOf(st.ds.byK[s.x]).levels; s.l1 = fl[0]; s.l2 = fl[1]; s.welch = true; }
-    else if (st.tab === 'anova') { s.y = pick(N, d.y); s.x = pick(F, d.x); }
-    else if (st.tab === 'two') { s.y = pick(N, d.y); s.a = pick(F, d.a); s.b = d.b && st.ds.byK[d.b] ? d.b : other(F, s.a); s.inter = true; }
+    if (key() === 'auto') { s.x = pick(A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.mode = 'num'; }
+    else if (key() === 'chi') { s.x = pick(C.length ? C : A, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(A, s.x); s.gof = false; s.yates = true; }
+    else if (key() === 'bin') { s.v = pick(C.length ? C : F, d.v); var fa = factorOf(st.ds.byK[s.v]); s.lv = d.lv && fa.levels.indexOf(d.lv) >= 0 ? d.lv : fa.levels[0]; s.p0 = d.p0 !== undefined ? d.p0 : 0.5; s.alt = 'two.sided'; }
+    else if (key() === 't') { s.y = pick(N, d.y); s.x = pick(F, d.x); var fl = factorOf(st.ds.byK[s.x]).levels; s.l1 = fl[0]; s.l2 = fl[1]; s.welch = true; }
+    else if (key() === 'anova') { s.y = pick(N, d.y); s.x = pick(F, d.x); }
+    else if (key() === 'two') { s.y = pick(N, d.y); s.a = pick(F, d.a); s.b = d.b && st.ds.byK[d.b] ? d.b : other(F, s.a); s.inter = true; }
     else { s.x = pick(N, d.x); s.y = d.y && st.ds.byK[d.y] ? d.y : other(N, s.x); }
     st.sel = s;
   }
@@ -189,7 +196,7 @@
 
   function renderControls() {
     var s = st.sel, h = '', F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
-    if (st.tab === 'auto') {
+    if (key() === 'auto') {
       var cyA = st.ds.byK[s.y], hasObs = st.ds.hasObs, XL = hasObs ? A.filter(function (c) { return c.obs; }) : A, YL = hasObs ? A.filter(function (c) { return !c.obs; }) : A;
       var catOnlyY = cyA && !(cyA.type === 'num' && cyA.nuniq > 2); if (catOnlyY) s.mode = 'cat';
       h += selectHTML('x', 'Variable observable', '01', XL, s.x);
@@ -200,27 +207,27 @@
       h += '<div class="ctl"><span><em>03</em>Tratar la profunda como</span><div class="seg" role="group" aria-label="Tipo de la variable profunda"><button type="button" data-mode="num" class="' + (s.mode === 'num' ? 'on' : '') + '"' + (catOnlyY ? ' disabled' : '') + '>Escala · medias</button><button type="button" data-mode="cat" class="' + (s.mode === 'cat' ? 'on' : '') + '">Categorías · %</button></div></div>';
       var pr = st.meta.presets || [];
       if (pr.length) h += '<div class="ctl"><span>Ejemplos rápidos</span><div class="chips">' + pr.map(function (q, i) { return '<button type="button" data-preset="' + i + '">' + esc(q[0]) + '</button>'; }).join('') + '</div></div>';
-    } else if (st.tab === 'chi') {
+    } else if (key() === 'chi') {
       A = A.map(function (c) { return c.type === 'num' && c.nuniq > 2 ? { k: c.k, l: c.l + ' — numérica, se agrupa', nuniq: c.nuniq, type: c.type } : c; });
       h += selectHTML('x', s.gof ? 'Variable categórica' : 'Filas (X)', '01', C.length ? C : A, s.x);
       if (!s.gof) h += selectHTML('y', 'Columnas (Y)', '02', A, s.y);
       h += chk('gof', 'Bondad de ajuste (una sola variable, proporciones iguales)', s.gof);
       if (!s.gof) h += chk('yates', 'Corrección de Yates en tablas 2 × 2 (como <code>chisq.test</code>)', s.yates);
       h += '<p class="hint">Aquí las variables numéricas deben agruparse para formar la tabla (cortes del diccionario o terciles). Para contrastar una variable categórica con una numérica sin agrupar use el <strong>Asistente</strong> (t de Student o ANOVA).</p>';
-    } else if (st.tab === 'bin') {
+    } else if (key() === 'bin') {
       var fa = factorOf(st.ds.byK[s.v]);
       h += selectHTML('v', 'Variable', '01', C.length ? C : F, s.v) + levelSelect('lv', 'Nivel «éxito»', '02', fa.levels, s.lv);
       h += '<div class="ctl"><span><em>03</em>Proporción de referencia p₀</span><input type="number" data-k="p0" min="0.001" max="0.999" step="0.01" value="' + s.p0 + '"></div>';
       h += '<div class="ctl"><span><em>04</em>Hipótesis alternativa</span><select data-k="alt"><option value="two.sided"' + (s.alt === 'two.sided' ? ' selected' : '') + '>p ≠ p₀ (bilateral)</option><option value="greater"' + (s.alt === 'greater' ? ' selected' : '') + '>p &gt; p₀</option><option value="less"' + (s.alt === 'less' ? ' selected' : '') + '>p &lt; p₀</option></select></div>';
       h += '<p class="hint">p₀ es un supuesto del analista (p. ej. 10 % en el cap. 6), no un dato de la muestra.</p>';
-    } else if (st.tab === 't') {
+    } else if (key() === 't') {
       var fx = factorOf(st.ds.byK[s.x]);
       h += selectHTML('y', 'Variable numérica (Y)', '01', N, s.y) + selectHTML('x', 'Grupos (X)', '02', F, s.x);
       if (fx.levels.length > 2) h += levelSelect('l1', 'Grupo 1', '03', fx.levels, s.l1) + levelSelect('l2', 'Grupo 2', '04', fx.levels, s.l2);
       h += chk('welch', 'Varianzas desiguales (Welch, valor por defecto de R)', s.welch);
-    } else if (st.tab === 'anova') {
+    } else if (key() === 'anova') {
       h += selectHTML('y', 'Variable numérica (Y)', '01', N, s.y) + selectHTML('x', 'Factor (X)', '02', F, s.x) + '<p class="hint">Comparaciones por pares con corrección de Bonferroni y varianza común (<code>pairwise.t.test</code>).</p>';
-    } else if (st.tab === 'two') {
+    } else if (key() === 'two') {
       h += selectHTML('y', 'Variable numérica (Y)', '01', N, s.y) + selectHTML('a', 'Factor A (se evalúa primero)', '02', F, s.a) + selectHTML('b', 'Factor B (se evalúa tras A)', '03', F, s.b);
       h += chk('inter', 'Incluir la interacción A:B', s.inter) + '<p class="hint">En <code>anova()</code> el orden importa: cada término se evalúa después de los anteriores (sumas de cuadrados secuenciales).</p>';
     } else {
@@ -238,8 +245,8 @@
     var v = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) : el.value), s = st.sel;
     s[k] = v;
     if (k === 'v') { var fa = factorOf(st.ds.byK[v]); s.lv = fa.levels[0]; }
-    if (k === 'x' && st.tab === 't') { var fl = factorOf(st.ds.byK[v]).levels; s.l1 = fl[0]; s.l2 = fl[1]; }
-    if (st.tab === 'two' && (k === 'a' || k === 'b') && s.a === s.b) { var F = facCols(); for (var i = 0; i < F.length; i++) if (F[i].k !== s[k]) { s[k === 'a' ? 'b' : 'a'] = F[i].k; break; } }
+    if (k === 'x' && key() === 't') { var fl = factorOf(st.ds.byK[v]).levels; s.l1 = fl[0]; s.l2 = fl[1]; }
+    if (key() === 'two' && (k === 'a' || k === 'b') && s.a === s.b) { var F = facCols(); for (var i = 0; i < F.length; i++) if (F[i].k !== s[k]) { s[k === 'a' ? 'b' : 'a'] = F[i].k; break; } }
     renderAll();
   });
 
@@ -364,11 +371,12 @@
       var lv = present(catCol, numCol);
       if (lv.length < 2) return err('Se necesitan al menos dos grupos con más de una observación.');
       var r = lv.length === 2 ? calc.t({ y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true }) : calc.anova({ y: numCol.k, x: catCol.k });
+      if (!r.error) r.manual = lv.length === 2 ? { tab: 't', sel: { y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true } } : { tab: 'anova', sel: { y: numCol.k, x: catCol.k } };
       if (!r.error) r.why = why + ' → ' + (lv.length === 2 ? 't de Student (2 grupos)' : 'ANOVA (' + lv.length + ' grupos)'); return r;
     }
     if (xCat && yNum) o = viaGroups(cy, cx, 'X categórica · Y numérica');
-    else if (!xCat && yNum) { o = calc.cor({ x: s.x, y: s.y }); if (!o.error) o.why = 'X numérica · Y numérica → r de Pearson'; }
-    else if (xCat && !yNum) { o = calc.chi({ x: s.x, y: s.y, yates: true, gof: false }); if (!o.error) o.why = 'X categórica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' → χ²'; }
+    else if (!xCat && yNum) { o = calc.cor({ x: s.x, y: s.y }); if (!o.error) o.manual = { tab: 'cor', sel: { x: s.x, y: s.y } }; if (!o.error) o.why = 'X numérica · Y numérica → r de Pearson'; }
+    else if (xCat && !yNum) { o = calc.chi({ x: s.x, y: s.y, yates: true, gof: false }); if (!o.error) o.manual = { tab: 'chi', sel: { x: s.x, y: s.y, yates: true, gof: false } }; if (!o.error) o.why = 'X categórica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' → χ²'; }
     else { o = viaGroups(cx, cy, 'X numérica · Y ' + (cy.type === 'num' ? 'agrupada en categorías' : 'categórica') + ' (se compara la media de X entre las categorías de Y)'); }
     if (!o.error && !yNum && cy.type === 'num') o.why += ' · cortes: ' + factorOf(cy).levels.join(' | ');
     if (!o.error) {
@@ -554,14 +562,19 @@
 
   function renderAll() {
     if (!st.ds) return;
-    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === st.tab); });
     renderControls();
-    var o; try { o = calc[st.tab](st.sel); } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
+    var o; try { o = calc[key()](st.sel); } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
     $('msg').innerHTML = '';
     if (o.error) {
       $('msg').innerHTML = '<div class="err">' + esc(o.error) + '</div>';
+      document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.remove('on'); b.disabled = st.mode === 'auto'; });
       ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; return;
     }
+    if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
+    var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : st.tab;
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode === 'auto'; });
+    document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); });
+    $('modehint').textContent = st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
     $('svg').innerHTML = o.svg; $('cap').textContent = o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     $('test').textContent = o.test; $('why').textContent = o.why;
     $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + '<div class="p"><span>Valor p</span><b>' + fp(o.p) + '</b></div>';
@@ -573,7 +586,7 @@
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);
     var bb = $('bbtn'); if (bb) bb.addEventListener('click', openBonf);
-    window.__mediaESS = { tab: st.tab, result: o };
+    window.__mediaESS = { tab: key(), result: o };
   }
 
   // ------------------------------------------------------------------ modal de Bonferroni (réplica de la slide 132)

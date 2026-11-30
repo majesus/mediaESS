@@ -19,7 +19,10 @@
 <h1>Del perfil observable al perfil profundo</h1>
 <p class="sub">Si solo podemos <strong>observar</strong> sexo, edad o estudios, ¿qué rasgos <strong>psicográficos</strong>, actitudinales y de consumo de medios podemos inferir? Elija dos variables: el laboratorio aplica el contraste que corresponde a su tipo, como en Estadística, <strong>lo calcula en su navegador</strong> (sin servidor) y lo traduce a una decisión de planificación, con el código de <strong>R</strong> equivalente para comprobarlo.</p>
 
-<nav class="tabs" id="tabs" aria-label="Prueba estadística"></nav>
+<div class="modebar"><span class="mb-l">Selección del contraste</span>
+  <div class="seg" id="modeseg" role="group" aria-label="Modo de selección del contraste"><button type="button" data-m="auto" class="on">Automática · la elige el asistente</button><button type="button" data-m="manual">Manual · la elijo yo</button></div>
+  <span class="hint" id="modehint"></span></div>
+<nav class="tabs" id="tabs" aria-label="Contraste ejecutado"></nav>
 
 <div class="toolbar">
   <div class="ctl" style="flex:1;min-width:240px"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>

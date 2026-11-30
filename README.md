@@ -6,11 +6,13 @@ Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para 
 
 ## Qué hace
 
+La barra de seis pestañas **indica el contraste que se está ejecutando** (en rojo). En modo **automático** el asistente lo elige según el tipo de las dos variables y la barra es solo un indicador; en modo **manual** el usuario fija la prueba (único modo con Binomial y Dos factores) y las pestañas son selectores.
+
 La consola carga un CSV de `data/` (o el que suba el estudiante), pide las variables y aplica el contraste que corresponde. Para cada prueba entrega el estadístico, el valor p, el tamaño del efecto, las tres lecturas del capítulo (evidencia, tamaño y relevancia), un gráfico y el **código de R equivalente**, de modo que el estudiante pueda comprobarlo con `chisq.test()`, `binom.test()`, `t.test()`, `aov()`/`anova()` o `cor.test()`.
 
 | Pestaña | Equivalente en R | Módulo del capítulo 6 |
 |---|---|---|
-| 00 Asistente | Elige el contraste según el tipo de las dos variables (categórica × numérica → *t* o ANOVA; categórica × categórica → χ²; numérica × numérica → *r*). **No agrupa ninguna variable numérica** salvo que se pida tratar Y como categorías | 02–06 |
+| Modo automático | Elige el contraste según el tipo de las dos variables (categórica × numérica → *t* o ANOVA; categórica × categórica → χ²; numérica × numérica → *r*). **No agrupa ninguna variable numérica** salvo que se pida tratar Y como categorías | 02–06 |
 | 01 Chi-cuadrado | `chisq.test()` (independencia, bondad de ajuste, Yates) | 02 |
 | 02 Binomial | `binom.test()` (p exacto e IC de Clopper-Pearson) | 03 |
 | 03 *t* de Student | `t.test()` (Welch o varianzas iguales) | 04 |

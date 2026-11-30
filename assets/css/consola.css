@@ -16,13 +16,15 @@ h1{font-family:'Bebas Neue','Impact',sans-serif;font-weight:400;font-size:56px;l
 .sub{margin:0 0 14px;font-size:14px;max-width:980px}
 .sub strong{font-weight:700}
 
-.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--dark);margin:6px 0 12px}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--dark);margin:6px 0 12px}
 .tabs button{font:800 10.5px 'Inter',sans-serif;letter-spacing:.09em;text-transform:uppercase;padding:9px 6px;border:0;border-right:1px solid var(--dark);background:transparent;color:var(--dark);cursor:pointer;line-height:1.2;text-align:center}
 .tabs button:last-child{border-right:0}
 .tabs button em{display:block;font:normal 400 20px 'Bebas Neue','Impact',sans-serif;color:var(--accent);line-height:.9;letter-spacing:.02em}
-.tabs button.on{background:var(--dark);color:var(--cream)}
+.tabs button.on{background:var(--accent);color:var(--cream)}
 .tabs button.on em{color:var(--cream)}
-.tabs button:hover:not(.on),.tabs button:focus-visible{background:rgba(200,16,46,.08);outline:none}
+.tabs button:disabled{cursor:default;opacity:1}
+.tabs button:disabled:not(.on){opacity:.45}
+.tabs button:hover:not(.on):not(:disabled),.tabs button:focus-visible{background:rgba(200,16,46,.08);outline:none}
 
 .grid{display:grid;grid-template-columns:250px minmax(0,1fr) 330px;gap:14px;align-items:start}
 .panel{background:var(--white);border:1px solid var(--border);border-top:6px solid var(--accent);padding:10px 13px 12px;display:flex;flex-direction:column;gap:9px;min-width:0}
@@ -138,3 +140,11 @@ footer.pie{margin-top:18px;border-top:2px solid var(--dark);padding-top:8px;disp
 #bmodal .eb-leg span{display:inline-flex;align-items:center;gap:6px}
 #bmodal .eb-leg i{width:22px;height:14px;display:inline-block;border:1px solid rgba(26,26,26,.2)}
 #bmodal .eb-note{margin:6px 0 0;font-size:11.5px;line-height:1.4;opacity:.72}
+
+.modebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 8px}
+.modebar .mb-l{font:800 9.5px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.modebar .seg{width:auto}
+.modebar .seg button{padding:6px 12px}
+.modebar .hint{flex:1;min-width:240px}
+.tabs button:disabled{color:var(--dark)}
+.tabs button.on:disabled{color:var(--cream)}
