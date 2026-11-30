@@ -95,6 +95,10 @@ Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar?
 
 **Cita y licencia.** European Social Survey European Research Infrastructure (ESS ERIC) (2025). *ESS round 11 – 2023* [Data set]. Sikt – Norwegian Agency for Shared Services in Education and Research. <https://doi.org/10.21338/ess11-2023> (edición del archivo integrado por confirmar). Datos adaptados: «Adapted from ESS Round 11» (indíquese la edición una vez confirmada). Licencia **CC BY-NC-SA 4.0** (uso no comercial, con atribución y compartir igual); la documentación del ESS es CC BY-SA 4.0. El ESS ERIC y Sikt no son responsables de los análisis ni de las interpretaciones aquí presentados. Condiciones completas en <https://www.europeansocialsurvey.org/contact/disclaimer>.
 
+## Prompt para construir la consola
+
+El pie de la consola ofrece los modales **Créditos** y **Prompt para construir esta consola**. El prompt, estructurado en doce secciones (rol, contexto, objetivo, datos, funcionalidades, reglas de decisión, estilo, modales, validación, criterios de aceptación, restricciones y entrega), está en [`docs/prompt.md`](docs/prompt.md) y sirve como ejemplo didáctico de cómo especificar una aplicación.
+
 ## Uso en clase
 
 1. Abra el sitio publicado, el conjunto ESS (cargado por defecto) y siga la [guía de práctica](practicas/guia_capitulo6.md).

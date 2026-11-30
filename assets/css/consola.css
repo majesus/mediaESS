@@ -179,3 +179,11 @@ button.lnk:hover,button.lnk:focus-visible{color:var(--dark);outline:none}
 .ctlcard table.res td.r{white-space:nowrap}
 .ctlcard table.res td:first-child{line-height:1.25}
 .chart .cap span:last-child{white-space:nowrap}
+footer.pie .pl{display:inline-flex;gap:14px;flex-wrap:wrap}
+footer.pie .pl button.lnk{padding:0;font-size:10px}
+#bmodal.sm .eb-box{width:min(860px,100%);padding:20px 28px 16px}
+#bmodal.sm h3{font-size:30px}
+#bmodal.sm #bm-body{font-size:11.5px;line-height:1.55}
+#bmodal.sm #bm-body p{margin:0 0 8px}
+#bmodal .pbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 8px;font:600 10px 'Inter',sans-serif;letter-spacing:.04em;opacity:.85}
+#bmodal pre.pre{margin:0;background:#fff;border:1px solid rgba(26,26,26,.12);border-left:3px solid var(--accent);padding:12px 14px;max-height:58vh;overflow:auto;white-space:pre-wrap;word-wrap:break-word;font:400 10.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}

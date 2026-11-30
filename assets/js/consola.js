@@ -833,8 +833,28 @@
     return h;
   }
   var lastFocus = null;
-  function openModal(eye, title, html) { $('bm-e').textContent = eye; $('bm-t').textContent = title; MBody.innerHTML = html; lastFocus = document.activeElement; MB.classList.add('open'); MB.setAttribute('aria-hidden', 'false'); MB.querySelector('.eb-x').focus(); }
+  function openModal(eye, title, html, small) { MB.classList.toggle('sm', !!small); $('bm-e').textContent = eye; $('bm-t').textContent = title; MBody.innerHTML = html; lastFocus = document.activeElement; MB.classList.add('open'); MB.setAttribute('aria-hidden', 'false'); MB.querySelector('.eb-x').focus(); }
   function closeBonf() { MB.classList.remove('open'); MB.setAttribute('aria-hidden', 'true'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function openCredits() {
+    openModal('mediaESS · créditos', 'Créditos', '<p><strong>Desarrollo técnico:</strong> Manuel J. Sánchez Franco (con asistencia de la inteligencia artificial generativa en labores de programación).</p>' +
+      '<p><strong>Datos:</strong> European Social Survey ERIC (2025), <em>ESS round 11 – 2023</em>, España (DOI 10.21338/ess11-2023); subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11». Licencia CC BY-NC-SA 4.0. El ESS ERIC y Sikt no son responsables del análisis ni de su interpretación.</p>' +
+      '<p><strong>Método:</strong> contrastes del capítulo 6 de Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer. Motor estadístico propio, validado frente a R, SciPy y statsmodels.</p>' +
+      '<p><strong>Licencias:</strong> código bajo MIT; datos bajo las condiciones de su fuente. Todos los cálculos se ejecutan en su navegador; ningún dato sale de su equipo.</p>', true);
+  }
+  var PROMPT = null;
+  function openPrompt() {
+    var shell = '<div class="pbar"><span>Estructura: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega</span><button type="button" class="lnk" id="pcopy">Copiar prompt</button></div><pre class="pre" id="ptxt">Cargando…</pre>';
+    openModal('mediaESS · material didáctico', 'Prompt para construir esta consola', shell, true);
+    function show(t) { PROMPT = t; $('ptxt').textContent = t; }
+    $('pcopy').addEventListener('click', function () {
+      var b = this, done = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar prompt'; }, 1800); };
+      if (navigator.clipboard && PROMPT) navigator.clipboard.writeText(PROMPT).then(done, function () { var r = document.createRange(); r.selectNodeContents($('ptxt')); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); });
+      else { var r2 = document.createRange(); r2.selectNodeContents($('ptxt')); var s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r2); }
+    });
+    if (PROMPT) return show(PROMPT);
+    fetch('docs/prompt.md').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(show).catch(function () { $('ptxt').innerHTML = 'No se pudo cargar el prompt (¿abre la página como archivo local?). Consúltelo en <a href="docs/prompt.md">docs/prompt.md</a>.'; });
+  }
+  $('credits').addEventListener('click', openCredits); $('promptbtn').addEventListener('click', openPrompt);
   // modal «residuo tipificado»
   function buildZres() {
     var d = window.__zres; if (!d) return '';
