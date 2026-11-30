@@ -4,7 +4,7 @@
   var S = window.Stats;
   var RED = '#C8102E', GOLD = '#D69E2E', SLATE = '#3F4A5A', DARK = '#1A1A1A';
   var PALETTE = [RED, SLATE, GOLD, DARK, '#7A8B99', '#8B0B1F'];
-  var W = 600, H = 340;
+  var W = 600, H = 340, curH = 340;
 
   var DATASETS = [
     { id: 'seg_df', name: 'seg.df · 300 clientes (Chapman y Feit, cap. 5-6)', csv: 'data/seg_df.csv', dic: 'data/seg_df_diccionario.json',
@@ -259,7 +259,7 @@
   function tf(v, span) { return f(v, span >= 20 ? 0 : span >= 2 ? 1 : 2); }
 
   function chartMeans(labels, groups, gm, note) {
-    var L = 150, R = 74, T = 30, B = 40, pw = W - L - R, rowH = Math.min(54, (H - T - B) / labels.length), lo = Infinity, hi = -Infinity;
+    var L = 150, R = 74, T = 30, B = 40, pw = W - L - R, rowH = 44, hh = T + rowH * labels.length + B, lo = Infinity, hi = -Infinity; curH = hh;
     groups.forEach(function (g) { lo = Math.min(lo, g.ci[0], g.m); hi = Math.max(hi, g.ci[1], g.m); });
     var pad = (hi - lo) * 0.12 || 0.5; lo -= pad; hi += pad;
     var X0 = function (v) { return L + (v - lo) / (hi - lo) * pw; }, s = '', yEnd = T + rowH * labels.length, tk = ticks(lo, hi, 5);
@@ -273,10 +273,10 @@
       s += '<line x1="' + X0(g.ci[0]).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + X0(g.ci[1]).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + c + '" stroke-width="3" stroke-linecap="round" stroke-opacity=".55"/>';
       s += '<circle cx="' + X0(g.m).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="7" fill="' + c + '"/>' + txt(W - R + 10, y + 4, f(g.m, Math.abs(g.m) >= 100 ? 0 : 2), { s: 13, w: 800, c: c });
     });
-    return s + txt(L, H - 8, note || 'Media e IC 95 %', { s: 9.5, op: .6, w: 700 });
+    return s + txt(L, hh - 8, note || 'Media e IC 95 %', { s: 9.5, op: .6, w: 700 });
   }
   function chartStack(rowsL, tab, colsL, res) {
-    var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = Math.min(50, (H - T - B) / n), cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
+    var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = 42, hh = T + rowH * n + B - 8; curH = hh; var cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
     var s = '', lx = L;
     colsL.forEach(function (c, j) { if (lx > W - 60) return; s += '<rect x="' + lx + '" y="8" width="11" height="11" fill="' + cols[j % cols.length] + '" fill-opacity=".85"/>' + txt(lx + 15, 17.5, c.length > 24 ? c.slice(0, 23) + '…' : c, { s: 10, w: 700 }); lx += 30 + Math.min(c.length, 24) * 5.6; });
     var tot = colsL.map(function (_, j) { var a = 0; tab.forEach(function (r) { a += r[j]; }); return a; }), all = tab.concat([tot]), labs = rowsL.concat(['Total']);
@@ -292,7 +292,7 @@
         x += w;
       });
     });
-    return s + txt(L, H - 8, '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
+    return s + txt(L, hh - 6, '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
   }
   function chartBinom(n, p0, x, alt) {
     var L = 46, R = 16, T = 22, B = 44, pw = W - L - R, ph = H - T - B, sd = Math.sqrt(n * p0 * (1 - p0)), m = n * p0;
@@ -563,6 +563,7 @@
   function renderAll() {
     if (!st.ds) return;
     renderControls();
+    curH = H;
     var o; try { o = calc[key()](st.sel); } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
     $('msg').innerHTML = '';
     if (o.error) {
@@ -575,7 +576,7 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode === 'auto'; });
     document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); });
     $('modehint').textContent = st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
-    $('svg').innerHTML = o.svg; $('cap').textContent = o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
+    $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     $('test').textContent = o.test; $('why').textContent = o.why;
     $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + '<div class="p"><span>Valor p</span><b>' + fp(o.p) + '</b></div>';
     var v = $('verdict'); v.textContent = o.verdict; v.classList.toggle('ns', o.p >= .05);
