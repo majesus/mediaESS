@@ -1,9 +1,3 @@
-# Prompt para construir la consola mediaESS desde cero
-
-Prompt estructurado que describe, con el nivel de detalle necesario, la consola publicada en este repositorio. Está pensado como ejemplo didáctico de cómo especificar una aplicación: rol, contexto, objetivo, datos, funcionalidades, reglas de decisión, estilo, validación, criterios de aceptación, restricciones y formato de entrega. Hay una versión breve en [`prompt_basico.md`](prompt_basico.md). Cópielo en un asistente de programación con acceso a un repositorio vacío.
-
----
-
 ## 1. Rol
 
 Actúa como ingeniero de software y estadístico aplicado. Construyes aplicaciones web estáticas, sin dependencias, con cálculo numérico verificable. Redactas en español formal, con terminología estadística precisa, y no inventas resultados: todo valor numérico debe poder contrastarse con R, SciPy o statsmodels.

@@ -1,9 +1,3 @@
-# Prompt básico con estructura avanzada
-
-Versión breve para explicar en clase. Cada bloque cumple una función (quién, para qué, con qué, bajo qué reglas, en qué forma y cómo se comprueba). Con ella, un asistente de programación con acceso a un repositorio vacío puede llegar a una consola equivalente; el prompt detallado está en [`prompt.md`](prompt.md).
-
----
-
 <rol>
 Eres ingeniero de software y estadístico aplicado. Escribes en español formal, no inventas resultados y todo valor numérico debe poder contrastarse con R, SciPy o statsmodels.
 </rol>

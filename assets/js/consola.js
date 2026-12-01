@@ -854,8 +854,8 @@
     if (PROMPTS[file]) return show(PROMPTS[file]);
     fetch(file).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(show).catch(function () { $('ptxt').innerHTML = 'No se pudo cargar el prompt (¿abre la página como archivo local?). Consúltelo en <a href="' + file + '">' + file + '</a>.'; });
   }
-  $('promptbtn').addEventListener('click', function () { openPrompt('docs/prompt.md', 'Prompt para construir esta consola', 'mediaESS · material didáctico', 'Doce secciones: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega'); });
-  $('promptbtn2').addEventListener('click', function () { openPrompt('docs/prompt_basico.md', 'Prompt básico con estructura avanzada', 'mediaESS · material didáctico', 'Bloques marcados: rol · contexto · tarea · datos · reglas · restricciones · formato de salida · verificación'); });
+  $('promptbtn').addEventListener('click', function () { openPrompt('docs/prompt.md', 'Prompt para construir esta consola', 'mediaESS · prompt', 'Doce secciones: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega'); });
+  $('promptbtn2').addEventListener('click', function () { openPrompt('docs/prompt_basico.md', 'Prompt básico', 'mediaESS · prompt', 'Bloques marcados: rol · contexto · tarea · datos · reglas · restricciones · formato de salida · verificación'); });
   $('credits').addEventListener('click', openCredits);
   // modal «residuo tipificado»
   function buildZres() {
