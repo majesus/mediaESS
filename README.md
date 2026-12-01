@@ -97,7 +97,7 @@ Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar?
 
 ## Prompt para construir la consola
 
-El pie de la consola ofrece los modales **Créditos**, **Prompt detallado** y **Prompt básico**. El detallado, en doce secciones (rol, contexto, objetivo, datos, funcionalidades, reglas de decisión, estilo, modales, validación, criterios de aceptación, restricciones y entrega), está en [`docs/prompt.md`](docs/prompt.md). El básico, en bloques marcados (rol, contexto, tarea, datos, reglas, restricciones, formato de salida y verificación), está en [`docs/prompt_basico.md`](docs/prompt_basico.md).
+El pie de la consola ofrece los modales **Créditos**, **Prompt detallado** y **Prompt básico**. El detallado, en doce secciones (rol, contexto, objetivo, datos, funcionalidades, reglas de decisión, estilo, modales, validación, criterios de aceptación, restricciones y entrega), está en [`docs/prompt.md`](docs/prompt.md). El básico, en bloques marcados (rol, contexto, tarea, datos, reglas, restricciones, formato de salida y verificación), está en [`docs/prompt_basico.md`](docs/prompt_basico.md). Los modales leen una copia incrustada (`assets/js/prompts.js`), de modo que funcionan también con el HTML abierto como archivo local; tras editar los `.md` ejecute `node tools/embed-prompts.js`.
 
 ## Uso en clase
 

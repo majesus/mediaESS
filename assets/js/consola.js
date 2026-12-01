@@ -851,8 +851,7 @@
       var b = this, done = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar prompt'; }, 1800); };
       if (navigator.clipboard && PROMPTS[file]) navigator.clipboard.writeText(PROMPTS[file]).then(done, sel); else sel();
     });
-    if (PROMPTS[file]) return show(PROMPTS[file]);
-    fetch(file).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(show).catch(function () { $('ptxt').innerHTML = 'No se pudo cargar el prompt (¿abre la página como archivo local?). Consúltelo en <a href="' + file + '">' + file + '</a>.'; });
+    var src = window.MEDIAESS_PROMPTS && window.MEDIAESS_PROMPTS[file]; if (src) show(src); else $('ptxt').innerHTML = 'No se pudo cargar el prompt. Consúltelo en <a href="' + file + '">' + file + '</a>.';
   }
   $('promptbtn').addEventListener('click', function () { openPrompt('docs/prompt.md', 'Prompt para construir esta consola', 'mediaESS · prompt', 'Doce secciones: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega'); });
   $('promptbtn2').addEventListener('click', function () { openPrompt('docs/prompt_basico.md', 'Prompt básico', 'mediaESS · prompt', 'Bloques marcados: rol · contexto · tarea · datos · reglas · restricciones · formato de salida · verificación'); });
