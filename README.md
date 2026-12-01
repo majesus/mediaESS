@@ -97,7 +97,7 @@ Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar?
 
 ## Prompt para construir la consola
 
-El pie de la consola ofrece los modales **Créditos** y **Prompt para construir esta consola**. El prompt, estructurado en doce secciones (rol, contexto, objetivo, datos, funcionalidades, reglas de decisión, estilo, modales, validación, criterios de aceptación, restricciones y entrega), está en [`docs/prompt.md`](docs/prompt.md) y sirve como ejemplo didáctico de cómo especificar una aplicación.
+El pie de la consola ofrece los modales **Créditos** y **Prompt para construir esta consola**. El prompt, estructurado en doce secciones (rol, contexto, objetivo, datos, funcionalidades, reglas de decisión, estilo, modales, validación, criterios de aceptación, restricciones y entrega), está en [`docs/prompt.md`](docs/prompt.md) y sirve como ejemplo didáctico de cómo especificar una aplicación. Hay además una versión breve, de estructura marcada (rol, contexto, tarea, datos, reglas, restricciones, formato de salida y verificación), pensada para explicar en clase: [`docs/prompt_basico.md`](docs/prompt_basico.md), disponible en el pie como «Prompt básico (para clase)».
 
 ## Uso en clase
 

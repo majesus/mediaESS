@@ -841,20 +841,22 @@
       '<p><strong>Método:</strong> contrastes del capítulo 6 de Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer. Motor estadístico propio, validado frente a R, SciPy y statsmodels.</p>' +
       '<p><strong>Licencias:</strong> código bajo MIT; datos bajo las condiciones de su fuente. Todos los cálculos se ejecutan en su navegador; ningún dato sale de su equipo.</p>', true);
   }
-  var PROMPT = null;
-  function openPrompt() {
-    var shell = '<div class="pbar"><span>Estructura: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega</span><button type="button" class="lnk" id="pcopy">Copiar prompt</button></div><pre class="pre" id="ptxt">Cargando…</pre>';
-    openModal('mediaESS · material didáctico', 'Prompt para construir esta consola', shell, true);
-    function show(t) { PROMPT = t; $('ptxt').textContent = t; }
+  var PROMPTS = {};
+  function openPrompt(file, title, eye, hint) {
+    var shell = '<div class="pbar"><span>' + hint + '</span><button type="button" class="lnk" id="pcopy">Copiar prompt</button></div><pre class="pre" id="ptxt">Cargando…</pre>';
+    openModal(eye, title, shell, true);
+    function show(t) { PROMPTS[file] = t; $('ptxt').textContent = t; }
+    function sel() { var r = document.createRange(); r.selectNodeContents($('ptxt')); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }
     $('pcopy').addEventListener('click', function () {
       var b = this, done = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar prompt'; }, 1800); };
-      if (navigator.clipboard && PROMPT) navigator.clipboard.writeText(PROMPT).then(done, function () { var r = document.createRange(); r.selectNodeContents($('ptxt')); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); });
-      else { var r2 = document.createRange(); r2.selectNodeContents($('ptxt')); var s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r2); }
+      if (navigator.clipboard && PROMPTS[file]) navigator.clipboard.writeText(PROMPTS[file]).then(done, sel); else sel();
     });
-    if (PROMPT) return show(PROMPT);
-    fetch('docs/prompt.md').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(show).catch(function () { $('ptxt').innerHTML = 'No se pudo cargar el prompt (¿abre la página como archivo local?). Consúltelo en <a href="docs/prompt.md">docs/prompt.md</a>.'; });
+    if (PROMPTS[file]) return show(PROMPTS[file]);
+    fetch(file).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(show).catch(function () { $('ptxt').innerHTML = 'No se pudo cargar el prompt (¿abre la página como archivo local?). Consúltelo en <a href="' + file + '">' + file + '</a>.'; });
   }
-  $('credits').addEventListener('click', openCredits); $('promptbtn').addEventListener('click', openPrompt);
+  $('promptbtn').addEventListener('click', function () { openPrompt('docs/prompt.md', 'Prompt para construir esta consola', 'mediaESS · material didáctico', 'Doce secciones: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega'); });
+  $('promptbtn2').addEventListener('click', function () { openPrompt('docs/prompt_basico.md', 'Prompt básico con estructura avanzada', 'mediaESS · material didáctico', 'Bloques marcados: rol · contexto · tarea · datos · reglas · restricciones · formato de salida · verificación'); });
+  $('credits').addEventListener('click', openCredits);
   // modal «residuo tipificado»
   function buildZres() {
     var d = window.__zres; if (!d) return '';
