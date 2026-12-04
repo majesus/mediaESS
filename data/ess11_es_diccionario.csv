@@ -1,12 +1,12 @@
 variable,etiqueta,bloque,tipo,valores_o_niveles,variable_ess_de_origen,n_validos,n_perdidos
 id,Identificador del caso (fila),Identificador,identificador,1-1844,,1844,0
 sexo,Sexo,Observable · sociodemográfica,categórica (factor),Hombre | Mujer,gndr,1844,0
-edad,Edad (años),Observable · sociodemográfica,numérica,16-90,agea,1835,9
-edad_t,Edad (tramos),Observable · sociodemográfica,categórica (factor),16-29 | 30-44 | 45-59 | 60-74 | 75+,agea (agrupada),1835,9
+edad,Edad (años),Observable · sociodemográfica,numérica,15-90,agea,1835,9
+edad_t,Edad (tramos),Observable · sociodemográfica,categórica (factor),15-29 | 30-44 | 45-59 | 60-74 | 75+,agea (agrupada),1835,9
 estudios,Nivel de estudios,Observable · sociodemográfica,categórica (factor),Básicos | Medios | Superiores,eisced (agrupada),1838,6
 ingresos,Ingresos del hogar (deciles),Observable · sociodemográfica,categórica (factor),Bajos | Medios | Altos,"hinctnta (D1-3, D4-7, D8-10)",1547,297
 habitat,Hábitat,Observable · sociodemográfica,categórica (factor),Gran ciudad | Ciudad o pueblo | Rural,domicil (agrupada),1841,3
-laboral,Situación laboral,Observable · sociodemográfica,categórica (factor),Trabaja | Estudia | Desempleo | Jubilación | Tareas del hogar,mnactic (agrupada),1787,57
+laboral,Situación laboral,Observable · sociodemográfica,categórica (factor),Trabaja | Estudia | Desempleo | Enfermedad o discapacidad | Jubilación | Servicio comunitario o militar | Tareas del hogar | Otra,mnactic (agrupada),1841,3
 v_ape,Apertura al cambio (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1836,8
 v_pro,Autopromoción (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1834,10
 v_con,Conservación (índice de Schwartz),Valores humanos (Schwartz),numérica,1-6,media de ítems PVQ (índice de orden superior),1836,8

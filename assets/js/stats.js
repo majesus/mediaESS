@@ -349,7 +349,73 @@
   /** magnitud verbal del efecto según umbrales convencionales de Cohen */
   function magnitude(v, cuts) { var a = Math.abs(v); return a < cuts[0] ? 'despreciable' : a < cuts[1] ? 'pequeño' : a < cuts[2] ? 'moderado' : 'grande'; }
 
+  // ---------------------------------------------------------------- diseño muestral complejo (ESS)
+  /* Estimador de Taylor de último conglomerado «with replacement», el de
+   * survey::svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE) con
+   * options(survey.lonely.psu = "remove"). Todas las filas del diseño (también las que no pertenecen al
+   * dominio o tienen Y perdida) definen estratos y conglomerados, como hace survey al restringir a un
+   * dominio o con na.rm = TRUE; solo aportan cero al total linealizado. */
+  function svyVar(z, h, c) {
+    var strata = {}, i, k;
+    for (i = 0; i < z.length; i++) { var sh = strata[h[i]] || (strata[h[i]] = {}); sh[c[i]] = (sh[c[i]] || 0) + z[i]; }
+    var v = 0, nPsu = 0, nStr = 0, lonely = 0, nPsuAll = 0, nStrAll = 0;
+    for (k in strata) {
+      var tot = strata[k], zs = Object.keys(tot).map(function (q) { return tot[q]; }), m = zs.length;
+      nStrAll++; nPsuAll += m;
+      if (m < 2) { lonely++; continue; }
+      var zb = sum(zs) / m, ss = 0; for (i = 0; i < m; i++) ss += (zs[i] - zb) * (zs[i] - zb);
+      v += m / (m - 1) * ss; nPsu += m; nStr++;
+    }
+    return { v: v, df: nPsu - nStr, nPsu: nPsuAll, nStrata: nStrAll, lonely: lonely };
+  }
+  function wvar(y, w, idx, m) { // varianza ponderada de svyvar(): Σw(y−m)²/Σw · n/(n−1)
+    var sw = 0, s = 0; idx.forEach(function (i) { sw += w[i]; s += w[i] * (y[i] - m) * (y[i] - m); });
+    return idx.length > 1 ? s / sw * idx.length / (idx.length - 1) : NaN;
+  }
+  /** Media (o proporción si y es 0/1) ponderada en un dominio, con error típico de diseño.
+   * y: número o null; w, h, c: peso, estrato y conglomerado de cada fila del diseño; dom: pertenencia al dominio (opcional). */
+  function svyMean(y, w, h, c, dom, conf) {
+    conf = conf || 0.95;
+    var idx = [], sw = 0, swy = 0, i;
+    for (i = 0; i < y.length; i++) if ((!dom || dom[i]) && y[i] !== null && isFinite(y[i]) && w[i] > 0) { idx.push(i); sw += w[i]; swy += w[i] * y[i]; }
+    if (idx.length < 2) return null;
+    var m = swy / sw, z = new Array(y.length).fill(0);
+    idx.forEach(function (j) { z[j] = w[j] * (y[j] - m) / sw; });
+    var d = svyVar(z, h, c), se = Math.sqrt(d.v), q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : qnorm(1 - (1 - conf) / 2);
+    var vsrs = wvar(y, w, idx, m) / idx.length, deff = vsrs > 0 ? d.v / vsrs : NaN;
+    return { n: idx.length, m: m, se: se, df: d.df, ci: [m - q * se, m + q * se], deff: deff, neff: deff > 0 ? idx.length / deff : NaN, sumW: sw, nPsu: d.nPsu, nStrata: d.nStrata, lonely: d.lonely };
+  }
+  /** Diferencia de medias ponderadas entre dos dominios del mismo diseño (A − B), con su error típico de diseño. */
+  function svyGap(y, w, h, c, g, conf) {
+    conf = conf || 0.95;
+    var A = [], B = [], sA = 0, sB = 0, yA = 0, yB = 0, i;
+    for (i = 0; i < y.length; i++) if (y[i] !== null && isFinite(y[i]) && w[i] > 0) {
+      if (g[i] === 0) { A.push(i); sA += w[i]; yA += w[i] * y[i]; } else if (g[i] === 1) { B.push(i); sB += w[i]; yB += w[i] * y[i]; }
+    }
+    if (A.length < 2 || B.length < 2) return null;
+    var mA = yA / sA, mB = yB / sB, z = new Array(y.length).fill(0);
+    A.forEach(function (j) { z[j] = w[j] * (y[j] - mA) / sA; });
+    B.forEach(function (j) { z[j] = -w[j] * (y[j] - mB) / sB; });
+    var d = svyVar(z, h, c), se = Math.sqrt(d.v), diff = mA - mB, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : qnorm(1 - (1 - conf) / 2);
+    var t = se > 0 ? diff / se : NaN, vsrs = wvar(y, w, A, mA) / A.length + wvar(y, w, B, mB) / B.length;
+    return { nA: A.length, nB: B.length, mA: mA, mB: mB, m: diff, se: se, df: d.df, t: t, p: d.df >= 1 ? pT2(t, d.df) : 2 * (1 - pnormLower(Math.abs(t))), ci: [diff - q * se, diff + q * se], deff: vsrs > 0 ? d.v / vsrs : NaN, n: A.length + B.length };
+  }
+  function pnormLower(x) { var q = 0.5 * gammq(0.5, x * x / 2); return x >= 0 ? 1 - q : q; }
+  /** Contraste de Wald de igualdad entre estimaciones independientes (países: estratos disjuntos, covarianza nula). */
+  function waldEqual(ms, ses) {
+    var wts = ses.map(function (s) { return 1 / (s * s); }), sw = sum(wts), mbar = 0, i, x2 = 0;
+    for (i = 0; i < ms.length; i++) mbar += wts[i] * ms[i] / sw;
+    for (i = 0; i < ms.length; i++) x2 += wts[i] * (ms[i] - mbar) * (ms[i] - mbar);
+    var df = ms.length - 1; return { stat: x2, df: df, p: df > 0 ? pChi(x2, df) : NaN, mbar: mbar };
+  }
+  /** Diferencia entre dos estimaciones independientes, contraste z bilateral. */
+  function diffIndep(a, b) {
+    var d = a.m - b.m, se = Math.sqrt(a.se * a.se + b.se * b.se), z = d / se;
+    return { d: d, se: se, z: z, p: 2 * (1 - pnormLower(Math.abs(z))) };
+  }
+
   return {
+    svyVar: svyVar, svyMean: svyMean, svyGap: svyGap, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,

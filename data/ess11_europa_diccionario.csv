@@ -1,0 +1,44 @@
+﻿variable,etiqueta,bloque,tipo,valores_o_niveles,variable_ess_de_origen,regla_de_recodificacion,codigos_a_vacio_segun_codebook,n_validos,n_vacios,pct_vacios
+cntry,País (ISO 3166-1 alfa-2),Identificador,categórica,30 países,cntry,Copia literal,—,50116,0,0.0
+idno,Número de entrevistado del ESS,Identificador,identificador,único dentro de cada país,idno,Copia literal (añadido para cotejo y enlace con el fichero multinivel),—,50116,0,0.0
+id,Posición de la fila dentro del país,Identificador,identificador,1–n del país,—,Orden por idno dentro de cntry (en España reproduce el id de ess11_es),—,50116,0,0.0
+sexo,Sexo,Sociodemográfica,categórica,Hombre | Mujer,gndr,1 = Hombre; 2 = Mujer,9,50116,0,0.0
+edad,Edad (años),Sociodemográfica,numérica,15–90,agea,Copia,999,49723,393,0.78
+edad_t,Edad (tramos),Sociodemográfica,categórica,15-29 | 30-44 | 45-59 | 60-74 | 75+,agea (agrupada),"15–29, 30–44, 45–59, 60–74, 75+ (universo ESS: 15 años o más; en ess11_es el primer tramo se llama 16-29)",999,49723,393,0.78
+estudios,Nivel de estudios,Sociodemográfica,categórica,Básicos | Medios | Superiores,eisced (agrupada),"1–2 = Básicos (ES-ISCED I–II); 3–5 = Medios (IIIb, IIIa, IV); 6–7 = Superiores (V1, V2); 0 («no armonizable») y 55 («otro») → vacío","77, 88, 99 (+ 0 y 55 sin categoría)",49734,382,0.76
+ingresos,Ingresos del hogar (deciles agrupados),Sociodemográfica,categórica,Bajos | Medios | Altos,"hinctnta (D1-3, D4-7, D8-10)",1–3 = Bajos; 4–7 = Medios; 8–10 = Altos (deciles nacionales),"77, 88, 99",39688,10428,20.81
+habitat,Hábitat,Sociodemográfica,categórica,Gran ciudad | Ciudad o pueblo | Rural,domicil (agrupada),1–2 = Gran ciudad; 3 = Ciudad o pueblo; 4–5 = Rural,"7, 8, 9",50012,104,0.21
+laboral,"Situación laboral (actividad principal, últimos 7 días)",Sociodemográfica,categórica,Trabaja | Estudia | Desempleo | Enfermedad o discapacidad | Jubilación | Servicio comunitario o militar | Tareas del hogar | Otra,mnactic,"1 = Trabaja; 2 = Estudia; 3–4 = Desempleo; 5 = Enfermedad o discapacidad; 6 = Jubilación; 7 = Servicio comunitario o militar; 8 = Tareas del hogar; 9 = Otra. A diferencia de ess11_es, 5, 7 y 9 NO pasan a vacío: el codebook no los marca como perdidos","66, 77, 88, 99",49837,279,0.56
+v_ape,Apertura al cambio (índice de Schwartz),Valores humanos,numérica,1–6,"ipcrtiva, impfreea, impdiffa, ipadvnta, ipgdtima, impfuna","Media bruta de 7 − x sobre los ítems válidos; exige al menos 3 de 6 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio","66, 77, 88, 99",49476,640,1.28
+v_pro,Autopromoción (índice de Schwartz),Valores humanos,numérica,1–6,"ipshabta, ipsucesa, impricha, iprspota","Media bruta de 7 − x sobre los ítems válidos; exige al menos 2 de 4 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio","66, 77, 88, 99",49479,637,1.27
+v_con,Conservación (índice de Schwartz),Valores humanos,numérica,1–6,"impsafea, ipstrgva, ipfrulea, ipbhprpa, ipmodsta, imptrada","Media bruta de 7 − x sobre los ítems válidos; exige al menos 3 de 6 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio","66, 77, 88, 99",49483,633,1.26
+v_tra,Autotrascendencia (índice de Schwartz),Valores humanos,numérica,1–6,"iphlppla, iplylfra, ipeqopta, ipudrsta, impenva","Media bruta de 7 − x sobre los ítems válidos; exige al menos 3 de 5 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio","66, 77, 88, 99",49449,667,1.33
+i_fun,Buscar diversión y placer,Valores humanos,numérica,1–6 (6 = se parece mucho),impfuna,7 − x (invertida),"66, 77, 88, 99",49241,875,1.75
+i_adv,Buscar aventura y emociones,Valores humanos,numérica,1–6 (6 = se parece mucho),ipadvnta,7 − x (invertida),"66, 77, 88, 99",49212,904,1.8
+i_nov,Novedad y variedad,Valores humanos,numérica,1–6 (6 = se parece mucho),impdiffa,7 − x (invertida),"66, 77, 88, 99",49251,865,1.73
+i_cre,Creatividad y originalidad,Valores humanos,numérica,1–6 (6 = se parece mucho),ipcrtiva,7 − x (invertida),"66, 77, 88, 99",49190,926,1.85
+i_env,Cuidar la naturaleza,Valores humanos,numérica,1–6 (6 = se parece mucho),impenva,7 − x (invertida),"66, 77, 88, 99",49274,842,1.68
+i_tra,Seguir la tradición,Valores humanos,numérica,1–6 (6 = se parece mucho),imptrada,7 − x (invertida),"66, 77, 88, 99",49255,861,1.72
+i_seg,Vivir en un entorno seguro,Valores humanos,numérica,1–6 (6 = se parece mucho),impsafea,7 − x (invertida),"66, 77, 88, 99",49328,788,1.57
+i_ric,"Ser rico, tener dinero",Valores humanos,numérica,1–6 (6 = se parece mucho),impricha,7 − x (invertida),"66, 77, 88, 99",49284,832,1.66
+i_exi,Éxito y reconocimiento,Valores humanos,numérica,1–6 (6 = se parece mucho),ipsucesa,7 − x (invertida),"66, 77, 88, 99",49133,983,1.96
+ppltrst,Confianza en los demás,Actitudes,numérica,0–10,ppltrst,Copia,"77, 88, 99",49972,144,0.29
+polintr,Interés por la política,Actitudes,numérica,1–4 (4 = mucho),polintr,5 − x (invertida),"7, 8, 9",50021,95,0.19
+lrscale,Ideología: izquierda (0) – derecha (10),Actitudes,numérica,0–10,lrscale,Copia,"77, 88, 99",42627,7489,14.94
+rlgdgr,Religiosidad,Actitudes,numérica,0–10,rlgdgr,Copia,"77, 88, 99",49731,385,0.77
+wrclmch,Preocupación por el cambio climático,Actitudes,numérica,1–5,wrclmch,Copia,"6 (no aplicable), 7, 8, 9",49131,985,1.97
+ccrdprs,Responsabilidad personal ante el clima,Actitudes,numérica,0–10,ccrdprs,Copia,"66, 77, 88, 99",48430,1686,3.36
+imwbcnt,La inmigración mejora el país,Actitudes,numérica,0–10,imwbcnt,Copia,"77, 88, 99",48370,1746,3.48
+stflife,Satisfacción con la vida,Bienestar y estilo de vida,numérica,0–10,stflife,Copia,"77, 88, 99",49752,364,0.73
+happy,Felicidad,Bienestar y estilo de vida,numérica,0–10,happy,Copia,"77, 88, 99",49897,219,0.44
+likrisk,Gusto por el riesgo,Bienestar y estilo de vida,numérica,0–6,likrisk,Copia,"7, 8, 9",49929,187,0.37
+sclmeet,Vida social: frecuencia de encuentros,Bienestar y estilo de vida,numérica,1–7,sclmeet,Copia,"77, 88, 99",49981,135,0.27
+dosprt,Días con deporte en la última semana,Bienestar y estilo de vida,numérica,0–7,dosprt,Copia,"77, 88, 99",49333,783,1.56
+health,Salud percibida (5 = muy buena),Bienestar y estilo de vida,numérica,1–5,health,6 − x (invertida),"7, 8, 9",50040,76,0.15
+fuma,Fuma actualmente,Bienestar y estilo de vida,categórica,No | Sí,cgtsmok (agrupada),"1–3 = Sí (a diario o no a diario); 4–6 = No (exfumador, probó pocas veces, nunca)","7, 8, 9",50001,115,0.23
+netustm,Minutos diarios en Internet (usuarios),Consumo de medios,numérica,0–1440,netustm,Copia; 6666 = no usa Internet → vacío,"6666, 7777, 8888, 9999",38851,11265,22.48
+nwspol,Minutos diarios de noticias,Consumo de medios,numérica,0–1440,nwspol,Copia,"7777, 8888, 9999",49384,732,1.46
+netdia,Usa Internet a diario,Consumo de medios,categórica,No | Sí,netusoft,5 = Sí; 1–4 = No,"7, 8, 9",50066,50,0.1
+anweight,Peso de análisis,Ponderación,numérica,>0,anweight,"Copia literal (= pspwght × pweight). Úsese siempre, junto con psu y stratum",—,50116,0,0.0
+psu,Unidad primaria de muestreo (conglomerado),Diseño muestral,identificador,entero; único entre países,psu,"Copia literal. Declarar como conglomerado: svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE)",—,50116,0,0.0
+stratum,Estrato de muestreo,Diseño muestral,identificador,entero; único entre países,stratum,Copia literal. Declarar como estrato (opcional según la guía de pesos del ESS: omitirlo da errores típicos conservadores),—,50116,0,0.0

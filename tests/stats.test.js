@@ -1,10 +1,11 @@
 /* Comprobación del motor estadístico frente a valores de referencia de SciPy/statsmodels
- * calculados sobre data/ess11_es.csv. Ejecutar con: node tests/stats.test.js */
+ * calculados sobre las filas de España de data/ess11_europa.csv (idénticas a data/ess11_es.csv). Ejecutar con: node tests/stats.test.js */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const S = require('../assets/js/stats.js');
 const root = path.join(__dirname, '..');
-const rows = fs.readFileSync(path.join(root, 'data/ess11_es.csv'), 'utf8').trim().split(/\r?\n/).map(l => l.split(','));
-const H = rows.shift(), col = k => rows.map(r => r[H.indexOf(k)]);
+let rows = fs.readFileSync(path.join(root, 'data/ess11_europa.csv'), 'utf8').trim().split(/\r?\n/).map(l => l.split(','));
+const H = rows.shift(); rows = rows.filter(r => r[H.indexOf('cntry')] === 'ES'); assert.strictEqual(rows.length, 1844);   // España: 1.844 filas
+const col = k => rows.map(r => r[H.indexOf(k)] === '' ? 'NA' : r[H.indexOf(k)]);   // vacío = perdido
 const num = k => col(k).map(x => x === 'NA' || x === '' ? NaN : Number(x));
 let ok = 0; const near = (a, b, tol, msg) => { assert(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`); ok++; };
 const sexo = col('sexo'), fuma = col('fuma'), edt = col('edad_t');

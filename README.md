@@ -1,12 +1,20 @@
 # mediaESS · Consola de contrastes estadísticos en el navegador
 
-Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para calcular los contrastes del **capítulo 6 de Chapman y Feit (2019)** —chi-cuadrado, binomial exacta, *t* de Student, ANOVA, ANOVA de dos factores y correlación— sobre un CSV. Su diseño y su comportamiento reproducen la slide 132 (paneles de variables, gráfico y «Contraste aplicado», árbol de decisión, ejemplos rápidos y modal de comparaciones por pares de Bonferroni) de *Planificación de medios* (laboratorio ESS «Del perfil observable al perfil profundo»).
+Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para calcular los contrastes del **capítulo 6 de Chapman y Feit (2019)** —chi-cuadrado, binomial exacta, *t* de Student, ANOVA, ANOVA de dos factores y correlación— sobre un CSV y para **comparar los 30 países de la European Social Survey (ronda 11)** con la ponderación y el diseño muestral de la encuesta. Su diseño y su comportamiento reproducen la slide 132 (paneles de variables, gráfico y «Contraste aplicado», árbol de decisión, ejemplos rápidos y modal de comparaciones por pares de Bonferroni) de *Planificación de medios* (laboratorio ESS «Del perfil observable al perfil profundo»).
 
 **Sitio publicado:** <https://majesus.github.io/mediaESS/>
 
 ## Qué hace
 
-La barra de seis pestañas **indica el contraste que se está ejecutando** (en rojo). En modo **automático** el asistente lo elige según el tipo de las dos variables y la barra es solo un indicador; en modo **manual** el usuario fija la prueba (único modo con Binomial y Dos factores) y las pestañas son selectores.
+La consola tiene tres modos:
+
+| Modo | Qué hace | Datos que usa |
+|---|---|---|
+| **Automática** | El asistente elige el contraste según el tipo de las dos variables; la barra de pestañas indica en rojo el que se ejecuta | País elegido en el selector «País» (España por defecto) o la muestra conjunta de los 30 países |
+| **Manual** | El usuario fija la prueba (único modo con Binomial y Dos factores) | Igual que el modo automático |
+| **Países · con diseño muestral** | Media, proporción o brecha entre dos grupos en cada país, ponderada con `anweight` y con errores típicos de diseño (`psu`, `stratum`), contraste de igualdad entre países y comparación con un país de referencia | Los 30 países a la vez |
+
+El selector **«País»** filtra los contrastes 01–06: con un país, la consola reproduce el análisis de una muestra nacional; con «Todos los países», analiza la muestra conjunta **sin ponderar**, lo que la consola advierte, porque cada país pesa entonces por su tamaño muestral y no por su población y el contraste ignora el diseño. En ese caso `cntry` aparece como variable observable, de modo que el ANOVA o el χ² por país son posibles, pero las comparaciones entre países deben hacerse en el modo con diseño.
 
 La consola carga un CSV de `data/` (o el que suba el estudiante), pide las variables y aplica el contraste que corresponde. Para cada prueba entrega el estadístico, el valor p, el tamaño del efecto, las tres lecturas del capítulo (evidencia, tamaño y relevancia), un gráfico y el **código de R equivalente**, de modo que el estudiante pueda comprobarlo con `chisq.test()`, `binom.test()`, `t.test()`, `aov()`/`anova()` o `cor.test()`.
 
@@ -30,14 +38,37 @@ En los contrastes que lo admiten (Asistente, χ², *t*, ANOVA y correlación) un
 | Correlación (X, Y numéricas) | Correlación dentro de cada nivel de Z, prueba de interacción; rectas por nivel | Correlación parcial (`ppcor`) y, con interacción, pendientes simples a −1 DE, media y +1 DE de Z |
 | χ² (X, Y categóricas) | Cochran-Mantel-Haenszel (CMH), χ² por estrato y, en 2 × 2, razón de odds común con IC y prueba de Breslow-Day (homogeneidad); líneas de % con IC de Wilson | Z se agrupa en categorías (cortes del diccionario o terciles) |
 
-La binomial exacta no admite tercera variable. En las tablas de χ² hay un modal, **«¿Qué es un residuo tipificado?»**, que explica el estadístico, cómo leer ▲/▼, el umbral de Bonferroni para varias celdas y por qué no es un error estándar. La validación frente a SciPy/statsmodels incluye CMH (2 × 2 × K y generalizada), Breslow-Day, razón de odds de Mantel-Haenszel, correlación parcial, mínimos cuadrados y el IC de Wilson.
+La binomial exacta no admite tercera variable.
+
+## Comparación entre países con diseño muestral
+
+El modo **«Países · con diseño muestral»** responde a la pregunta que un planificador europeo se hace después de la slide 132: ¿el perfil profundo que se infiere en España vale en otros mercados? Para una variable Y elegida (y, si es categórica, una de sus categorías), la consola calcula en cada uno de los 30 países y en el conjunto europeo:
+
+| Elemento | Cálculo | Equivalente en R (`survey`) |
+|---|---|---|
+| Estimación | Media (o proporción) ponderada con `anweight` | `svymean(~y, subset(des, cntry == p), na.rm = TRUE)` |
+| Error típico | Linealización de Taylor de último conglomerado: varianza «with replacement» entre conglomerados (`psu`) dentro de estratos (`stratum`); los estratos con un solo conglomerado aportan cero | `svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE)` con `options(survey.lonely.psu = "remove")` |
+| IC 95 % | *t* con gl = conglomerados − estratos del país | `qt(0.975, degf(d))` |
+| Efecto de diseño | Varianza de diseño / varianza de muestreo aleatorio simple | `deff = "replace"` |
+| Igualdad entre países | Wald χ² con gl = países − 1; las muestras nacionales son independientes porque sus estratos son disjuntos | Suma ponderada por 1/EE² de las desviaciones a la media común |
+| País de referencia | Diferencia con cada país (z de dos muestras independientes) y corrección de Bonferroni | `pnorm()` |
+| Tamaño | η² entre países: varianza ponderada de las medias nacionales sobre la varianza total | — |
+
+Con la opción **«Brecha entre dos grupos»** la estimación de cada país es la diferencia ponderada entre dos categorías de una variable observable (por ejemplo, mujeres − hombres en gusto por el riesgo), con su error típico de diseño (`svyby()` y `svycontrast()`), su contraste frente a cero y un Wald de homogeneidad de la brecha entre países: indica si la capacidad de una variable observable para anticipar un rasgo profundo se mantiene de un mercado a otro.
+
+El gráfico ordena los países, marca el de referencia y la media europea y rellena los que difieren de la referencia tras Bonferroni; una tabla da n, estimación, IC, error típico, efecto de diseño y comparación con la referencia, y el código de R reproduce todos los números. Las filas con Y perdida siguen definiendo conglomerados y estratos, como hace `survey` con `na.rm = TRUE`.
+
+**Límites.** Los contrastes 01–06 siguen siendo de muestreo aleatorio simple y sin ponderar (el efecto de diseño mediano muestra cuánto subestiman la varianza). Comparar medias entre países supone equivalencia de medida, que la consola no verifica. Antes de comparar, consulte los vacíos por país (`data/ess11_europa_vacios_por_pais.csv`). En las tablas de χ² hay un modal, **«¿Qué es un residuo tipificado?»**, que explica el estadístico, cómo leer ▲/▼, el umbral de Bonferroni para varias celdas y por qué no es un error estándar. La validación frente a SciPy/statsmodels incluye CMH (2 × 2 × K y generalizada), Breslow-Day, razón de odds de Mantel-Haenszel, correlación parcial, mínimos cuadrados y el IC de Wilson.
 
 ## Datos
 
 | Archivo | Descripción |
 |---|---|
-| `data/ess11_es.csv` | European Social Survey, ronda 11, España (1.844 casos, subconjunto docente; véase la presentación más abajo) |
-| `data/*_diccionario.*` | Diccionarios de variables |
+| `data/ess11_europa.csv` | European Social Survey, ronda 11, archivo integrado edición 4.2: **30 países, 50.116 personas**, 37 variables recodificadas según el codebook, `cntry`, `idno` y las columnas de diseño `anweight`, `psu` y `stratum` |
+| `data/ess11_europa_diccionario.csv` | Diccionario variable a variable: origen, regla de recodificación, códigos que pasan a vacío según el codebook y recuento de vacíos |
+| `data/ess11_europa_vacios_por_pais.csv` | Porcentaje de vacíos por variable y país |
+| `data/ess11_es.csv` | Las 1.844 filas de España, con las columnas del antiguo subconjunto (compatibilidad) |
+| `data/*_diccionario.json` | Diccionarios que lee la consola |
 | `data/README.md` | **Origen, licencia, citación y valores de control** |
 
 El conjunto `seg.df` de Chapman y Feit **no** se distribuye en este repositorio; el estudiante lo obtiene del libro o de su sitio web (<https://r-marketing.r-forge.r-project.org/data.html>) y puede cargarlo con «Subir mi CSV».
@@ -50,11 +81,11 @@ La **European Social Survey (ESS)** es una encuesta transnacional de orientació
 
 ### Qué datos tiene este repositorio
 
-El archivo `data/ess11_es.csv` contiene **1.844 casos de España de la ronda 11 (2023)**, con 37 variables recodificadas para docencia (véase `data/ess11_es_diccionario.csv`). Se trata de un **subconjunto docente**, no del archivo oficial: conserva solo las variables necesarias para la práctica, agrupa algunas categorías y **no incluye los pesos de análisis** (`anweight`). Los datos originales, con su documentación completa, se descargan gratuitamente del portal de datos del ESS (<https://www.europeansocialsurvey.org/data>) tras un registro breve.
+El archivo `data/ess11_europa.csv` contiene las **50.116 personas de los 30 países de la ronda 11** del archivo integrado oficial (edición 4.2, DOI 10.21338/ess11e04_2), con 37 variables recodificadas para docencia, el país (`cntry`), el número de entrevistado (`idno`) y las columnas de **ponderación y diseño** (`anweight`, `psu`, `stratum`). La ficha del estudio cita 31 países en la ronda; el archivo integrado 4.2 contiene 30, y la lista del archivo prevalece. Es una copia idéntica del conjunto `data/ess_europa/` del repositorio PenalLab, construido con el mismo tratamiento: perdidos recodificados variable a variable según el codebook, índices de Schwartz con al menos la mitad de los ítems válidos, `laboral` con los códigos 5, 7 y 9 como categorías propias y `edad_t` desde los 15 años (detalle en `data/README.md` y en `data/ess11_europa_diccionario.csv`). Las filas de España reproducen las **1.844** del subconjunto anterior celda a celda, salvo 54 casos de `laboral` que antes pasaban a vacío y la etiqueta del primer tramo de edad (15-29). Es un **subconjunto docente** de 37 de las 691 variables; los datos originales, con su documentación completa, se descargan gratuitamente del portal de datos del ESS (<https://www.europeansocialsurvey.org/data>) tras un registro breve.
 
 ### Diseño de la encuesta (por qué los resultados son interpretables)
 
-Según la documentación metodológica del ESS, las muestras deben representar a **todas las personas de 15 años o más** residentes en el país, sin límite superior de edad, y la selección debe hacerse por **métodos probabilísticos estrictos en todas las etapas**. Cada país debe alcanzar un tamaño de muestra efectivo mínimo de 1.500 casos (800 en países con menos de dos millones de habitantes), una vez descontado el efecto de diseño. Para corregir las probabilidades de selección desiguales y ajustar por edad, sexo, educación y región, el ESS proporciona ponderaciones (`dweight`, `pspwght`, `anweight`); en esta práctica se trabaja **sin ponderar**, de modo que los contrastes describen la muestra y **no deben generalizarse mecánicamente a la población española**. Según la ficha oficial de la ronda 11, la recogida de datos se basa en una **entrevista presencial de aproximadamente una hora**, con una única excepción mencionada: Chequia, que aplicó un cuestionario autocumplimentado. Como la ficha no cita a España entre las excepciones, cabe **inferir** que se aplicó de forma presencial, aunque la ficha no lo dice expresamente para España. La ronda 11 incluye los temas centrales repetidos y dos módulos propios: «Gender in Contemporary Europe: Rethinking Equality and the Backlash» y «Social Inequalities in Health and their Determinants».
+Según la documentación metodológica del ESS, las muestras deben representar a **todas las personas de 15 años o más** residentes en el país, sin límite superior de edad, y la selección debe hacerse por **métodos probabilísticos estrictos en todas las etapas**. Cada país debe alcanzar un tamaño de muestra efectivo mínimo de 1.500 casos (800 en países con menos de dos millones de habitantes), una vez descontado el efecto de diseño. Para corregir las probabilidades de selección desiguales y ajustar por edad, sexo, educación y región, el ESS proporciona ponderaciones (`dweight`, `pspwght`, `anweight`); el peso de análisis recomendado es `anweight` (= `pspwght` × `pweight`), que además pondera cada país por su población de 15 o más años. Los contrastes 01–06 trabajan **sin ponderar**, de modo que describen la muestra y **no deben generalizarse mecánicamente a la población**; el modo «Países · con diseño muestral» pondera con `anweight` y usa los estratos y conglomerados para los errores típicos. Según la ficha oficial de la ronda 11, la recogida de datos se basa en una **entrevista presencial de aproximadamente una hora**, con una única excepción mencionada: Chequia, que aplicó un cuestionario autocumplimentado. Como la ficha no cita a España entre las excepciones, cabe **inferir** que se aplicó de forma presencial, aunque la ficha no lo dice expresamente para España. La ronda 11 incluye los temas centrales repetidos y dos módulos propios: «Gender in Contemporary Europe: Rethinking Equality and the Backlash» y «Social Inequalities in Health and their Determinants».
 
 ### Qué variables se emplean y por qué
 
@@ -81,7 +112,7 @@ La consola elige el contraste según el **tipo** de las dos variables, el mismo 
 | Categórica (`sexo`) | Categórica (`fuma`) | χ² de independencia | ¿Está asociado el perfil con el hábito? |
 | Numérica (`edad`) | Escala (`netustm`) | *r* de Pearson | ¿Cuánto crece o decrece el uso de Internet con la edad? |
 
-Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar? valor p), **tamaño** (¿cuánto difiere? *d* de Cohen, η², V de Cramér o *r*) y **relevancia** (¿qué decisión de planificación permite?). Con 1.844 casos casi cualquier diferencia es estadísticamente significativa, por lo que el tamaño del efecto es el criterio decisivo: una diferencia real pero pequeña convierte a la variable observable en un *proxy* débil que conviene combinar con otros datos.
+Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar? valor p), **tamaño** (¿cuánto difiere? *d* de Cohen, η², V de Cramér o *r*) y **relevancia** (¿qué decisión de planificación permite?). Con 1.844 casos (y más aún con 50.116) casi cualquier diferencia es estadísticamente significativa, por lo que el tamaño del efecto es el criterio decisivo: una diferencia real pero pequeña convierte a la variable observable en un *proxy* débil que conviene combinar con otros datos.
 
 ### Qué está verificado y qué no
 
@@ -89,11 +120,11 @@ Cada resultado se lee en tres pasos: **evidencia** (¿es compatible con el azar?
 
 **Confirmado en la documentación metodológica del ESS** (páginas de metodología y de España, consultadas en la misma fecha; parte de su contenido se leyó solo en forma resumida): población objetivo de 15 años o más, tamaño efectivo mínimo de 1.500 casos (800 en países de menos de dos millones de habitantes), existencia de pesos de diseño y de análisis, escala de valores de 21 ítems en todas las rondas y participación de España en todas las rondas.
 
-**Procedente de este repositorio y no contrastado con el archivo original:** que el subconjunto tenga 1.844 casos (es el recuento del CSV, no una cifra oficial), la recodificación de cada variable y su correspondencia con los nombres originales del ESS (indicada como inferida en `data/README.md`) y los puntos de corte de las categorías.
+**Contrastado con el archivo integrado oficial (edición 4.2):** la recodificación de cada variable, su variable ESS de origen y los códigos que pasan a vacío (`data/ess11_europa_diccionario.csv`), los 1.844 casos de España, los 30 países y las columnas de diseño. **Decisión docente, no oficial:** los puntos de corte de las categorías agrupadas (`edad_t`, `estudios`, `ingresos`, `habitat`, `fuma`, `netdia`) y los de las variables numéricas que la consola agrupa.
 
-**Sigue sin confirmarse:** fechas del trabajo de campo en España, tasa de respuesta de España, modo de aplicación en España (solo inferido, véase arriba), etiquetas literales de la escala de respuesta de los valores (6 = «se parece mucho a mí» procede de la slide y del diccionario) y la **edición** del archivo integrado de la que procede el subconjunto: la página de citación consultada indicó la edición 4.1, mientras que otra información recibida apunta a la 4.2, y ninguna de las dos consta en el texto de la ficha reproducido aquí. Antes de citar cualquiera de estas cifras en un trabajo, compruébela en la ficha del estudio (<https://ess.sikt.no/en/study/412db4fe-c77a-4e98-8ea4-6c19007f551b/>) y en la documentación por país.
+**Sigue sin confirmarse:** fechas del trabajo de campo en España, tasa de respuesta de España, modo de aplicación en España (solo inferido, véase arriba), etiquetas literales de la escala de respuesta de los valores (6 = «se parece mucho a mí» procede de la slide y del diccionario) y la equivalencia de medida de las escalas entre países. Antes de citar cualquiera de estas cifras en un trabajo, compruébela en la ficha del estudio (<https://ess.sikt.no/en/study/412db4fe-c77a-4e98-8ea4-6c19007f551b/>) y en la documentación por país.
 
-**Cita y licencia.** European Social Survey European Research Infrastructure (ESS ERIC) (2025). *ESS round 11 – 2023* [Data set]. Sikt – Norwegian Agency for Shared Services in Education and Research. <https://doi.org/10.21338/ess11-2023> (edición del archivo integrado por confirmar). Datos adaptados: «Adapted from ESS Round 11» (indíquese la edición una vez confirmada). Licencia **CC BY-NC-SA 4.0** (uso no comercial, con atribución y compartir igual); la documentación del ESS es CC BY-SA 4.0. El ESS ERIC y Sikt no son responsables de los análisis ni de las interpretaciones aquí presentados. Condiciones completas en <https://www.europeansocialsurvey.org/contact/disclaimer>.
+**Cita y licencia.** Datos: European Social Survey European Research Infrastructure (ESS ERIC). (2026). *ESS11 integrated file, edition 4.2* [Data set]. Sikt - Norwegian Agency for Shared Services in Education and Research. <https://doi.org/10.21338/ess11e04_2>. Datos adaptados: «Adapted from ESS11 e04.2». Documentación: ESS ERIC (2024), *ESS11 Data Documentation*, Sikt, <https://doi.org/10.21338/ess11-2023>. Licencia de los datos **CC BY-NC-SA 4.0** (uso no comercial, con atribución y compartir igual); la documentación del ESS es CC BY-SA 4.0. El ESS ERIC recomienda no alojar los datos en sitios externos y enlazar a su portal; el alojamiento de esta copia es decisión de la persona responsable del repositorio. El ESS ERIC y Sikt no son responsables de los análisis ni de las interpretaciones aquí presentados. Condiciones completas en <https://www.europeansocialsurvey.org/contact/disclaimer>.
 
 ## Prompt para construir la consola
 
@@ -101,13 +132,17 @@ El pie de la consola ofrece los modales **Créditos**, **Prompt detallado** y **
 
 ## Uso en clase
 
-1. Abra el sitio publicado, el conjunto ESS (cargado por defecto) y siga la [guía de práctica](practicas/guia_capitulo6.md).
-2. Copie el código de R y ejecútelo tras `read.csv("data/ess11_es.csv")` en R/RStudio: los resultados deben coincidir.
-3. Para trabajar en local: `python -m http.server` en la raíz del repositorio y abra <http://localhost:8000>. Abrir `index.html` con doble clic no permite leer los CSV por restricciones del navegador; en ese caso use «Subir mi CSV».
+1. Abra el sitio publicado (el conjunto ESS de 30 países se carga filtrado a España) y siga la [guía de práctica](practicas/guia_capitulo6.md).
+2. Copie el código de R y ejecútelo en R/RStudio desde la raíz del repositorio: empieza por `read.csv("data/ess11_europa.csv", na.strings = c("", "NA"))` y, si hay un país elegido, lo filtra con `subset()`. El modo con diseño usa el paquete `survey`. Los resultados deben coincidir.
+3. Cambie el país en el selector para repetir un contraste en otro mercado y pase al modo «Países · con diseño muestral» para compararlos con rigor.
+4. Para trabajar en local: `python -m http.server` en la raíz del repositorio y abra <http://localhost:8000>. Abrir `index.html` con doble clic no permite leer los CSV por restricciones del navegador; en ese caso use «Subir mi CSV».
 
 ## Verificación
 
-`node tests/stats.test.js` compara el motor estadístico (`assets/js/stats.js`) con los valores de R/SciPy/statsmodels sobre `ess11_es.csv` (χ², binomial, Welch, ANOVA de uno y dos factores, interacción, Yates, correlación, CMH, Breslow-Day, correlación parcial y mínimos cuadrados). El flujo de GitHub Actions ejecuta esta prueba antes de cada despliegue.
+- `node tests/stats.test.js` compara el motor estadístico (`assets/js/stats.js`) con los valores de R/SciPy/statsmodels sobre las 1.844 filas de España de `ess11_europa.csv` (χ², binomial, Welch, ANOVA de uno y dos factores, interacción, Yates, correlación, CMH, Breslow-Day, correlación parcial y mínimos cuadrados) y comprueba que España tiene 1.844 filas.
+- `node tests/svy.test.js` comprueba el estimador de diseño (medias, proporciones, brechas, efecto de diseño y Wald entre países) frente a valores de referencia que coinciden con **samplics** (`TaylorEstimator`) y con dos implementaciones independientes en pandas, una de ellas por regresión ponderada linealizada, con error relativo inferior a 1e-12 (`tests/svy_crosscheck.py`).
+- El flujo de GitHub Actions ejecuta ambas pruebas antes de cada despliegue.
+- El código de R con `survey` que genera la consola no se ha ejecutado en el entorno de desarrollo (no había R disponible); su equivalencia se apoya en que samplics implementa el mismo estimador.
 
 ## Despliegue en GitHub Pages
 
@@ -115,9 +150,11 @@ El flujo `.github/workflows/pages.yml` publica el sitio estático en cada *push*
 
 ## Licencias
 
-Código: MIT (`LICENSE`). Datos: condiciones propias en `data/README.md` (el subconjunto ESS es CC BY-NC-SA 4.0, uso no comercial).
+Código: MIT (`LICENSE`). Datos: condiciones propias en `data/README.md` (los datos ESS son CC BY-NC-SA 4.0, uso no comercial; su documentación, CC BY-SA 4.0).
 
 ## Referencias
 
 - Chapman, C. y Feit, E. M. (2019). *R for Marketing Research and Analytics* (2.ª ed.). Springer.
-- European Social Survey European Research Infrastructure (ESS ERIC) (2025). *ESS round 11 – 2023* [Data set]. Sikt. https://doi.org/10.21338/ess11-2023
+- European Social Survey European Research Infrastructure (ESS ERIC). (2026). *ESS11 integrated file, edition 4.2* [Data set]. Sikt - Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11e04_2
+- European Social Survey European Research Infrastructure (ESS ERIC). (2024). *ESS11 Data Documentation*. Sikt - Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11-2023
+- Lumley, T. (2004). Analysis of complex survey samples. *Journal of Statistical Software*, 9(8), 1–19. https://doi.org/10.18637/jss.v009.i08

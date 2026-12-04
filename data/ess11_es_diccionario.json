@@ -1,6 +1,6 @@
 {
  "dataset": "ess11_es",
- "title": "European Social Survey, ronda 11 · España",
+ "title": "European Social Survey, ronda 11 · España (filas de ES de ess11_europa.csv)",
  "n": 1844,
  "observable": [
   "sexo",
@@ -34,9 +34,9 @@
    "l": "Edad (años)",
    "g": "Observable · sociodemográfica",
    "type": "num",
-   "range": "16-90",
+   "range": "15-90",
    "src": "agea",
-   "lo": 16.0,
+   "lo": 15.0,
    "hi": 90.0,
    "unit": "años"
   },
@@ -46,7 +46,7 @@
    "g": "Observable · sociodemográfica",
    "type": "cat",
    "levels": [
-    "16-29",
+    "15-29",
     "30-44",
     "45-59",
     "60-74",
@@ -99,8 +99,11 @@
     "Trabaja",
     "Estudia",
     "Desempleo",
+    "Enfermedad o discapacidad",
     "Jubilación",
-    "Tareas del hogar"
+    "Servicio comunitario o militar",
+    "Tareas del hogar",
+    "Otra"
    ],
    "src": "mnactic (agrupada)"
   },

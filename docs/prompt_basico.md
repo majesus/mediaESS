@@ -11,7 +11,7 @@ Construye una página web estática, publicable en GitHub Pages, que calcule en 
 </tarea>
 
 <datos>
-European Social Survey, ronda 11, España: `data/ess11_es.csv` (1.844 casos, UTF-8, coma, `NA` para perdidos) y su diccionario. Permite subir un CSV propio. Incluye `data/README.md` con origen, licencia (CC BY-NC-SA 4.0) y cita con DOI. No incluyas datos cuya redistribución no esté clara.
+European Social Survey, ronda 11 (edición 4.2), 30 países: `data/ess11_europa.csv` (50.116 casos, UTF-8, coma, vacío para perdidos, con `cntry`, `anweight`, `psu` y `stratum`) y su diccionario; filtro por país (España por defecto, 1.844 casos) y un modo de comparación entre países ponderado y con diseño muestral. Permite subir un CSV propio. Incluye `data/README.md` con origen, licencia (CC BY-NC-SA 4.0) y cita con DOI 10.21338/ess11e04_2. No incluyas datos cuya redistribución no esté clara.
 </datos>
 
 <reglas>
