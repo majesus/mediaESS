@@ -28,11 +28,38 @@
     if (st.mode === 'clu' && st.sel.unit === 'cty') return st.ctys.length >= 4 ? A.ctyLabel() : 'Todos los países (30)';
     return A.ctyLabel();
   }
+  function codesNow() {
+    var all = A.ctyAll();
+    if (st.mode === 'cty') return st.ctys.length >= 2 ? st.ctys : all;
+    if (st.mode === 'clu' && st.sel.unit === 'cty') return st.ctys.length >= 4 ? st.ctys : all;
+    return st.ctys.length ? st.ctys : all;
+  }
+  function countryNames() {
+    if (!st.full || !st.full.byK.cntry) return '';
+    var cs = codesNow(), all = A.ctyAll();
+    if (!cs || cs.length === all.length) return 'los ' + all.length + ' países participantes';
+    return cs.length <= 8 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países (' + cs.map(function (c) { return c; }).join(', ') + ')';
+  }
+  function popText() {
+    if (!st.meta.ess) return 'No definida en el archivo cargado: las cifras describen únicamente las filas del CSV, sin inferencia a una población.';
+    var n = countryNames();
+    return 'Personas de 15 o más años residentes en hogares privados' + (n ? ' de ' + n : '') + ', cualquiera que sea su nacionalidad, ciudadanía o lengua (población objetivo de la ESS, 2023-24). Las cifras se refieren solo a ' + (n ? 'esa población' : 'ella') + ', no a otros grupos ni años.';
+  }
+  function unitText() {
+    if (st.mode === 'clu' && st.sel.unit === 'cty') return 'País (cada país se resume con la media ponderada de sus entrevistados)';
+    return st.meta.ess ? 'Persona entrevistada' : 'Fila del archivo';
+  }
+  function chipsFor(o) {
+    var ess = st.meta.ess, n = '';
+    if (ess && st.full && st.full.byK.cntry) { var cs = codesNow(), all = A.ctyAll(); n = cs.length === all.length ? all.length + ' países' : cs.length <= 3 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países'; }
+    var dis = ess ? (st.mode === 'cty' ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar') : 'Sin ponderar';
+    return [['Población', ess ? 'Residentes 15+ · ' + (n || 'ESS11') : 'Filas del archivo'], ['Muestra', 'n = ' + f(o.n, 0) + (st.mode === 'clu' && st.sel.unit === 'cty' ? ' países' : ess ? ' personas' : ' filas')], ['Estimación', dis]];
+  }
   function fichaFor(o) {
     var rows = [], extra = o.ficha || [], map = {};
-    var base = [['Análisis', plain(o.test) + (o.why ? ' · ' + plain(o.why) : '')]];
+    var base = [['Población', popText()], ['Análisis', plain(o.test) + (o.why ? ' · ' + plain(o.why) : '')]];
     var v = varsText(); if (v) base.push(['Variables', v]);
-    base.push(['Muestra', 'n = ' + f(o.n, 0) + (scopeText() ? ' · ' + scopeText() : '')]);
+    base.push(['Muestra', (st.mode === 'clu' && st.sel.unit === 'cty' ? 'n = ' + f(o.n, 0) + ' países' : 'n = ' + f(o.n, 0) + (st.meta.ess ? ' personas entrevistadas' : ' filas')) + (scopeText() ? ' · ' + scopeText() : '')]);
     base.push(['Ponderación y diseño', st.mode === 'cty' ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
     if (st.mode !== 'clu' && st.mode !== 'reg') base.push(['Valores perdidos', st.mode === 'cty' ? 'Se excluyen las filas con Y perdida; siguen definiendo estratos y conglomerados' : 'Casos completos en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + ')']);
     base.push(['Datos', dataText()]);
@@ -47,12 +74,12 @@
   }
   function tweetFor(o, fig) {
     var head = fig.results[0] || plain(o.verdict), body = fig.results[1] || '';
-    var tail = ' Datos: ESS11 (n = ' + f(o.n, 0) + '). Análisis reproducible: majesus.github.io/mediaESS';
+    var sc = st.meta.ess ? countryNames() : '', tail = ' Datos: ESS11, residentes 15+' + (sc && sc.length <= 40 ? ' (' + sc + ')' : '') + ', n = ' + f(o.n, 0) + '. majesus.github.io/mediaESS';
     var t = trunc(head, 120) + ' ' + trunc(body, 280 - tail.length - 124 > 40 ? 280 - tail.length - 124 : 40) + tail;
     return t.length > 280 ? trunc(t.slice(0, 250), 250) + tail.slice(0, 30) : t;
   }
   function render(o) {
-    var fig = { title: plain(o.cap || o.test), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o) };
+    var fig = { title: plain(o.cap || o.test), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o), chips: chipsFor(o) };
     fig.tweet = tweetFor(o, fig); fig.o = o; cur = fig;
     $('fxres').innerHTML = fig.results.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     $('fxfic').innerHTML = fig.ficha.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
@@ -74,7 +101,13 @@
     var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Wd + '" height="' + Hd + '" viewBox="0 0 ' + Wd + ' ' + Hd + '"><rect width="' + Wd + '" height="' + Hd + '" fill="' + CREAM + '"/><rect width="' + Wd + '" height="10" fill="' + RED + '"/>';
     s += T(48, 52, 'MEDIAESS · ' + fig.kicker.toUpperCase().slice(0, 96), { s: 17, w: 800, c: RED, ls: 2 });
     var tl = wrap(fig.title, 1500, 36, true).slice(0, 2); tl.forEach(function (l, i) { s += T(48, 96 + i * 42, l, { s: 36, w: 800 }); });
-    var ytop = tl.length > 1 ? 150 : 128, hh = Hd - 78 - ytop; cy = ytop;
+    var ybase = tl.length > 1 ? 152 : 110, chips = fig.chips || [], cwid = (1504 - 16 * (chips.length - 1)) / Math.max(1, chips.length);
+    chips.forEach(function (c, i) {
+      var x0 = 48 + i * (cwid + 16), ln = wrap(c[1], cwid - 24, 15, true).slice(0, 1);
+      s += '<rect x="' + x0.toFixed(1) + '" y="' + ybase + '" width="' + cwid.toFixed(1) + '" height="40" fill="#fff" stroke="' + DARK + '" stroke-opacity=".18"/><rect x="' + x0.toFixed(1) + '" y="' + ybase + '" width="5" height="40" fill="' + RED + '"/>';
+      s += T(x0 + 16, ybase + 15, c[0].toUpperCase(), { s: 10, w: 800, c: RED, ls: 1.6 }) + T(x0 + 16, ybase + 32, ln[0] || '', { s: 15, w: 700 });
+    });
+    var ytop = ybase + (chips.length ? 56 : 20), hh = Hd - 78 - ytop; cy = ytop;
     s += '<rect x="' + cx + '" y="' + cy + '" width="' + cw + '" height="' + hh + '" fill="#fff" stroke="#1a1a1a" stroke-opacity=".14"/>';
     var sc = Math.min((cw - 24) / 600, (hh - 24) / curH), gw = 600 * sc, gh = curH * sc;
     s += '<svg x="' + (cx + (cw - gw) / 2).toFixed(1) + '" y="' + (cy + (hh - gh) / 2).toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" viewBox="0 0 600 ' + curH + '">' + o.svg + '</svg>';
