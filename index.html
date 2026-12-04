@@ -15,61 +15,68 @@
   <div class="brand-mark">PM.</div>
   <div class="masthead-stack"><div class="masthead-text">Planificación de medios · Comunicación · Material docente</div><div class="masthead-text">Consola mediaESS · cálculo en el navegador</div></div>
 </header>
-<section class="portada" aria-labelledby="pt-h">
-  <div class="eyebrow">Datos frente a bulos · European Social Survey, ronda 11</div>
-  <h2 class="pt-h" id="pt-h">¿Qué dicen realmente los datos?</h2>
-  <p class="pt-sub">Nueve afirmaciones habituales en el debate público, contrastadas con las 50.116 entrevistas de 30 países del ESS y su ponderación oficial. Cada tarjeta calcula una cifra comprobable y abre el análisis completo en la consola, con su ficha técnica, la imagen lista para publicar y el código de R que lo reproduce.</p>
-  <div class="cards" id="cards"><p class="hint">Calculando las tarjetas…</p></div>
-  <p class="pt-note">Son actitudes declaradas en 2023-24: describen asociaciones y no causas, y las diferencias pequeñas pueden ser significativas con muestras grandes. El tamaño del efecto importa tanto como el valor p.</p>
-</section>
-<div class="eyebrow" id="lab">Laboratorio / Contrastes</div>
-<h1>Del perfil observable al perfil profundo</h1>
-<p class="sub">Si solo podemos <strong>observar</strong> sexo, edad o estudios, ¿qué rasgos <strong>psicográficos</strong>, actitudinales y de consumo de medios podemos inferir? Elija dos variables: el laboratorio aplica el contraste que corresponde a su tipo, como en Estadística, <strong>lo calcula en su navegador</strong> (sin servidor) y lo traduce a una decisión de planificación, con el código de <strong>R</strong> equivalente para comprobarlo.</p>
-
-<div class="modebar"><span class="mb-l">Selección del contraste</span>
-  <div class="seg" id="modeseg" role="group" aria-label="Modo de selección del contraste"><button type="button" data-m="auto" class="on">Automática · la elige el asistente</button><button type="button" data-m="manual">Manual · la elijo yo</button><button type="button" data-m="cty">Países · con diseño muestral</button><button type="button" data-m="clu">Clusterización · agrupar</button><button type="button" data-m="reg">Regresión · modelos</button></div>
-  <span class="hint" id="modehint"></span></div>
-<nav class="tabs" id="tabs" aria-label="Contraste ejecutado"></nav>
+<div class="eyebrow" id="lab">Laboratorio / Actitudes y valores · European Social Survey, ronda 11</div>
+<h1>Que el dato mate al relato</h1>
+<p class="sub">Microdatos de <strong>50.116 entrevistas en 30 países</strong> (ESS11, 2023-24) con su ponderación y diseño muestral oficiales. Elija un análisis propuesto o construya el suyo: la consola <strong>calcula en su navegador</strong>, redacta el titular, dibuja un gráfico con ficha técnica y población indicada, listo para citar, y entrega el código en <strong>R</strong> para reproducirlo.</p>
+<nav class="tabs tabs10" id="mtabs" aria-label="Módulo de análisis"></nav>
+<div id="legacy" hidden>
+  <div id="modeseg"><button type="button" data-m="auto" class="on"></button><button type="button" data-m="manual"></button><button type="button" data-m="cty"></button><button type="button" data-m="clu"></button><button type="button" data-m="reg"></button></div>
+  <nav id="tabs"></nav>
+</div>
 
 <div class="toolbar">
-  <div class="ctl" style="flex:1;min-width:220px"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
-  <div class="ctl" id="ctybox" style="flex:1;min-width:220px"><span><em>00</em>Países · marque los que le interesan</span><div id="ctyhost"></div></div>
-  <div class="row"><label class="btn" for="file" style="cursor:pointer">Subir mi CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn" id="dl" href="#" download>Descargar CSV</a></div>
+  <div class="ctl" id="ctybox" style="flex:1;min-width:220px"><span>Ámbito · marque los países</span><div id="ctyhost"></div></div>
+  <div class="ctl" style="flex:1.2;min-width:220px"><span>Tabla</span><select id="ds"></select></div>
   <div class="dsinfo" id="dsinfo">—</div>
+  <div class="row"><label class="btn" for="file" style="cursor:pointer">Importar CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn primary" id="dl" href="#" download>Exportar selección ↓</a></div>
 </div>
-<div class="grid">
-  <aside class="panel" aria-label="Variables">
+
+<main class="layout">
+  <aside class="panel ctl-col" aria-label="Configuración">
+    <div class="panelhead"><span class="overline">Configuración</span><button type="button" class="link" id="reset">Restablecer</button></div>
+    <div class="step"><span class="overline">Pregunta</span><select id="asCase" aria-label="Pregunta del asistente"></select><p class="small" id="caseWhy"></p></div>
+    <div class="step"><span class="overline">Personalice el análisis</span><p class="hint">Los controles siguientes ya vienen ajustados a la pregunta; modifíquelos para explorar otras combinaciones.</p></div>
     <div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
+    <p class="hint" id="modehint"></p>
     <div class="tree" id="tree" aria-label="Qué contraste corresponde a cada combinación de variables"></div>
+    <button type="button" class="btn outline" id="showMethod">Guía de interpretación ↗</button>
   </aside>
 
+  <section class="panel d proposals" id="proposals"><details open><summary>Análisis propuestos · pulse uno para ejecutarlo</summary>
+    <p class="hint">Cada tarjeta es una afirmación habitual en el debate público. Al pulsarla se carga el análisis adecuado con la ponderación y el diseño muestral del ESS; después puede modificar cualquier control. Son actitudes declaradas en 2023-24: describen asociaciones, no causas, y el tamaño del efecto importa tanto como el valor p.</p>
+    <div class="cases" id="cases"><p class="hint">Calculando las tarjetas…</p></div></details>
+  </section>
+
   <section class="mid">
-    <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
+    <div id="headline" class="headline" hidden></div>
+    <figure class="chart panel chartcard" id="chartCard">
+      <div class="panelhead"><span class="overline">Visualización</span><span><button type="button" class="link" id="svgx">SVG ↓</button> <button type="button" class="link" id="pngx">PNG ↓</button></span></div>
+      <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
       <div class="figx" id="figx">
         <div class="fx-col"><b class="fx-h">Principales resultados</b><ol class="fx-res" id="fxres"></ol></div>
         <div class="fx-col"><b class="fx-h">Ficha técnica</b><dl class="fx-fic" id="fxfic"></dl></div>
       </div>
-      <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><span class="hint" id="fxhint">Imagen 1600 × 900 px (16:9) con el gráfico, los resultados y la ficha técnica, lista para publicar.</span></div>
+      <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><span class="hint" id="fxhint">Imagen 1600 × 900 px (16:9) con el gráfico, los resultados, la población y la ficha técnica, lista para publicar.</span></div>
     </figure>
     <details class="panel d" id="codebox"><summary>Código de R equivalente</summary>
       <div class="code-h" style="margin-top:9px"><p class="hint" style="flex:1">Pegue el código en R/RStudio tras <code>read.csv()</code> del mismo archivo; los resultados deben coincidir con los de la consola.</p><button class="btn red" id="copy" type="button">Copiar</button></div>
       <pre class="code" id="rcode" style="margin-top:9px">—</pre>
     </details>
-    <details class="panel"><summary>Vista previa de los datos</summary><div class="datawrap" id="preview"></div></details>
+    <details class="panel d"><summary>Vista previa de los datos</summary><div class="datawrap" id="preview"></div></details>
   </section>
 
-  <aside class="panel d" aria-live="polite">
-    <h3><span>Contraste aplicado</span></h3>
+  <aside class="panel d results" id="res" aria-live="polite">
+    <div class="overline" style="color:var(--accent)">Resultados</div>
     <span class="why" id="why">—</span>
-    <p class="test" id="test">—</p>
+    <h2 class="test" id="test">—</h2>
     <div class="stat" id="stat"></div>
     <div class="verdict" id="verdict">—</div>
-    <p class="read" id="read"></p>
     <div id="post"></div>
     <div id="msg"></div>
+    <div class="lect"><h3>Lectura metodológica</h3><p class="read" id="read"></p></div>
     <details id="threeWrap" class="three-wrap" style="display:none"><summary>Lectura en tres pasos (capítulo 6)</summary><div class="three" id="three"></div></details>
   </aside>
-</div>
+</main>
 
 <div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
 
@@ -83,5 +90,6 @@
 <script src="assets/js/analisis.js"></script>
 <script src="assets/js/figura.js"></script>
 <script src="assets/js/portada.js"></script>
+<script src="assets/js/shell.js"></script>
 </body>
 </html>
