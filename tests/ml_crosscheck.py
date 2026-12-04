@@ -76,5 +76,25 @@ out['reg']['wls_design'] = {'w': w.tolist(), 'strata': [k[0] for k in key], 'psu
 yo = np.minimum(yd, 3).astype(int)
 om = OrderedModel(yo, X[:, 1:], distr='logit').fit(method='bfgs', disp=False, maxiter=500)
 out['reg']['yo'] = yo.tolist(); out['reg']['ord'] = {'b': om.params[:4].tolist(), 'th': [float(om.params[4]), float(om.params[4] + np.exp(om.params[5])), float(om.params[4] + np.exp(om.params[5]) + np.exp(om.params[6]))], 'se': om.bse[:4].tolist(), 'll': float(om.llf)}
+# ---- contrastes conjuntos de Wald por variable (sexo = columna 1, edad = 2, estudios = columnas 3 y 4)
+from scipy import stats as sps
+GR = {'sexo': [1], 'edad': [2], 'estudios': [3, 4]}
+def rmat(idx, n):
+    Rm = np.zeros((len(idx), n))
+    for r, i in enumerate(idx): Rm[r, i] = 1
+    return Rm
+wal = {'groups': GR, 'ols': {}, 'logit': {}, 'design': {}, 'ord': {}}
+for g, idx in GR.items():
+    q = len(idx); keep = [j for j in range(X.shape[1]) if j not in idx]
+    rss_r = sm.OLS(y, X[:, keep]).fit().ssr; F = ((rss_r - ols.ssr) / q) / (ols.ssr / ols.df_resid)          # F parcial de modelos anidados (= tipo II)
+    wt = ols.wald_test(rmat(idx, X.shape[1]), use_f=True, scalar=True)
+    wal['ols'][g] = {'F': float(F), 'p': float(sps.f.sf(F, q, ols.df_resid)), 'F_sm': float(wt.statistic), 'p_sm': float(wt.pvalue)}
+    wl = lg.wald_test(rmat(idx, X.shape[1]), use_f=False, scalar=True)
+    wal['logit'][g] = {'chi2': float(wl.statistic), 'p': float(wl.pvalue)}
+    bg = beta[idx]; Wd = float(bg @ np.linalg.inv(V[np.ix_(idx, idx)]) @ bg); dfd = npsu - nstr - X.shape[1] + 1
+    wal['design'][g] = {'F': Wd / q, 'p': float(sps.f.sf(Wd / q, q, dfd)), 'df': int(dfd)}
+    wo = om.wald_test(rmat([i - 1 for i in idx], len(om.params)), use_f=False, scalar=True)
+    wal['ord'][g] = {'chi2': float(wo.statistic), 'p': float(wo.pvalue)}
+out['reg']['wald'] = wal
 json.dump(out, open(os.path.join(here, 'ml_fixture.json'), 'w'))
 print('ml_fixture.json escrito', os.path.getsize(os.path.join(here, 'ml_fixture.json')) // 1024, 'KB')

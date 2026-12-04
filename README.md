@@ -6,6 +6,7 @@ Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para 
 
 ## Novedades: portada, selección de países, clusterización y regresión
 
+- **Regresión:** predictores categóricos como indicadoras con categoría de referencia elegible, contraste conjunto de Wald por variable (F con los gl del modelo o del diseño; χ² en logística y ordinal), validado frente a statsmodels y a una implementación independiente en numpy.
 - **Preguntas con datos:** nueve tarjetas con preguntas neutras sobre temas del debate público (inmigración, dinero, religiosidad, clima, confianza, género, medios). Cada una calcula la cifra con la ponderación del ESS y la deja que confirme o refute la idea; abre el análisis completo con su ficha técnica y su código de R.
 - **Selección de países:** desplegable con casillas, buscador y agrupaciones de referencia (nórdicos, bálticos, mediterráneos, continental, anglosajones, centro-este, Balcanes, UE). Los contrastes 01–06 usan la muestra conjunta (sin ponderar) y el modo con diseño compara solo los países elegidos.
 - **Modo «Clusterización»:** k-means (k-means++, 25 reinicios), Ward y HDBSCAN sobre países (medias ponderadas) o personas, con tipificación, limpieza de NA explicada (eliminación por lista o imputación, umbral de NA por variable), elección de k por silueta, perfil de cada grupo y botón para usar un grupo de países como selección.

@@ -35,6 +35,16 @@ dg.coef.forEach((c, j) => { near(c.b, wd.b[j], 1e-8, 'WLS b' + j); near(c.se, wd
 const od = ML.polr(R.yo, R.X.map(r => r.slice(1)), 4);
 od.coef.forEach((c, j) => { near(c.b, R.ord.b[j], 2e-3, 'ordinal b' + j); near(c.se, R.ord.se[j], 2e-2, 'ordinal se' + j); });
 od.thresholds.forEach((c, j) => near(c.b, R.ord.th[j], 2e-3, 'umbral ' + j)); near(od.loglik, R.ord.ll, 1e-6, 'logver ordinal');
+// ---- contrastes conjuntos de Wald por variable (F parcial / tipo II en MCO; χ² en logística y ordinal; F con los gl del diseño en el sándwich)
+const WG = R.wald, bOf = r => r.coef.map(c => c.b);
+Object.entries(WG.groups).forEach(([g, idx]) => {
+  const wo = ML.wald(bOf(ols), ols.V, idx, ols.df); assert.strictEqual(wo.kind, 'F'); near(wo.stat, WG.ols[g].F, 1e-8, 'F parcial MCO ' + g); near(wo.p, WG.ols[g].p, 1e-8, 'p F parcial MCO ' + g); near(wo.stat, WG.ols[g].F_sm, 1e-8, 'F Wald statsmodels ' + g); ok++;
+  const wl = ML.wald(bOf(lg), lg.V, idx, lg.df); assert.strictEqual(wl.kind, 'chi2'); near(wl.stat, WG.logit[g].chi2, 1e-5, 'χ² Wald logit ' + g); near(wl.p, WG.logit[g].p, 1e-5, 'p Wald logit ' + g); ok++;
+  const wdg = ML.wald(bOf(dg), dg.V, idx, dg.df); near(wdg.stat, WG.design[g].F, 1e-8, 'F Wald diseño ' + g); near(wdg.p, WG.design[g].p, 1e-8, 'p Wald diseño ' + g); near(wdg.df, WG.design[g].df, 0, 'gl diseño ' + g); ok++;
+  const wor = ML.wald(od.coef.map(c => c.b), od.V, idx.map(i => i - 1), Infinity); near(wor.stat, WG.ord[g].chi2, 3e-2, 'χ² Wald ordinal ' + g); near(wor.p, WG.ord[g].p, 3e-2, 'p Wald ordinal ' + g); ok++;
+});
+// el contraste conjunto no depende de la categoría de referencia: recodificar estudios con otra referencia da el mismo F
+{ const X2 = R.X.map(r => { const med = r[3], sup = r[4], bas = 1 - med - sup; return [r[0], r[1], r[2], bas, sup]; }), o2 = ML.glm(R.y, X2, { family: 'gaussian' }); near(ML.wald(bOf(o2), o2.V, [3, 4], o2.df).stat, WG.ols.estudios.F, 1e-8, 'F de estudios invariante a la referencia'); }
 // ---- limpieza de NA
 const pr = ML.prepare([{ k: 'a', v: [1, 2, null, 4] }, { k: 'b', v: [1, null, null, 3] }, { k: 'c', v: [5, 5, 5, 5] }], { na: 'listwise', maxNA: 0.6 });
 assert.deepStrictEqual(pr.idx, [0, 3]); assert.deepStrictEqual(pr.vars, ['a', 'b']); assert(pr.dropped.some(d => d.k === 'c')); ok += 3;

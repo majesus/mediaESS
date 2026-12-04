@@ -28,7 +28,7 @@
     return r;
   }
   var cache = [], booted = false, lastKey = null, list = [], active = -1, PROPS = {};
-  function plain(h) { return String(h == null ? '' : h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
+  function plain(h) { return String(h == null ? '' : h).replace(/<\/?(?:strong|b|i|em|br|sub|sup|code|span|a|small|p|div|button|table|thead|tbody|tr|td|th|ol|ul|li)(?:\s[^>]*)?\/?>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
   function leadOf(c, r) { return c.gx ? sg(r.eu.m) : f(r.eu.m, Math.abs(r.eu.m) >= 100 ? 0 : 2); }
   var MAN = ['chi', 'bin', 't', 'anova', 'two', 'cor'];
   function curKey() { return st.mode === 'manual' ? st.tab : st.mode; }
@@ -130,7 +130,7 @@
     var h = $('headline'); if (!h || !o) return;
     var hd = o.head, ST = o.stats || [], q = ST[0];
     if (!hd) for (var pi = 0, PR = [/^proporci/i, /Δ medias/i, /^r$/, /V de Cram/i, /η²/, /pseudo|R²/i]; pi < PR.length; pi++) { var hit = ST.filter(function (z) { return PR[pi].test(plain(z[0])); })[0]; if (hit) { q = hit; break; } }
-    var kick = plain(o.test) + (o.cap ? ' · ' + trunc(o.cap, 90) : ''),
+    var kick = plain(o.test) + (o.cap && plain(o.cap).toLowerCase().indexOf(plain(o.test).toLowerCase().slice(0, 12)) < 0 ? ' · ' + trunc(o.cap, 90) : ''),
       big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', body = plain(o.verdict), fine = trunc(o.read || o.why, 380), chips = hd ? hd.chips.slice() : [];
     chips.unshift('n = ' + f(o.n, 0));
     if (!hd) { ST.filter(function (z) { return z !== q; }).slice(0, 2).forEach(function (z) { chips.push(plain(z[0]) + ': ' + plain(z[1])); }); if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p)); }
