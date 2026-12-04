@@ -4,6 +4,19 @@ Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para 
 
 **Sitio publicado:** <https://majesus.github.io/mediaESS/>
 
+## Novedades: portada, selección de países, clusterización y regresión
+
+- **Portada «Datos frente a bulos»:** nueve tarjetas con afirmaciones habituales (inmigración, dinero, religiosidad, clima, confianza, género, medios). Cada una calcula una cifra ponderada del ESS (con `anweight` y errores de diseño) y abre el análisis completo en la consola.
+- **Selección de países:** desplegable con casillas, buscador y agrupaciones de referencia (nórdicos, bálticos, mediterráneos, continental, anglosajones, centro-este, Balcanes, UE). Los contrastes 01–06 usan la muestra conjunta (sin ponderar) y el modo con diseño compara solo los países elegidos.
+- **Modo «Clusterización»:** k-means (k-means++, 25 reinicios), Ward y HDBSCAN sobre países (medias ponderadas) o personas, con tipificación, limpieza de NA explicada (eliminación por lista o imputación, umbral de NA por variable), elección de k por silueta, perfil de cada grupo y botón para usar un grupo de países como selección.
+- **Modo «Regresión»:** MCO, logística binaria, Poisson (cuasi-Poisson) y ordinal de odds proporcionales; predictores numéricos y categóricos, efectos fijos de país y, opcionalmente, errores de linealización con `psu` y `stratum` (como `survey::svyglm`).
+- **Reglas de compatibilidad:** una variable no puede ocupar dos roles ni acompañarse de otra que contenga la misma información (edad y tramos, un índice de Schwartz y sus ítems); una variable observable no puede ser la profunda. Las opciones incompatibles aparecen desactivadas con el motivo.
+- **Variable control o interacción** (04): siempre desplegada, con la misma etiqueta que las anteriores.
+- **Ficha técnica y resultados bajo cada gráfico**, con descarga en **SVG** y **PNG** (1600 × 900) y texto sugerido para X.
+- **Matriz de pares entre países** (Bonferroni, tonos de rojo) en el modo con diseño muestral.
+
+Validación: `node tests/ml.test.js` compara k-means, silueta, Calinski-Harabasz, Davies-Bouldin, PCA, Ward, HDBSCAN, MCO, logística, Poisson, ordinal y el sándwich de diseño con scikit-learn, SciPy y statsmodels (`python3 tests/ml_crosscheck.py` regenera las referencias). Hoja de ruta del paquete de R: `docs/paquete_R.md`.
+
 ## Qué hace
 
 La consola tiene tres modos:

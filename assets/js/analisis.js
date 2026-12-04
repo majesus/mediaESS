@@ -1,0 +1,390 @@
+/* mediaESS · módulos de clusterización y regresión (usa window.__ess de consola.js y window.ML de ml.js) */
+(function () {
+  'use strict';
+  var A = window.__ess, ML = window.ML, S = A.S, st = A.st, f = A.f, fp = A.fp, esc = A.esc, EXT = A.EXT, calc = A.calc, rn = A.rn, rs = A.rs, rv = A.rv, CNAME = A.CNAME;
+  var CL = [A.RED, A.SLATE, A.GOLD, A.DARK, '#7A8B99', '#8B0B1F', '#2F6B4F', '#B8860B', '#5B7083', '#A05A2C'], NOISE = '#B9B4AA';
+  var $ = function (id) { return document.getElementById(id); };
+  function sh(k, n) { return k.length > n ? k.slice(0, n - 1) + '…' : k; }
+  function hasObs() { return st.ds && st.ds.hasObs; }
+  function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
+  function plain(h) { return String(h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+  function weightCols() { var F = st.full; return F && F.byK.anweight ? F.byK.anweight.v : null; }
+  function colOf(k) { return st.ds.byK[k]; }
+  function groupPresets(list) { // atajos por bloque temático del diccionario
+    var g = {}, order = []; list.forEach(function (c) { var n = c.g || 'Variables'; if (!g[n]) { g[n] = []; order.push(n); } g[n].push(c.k); });
+    return order.map(function (n) { return [n.replace(/ \(Schwartz\)/, '').replace(/^Estilo de vida y bienestar$/, 'Bienestar'), g[n]]; });
+  }
+  function msVars(id, list, sel, setFn, ban) { return A.mselHTML(id, { items: list.map(function (c) { return { k: c.k, l: c.l, sub: c.g ? c.g.replace(/ \(Schwartz\)/, '') : '' }; }), get: function () { return sel; }, set: setFn, presets: groupPresets(list), ban: ban, summary: function () { return sel.length ? sel.length + ' de ' + list.length + ' · ' + sel.slice(0, 3).join(', ') + (sel.length > 3 ? '…' : '') : 'Ninguna seleccionada'; } }); }
+
+  // =================================================================== CLUSTERIZACIÓN
+  var CLU_DEF = ['v_ape', 'v_pro', 'v_con', 'v_tra', 'ppltrst', 'rlgdgr', 'imwbcnt', 'stflife'];
+  function cluList() { return st.ds.cols.filter(function (c) { return !c.hidden && c.type === 'num' && c.nuniq > 2 && c.k !== 'cntry' && !(hasObs() && c.obs); }); }
+  function cluBan(sel) { // un índice y sus ítems miden lo mismo: doble recuento
+    return function (k) {
+      if (sel.indexOf(k) >= 0) return '';
+      if (A.PARENT[k] && sel.indexOf(A.PARENT[k]) >= 0) return 'ya incluido en ' + A.PARENT[k];
+      for (var i = 0; i < sel.length; i++) if (A.PARENT[sel[i]] === k) return 'sus ítems ya están incluidos';
+      return '';
+    };
+  }
+  EXT.defaults.clu = function () {
+    var L = cluList().map(function (c) { return c.k; }), v = CLU_DEF.filter(function (k) { return L.indexOf(k) >= 0; });
+    if (v.length < 2) v = L.slice(0, Math.min(6, L.length));
+    return { unit: st.full && st.full.byK.cntry ? 'cty' : 'pers', algo: 'kmeans', k: 3, auto: true, vars: v, na: 'listwise', maxNA: 40, mcs: 3, mcsP: 60 };
+  };
+  EXT.controls.clu = function (s) {
+    var L = cluList(), cty = !!(st.full && st.full.byK.cntry), h = '';
+    if (cty) h += '<div class="ctl"><span><em>01</em>Unidad de análisis</span><div class="seg" role="group"><button type="button" data-x="unit" data-v="cty" class="' + (s.unit === 'cty' ? 'on' : '') + '">Países</button><button type="button" data-x="unit" data-v="pers" class="' + (s.unit === 'pers' ? 'on' : '') + '">Personas</button></div></div>';
+    var isC = s.unit === 'cty';
+    h += '<div class="ctl"><span><em>02</em>Algoritmo</span><select data-k="algo"><option value="kmeans"' + (s.algo === 'kmeans' ? ' selected' : '') + '>k-means (k-means++, 25 reinicios)</option><option value="ward"' + (s.algo === 'ward' ? ' selected' : '') + '>Jerárquico de Ward' + (isC ? '' : ' (submuestra de 500)') + '</option><option value="hdbscan"' + (s.algo === 'hdbscan' ? ' selected' : '') + '>HDBSCAN (densidad, sin fijar k)' + (isC ? '' : ' (submuestra de 2.000)') + '</option></select></div>';
+    if (s.algo === 'hdbscan') h += '<div class="ctl"><span><em>03</em>Tamaño mínimo del grupo</span><input type="number" data-k="' + (isC ? 'mcs' : 'mcsP') + '" min="2" max="500" step="1" value="' + (isC ? s.mcs : s.mcsP) + '"></div><p class="hint">HDBSCAN decide cuántos grupos hay y deja como <b>ruido</b> a los casos que no pertenecen a ninguno.</p>';
+    else {
+      h += '<div class="ctl"><span><em>03</em>Número de grupos k</span><input type="number" data-k="k" min="2" max="10" step="1" value="' + s.k + '"' + (s.auto ? ' disabled' : '') + '></div>' + A.chk('auto', 'Elegir k por la silueta media (2–8)', s.auto);
+    }
+    h += '<div class="ctl"><span><em>04</em>Variables para agrupar</span>' + msVars('clu-vars', L, s.vars, function (keys) { st.sel.vars = keys; A.renderAll(); }, cluBan(s.vars)) + '</div>';
+    h += '<p class="hint">Solo variables <b>numéricas</b> (la distancia euclídea no está definida para categorías)' + (hasObs() ? ' y <b>no observables</b>: sexo, edad o estudios se usan después para <i>perfilar</i> los grupos, no para formarlos' : '') + '. Un índice de Schwartz y sus ítems no pueden entrar juntos (doble recuento).</p>';
+    if (!isC) {
+      h += '<div class="ctl"><span><em>05</em>Valores perdidos (NA)</span><select data-k="na"><option value="listwise"' + (s.na === 'listwise' ? ' selected' : '') + '>Eliminar casos con algún NA</option><option value="mean"' + (s.na === 'mean' ? ' selected' : '') + '>Imputar la media de la variable</option><option value="median"' + (s.na === 'median' ? ' selected' : '') + '>Imputar la mediana de la variable</option></select></div>';
+      h += '<div class="ctl"><span>Descartar variables con más de (% NA)</span><input type="number" data-k="maxNA" min="5" max="100" step="5" value="' + s.maxNA + '"></div>';
+    } else h += '<p class="hint"><b>NA:</b> cada país se resume con la media ponderada (<code>anweight</code>) de cada variable, ignorando los NA individuales. Un país solo se excluye si no tiene ningún dato válido en alguna variable.</p>';
+    h += '<p class="hint">Todas las variables se <b>tipifican</b> (media 0, desviación 1) antes de agrupar. Se agrupan los países elegidos en el desplegable superior (si hay menos de 4, los 30).</p>';
+    return h;
+  };
+  EXT.change.clu = function (k, v, s) {
+    if (k === 'na' || k === 'algo') s[k] = v; else if (k === 'auto') s.auto = v; else s[k] = v;
+    if (k === 'k') s.k = Math.max(2, Math.min(10, Math.round(v) || 3));
+    if ((k === 'mcs' || k === 'mcsP') && !(v >= 2)) s[k] = 3;
+  };
+  EXT.click.clu = function (b) {
+    var x = b.getAttribute('data-x'); if (!x) return false;
+    if (x === 'unit') { st.sel.unit = b.getAttribute('data-v'); A.renderAll(); return true; }
+    if (x === 'selc') { var cs = b.getAttribute('data-g').split(','); A.setCountries(cs); return true; }
+    if (x === 'cmp') { st.mode = 'cty'; st.saved = st.saved || {}; var cs2 = b.getAttribute('data-g').split(','); A.setCountries(cs2); A.setDefaults(); A.renderAll(); return true; }
+    return false;
+  };
+
+  function wmeanByCountry(codes, vars) { // media ponderada por país: filas = países con datos en todas las variables
+    var F = st.full, w = weightCols(), IX = A.ctyIndex(), M = [], keep = [], lost = [];
+    codes.forEach(function (c) {
+      var row = [], ok = true, why = '';
+      vars.forEach(function (k) {
+        var v = F.byK[k].v, sw = 0, s = 0, n = 0; IX[c].forEach(function (i) { var x = v[i]; if (x !== null && x !== undefined) { var wi = w ? w[i] : 1; if (wi > 0) { sw += wi; s += wi * x; n++; } } });
+        if (!n) { ok = false; why = k; } else row.push(s / sw);
+      });
+      if (ok) { M.push(row); keep.push(c); } else lost.push({ c: c, k: why });
+    });
+    return { M: M, codes: keep, lost: lost };
+  }
+  function chartCluster(pts, lab, ax, load, o) {
+    var Wd = 600, Hd = 380, L = 44, R = 14, T = 14, B = 44, pw = Wd - L - R, ph = Hd - T - B, xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
+    var xlo = Math.min.apply(null, xs), xhi = Math.max.apply(null, xs), ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys), px = (xhi - xlo) * .08 || 1, py = (yhi - ylo) * .08 || 1; xlo -= px; xhi += px; ylo -= py; yhi += py;
+    var X0 = function (v) { return L + (v - xlo) / (xhi - xlo) * pw; }, Y0 = function (v) { return T + ph - (v - ylo) / (yhi - ylo) * ph; }, s = '';
+    A.ticks(ylo, yhi, 5).forEach(function (v) { s += '<line x1="' + L + '" y1="' + Y0(v).toFixed(1) + '" x2="' + (Wd - R) + '" y2="' + Y0(v).toFixed(1) + '" stroke="#1a1a1a" stroke-opacity="' + (v === 0 ? .35 : .07) + '"/>' + A.txt(L - 5, Y0(v) + 3.5, A.tf(v, yhi - ylo), { a: 'end', s: 9.5, op: .55 }); });
+    A.ticks(xlo, xhi, 7).forEach(function (v) { s += '<line x1="' + X0(v).toFixed(1) + '" y1="' + T + '" x2="' + X0(v).toFixed(1) + '" y2="' + (T + ph) + '" stroke="#1a1a1a" stroke-opacity="' + (v === 0 ? .35 : .07) + '"/>' + A.txt(X0(v), T + ph + 14, A.tf(v, xhi - xlo), { a: 'middle', s: 9.5, op: .55 }); });
+    if (load) { var mx = 0; load.forEach(function (q) { mx = Math.max(mx, Math.hypot(q.x, q.y)); }); var sc = Math.min(xhi - xlo, yhi - ylo) * .34 / (mx || 1);
+      load.forEach(function (q) { var x2 = X0(q.x * sc), y2 = Y0(q.y * sc); s += '<line x1="' + X0(0).toFixed(1) + '" y1="' + Y0(0).toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + A.DARK + '" stroke-opacity=".28" stroke-width="1.2"/>' + A.txt(x2 + (q.x >= 0 ? 3 : -3), y2 + (q.y >= 0 ? -3 : 9), sh(q.k, 14), { a: q.x >= 0 ? 'start' : 'end', s: 8.5, op: .5, w: 700 }); }); }
+    pts.forEach(function (p) {
+      var c = p.c < 0 ? NOISE : CL[p.c % CL.length];
+      if (o.labels) s += '<circle cx="' + X0(p.x).toFixed(1) + '" cy="' + Y0(p.y).toFixed(1) + '" r="5.2" fill="' + c + '" fill-opacity=".92" stroke="#fff" stroke-width="1"/>' + A.txt(X0(p.x) + 7, Y0(p.y) + 3.4, p.label, { s: 9.5, w: 800, c: p.c < 0 ? '#777' : A.DARK });
+      else s += '<circle cx="' + X0(p.x).toFixed(1) + '" cy="' + Y0(p.y).toFixed(1) + '" r="2.6" fill="' + c + '" fill-opacity=".5"/>';
+    });
+    (o.centers || []).forEach(function (q) { s += '<circle cx="' + X0(q.x).toFixed(1) + '" cy="' + Y0(q.y).toFixed(1) + '" r="7" fill="' + CL[q.c % CL.length] + '" stroke="#fff" stroke-width="2"/>' + A.txt(X0(q.x), Y0(q.y) + 3.4, String(q.c + 1), { a: 'middle', s: 9, w: 800, c: '#fff' }); });
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (Wd - R) + '" y2="' + (T + ph) + '" stroke="' + A.DARK + '" stroke-width="1.5"/>';
+    var lx = L; for (var c = 0; c < lab.length; c++) { var col = lab[c].k < 0 ? NOISE : CL[lab[c].k % CL.length]; s += '<rect x="' + lx + '" y="' + (Hd - 15) + '" width="9" height="9" fill="' + col + '"/>' + A.txt(lx + 13, Hd - 7, lab[c].t, { s: 9.5, w: 700 }); lx += 26 + lab[c].t.length * 5.4; }
+    return s + A.txt(Wd - R, Hd - 7, ax[0] + ' · ' + ax[1], { a: 'end', s: 9, op: .6, w: 700 });
+  }
+  function zcell(z) { var a = Math.min(.55, Math.abs(z) / 2.2 * .55); return ' style="background:' + (z >= 0 ? 'rgba(200,16,46,' + a.toFixed(2) + ')' : 'rgba(63,74,90,' + a.toFixed(2) + ')') + '"'; }
+  function naReport(rep, per, dropped, unit) {
+    var h = '<div class="ctlcard"><b class="post-h">Limpieza de valores perdidos (NA)</b><p class="hint" style="margin:0 0 5px">';
+    if (unit === 'cty') h += 'Cada país se resume con la media ponderada de cada variable <b>ignorando los NA individuales</b>; no se elimina ninguna persona. Solo se excluye un país si una variable falta por completo en él.';
+    else h += 'k-means, Ward y HDBSCAN <b>no admiten NA</b>. Método aplicado: <b>' + (rep.method === 'listwise' ? 'eliminar los casos con algún NA' : rep.method === 'mean' ? 'imputar la media de cada variable' : 'imputar la mediana de cada variable') + '</b>' + (rep.maxNA < 1 ? ', tras descartar las variables con más de ' + Math.round(rep.maxNA * 100) + ' % de NA' : '') + '. ';
+    if (unit !== 'cty') h += 'Se parte de <b>' + f(rep.n0, 0) + '</b> personas y quedan <b>' + f(rep.n, 0) + '</b> (' + f(rep.n / rep.n0 * 100, 1) + ' %)' + (rep.imputed ? '; se imputaron ' + f(rep.imputed, 0) + ' valores' : '') + '.';
+    h += '</p>';
+    if (unit !== 'cty') {
+      var worst = per.slice().sort(function (a, b) { return b.pct - a.pct; }).slice(0, 6);
+      h += '<table class="res"><thead><tr><th>Variable</th><th class="r">NA</th><th class="r">% NA</th><th>Estado</th></tr></thead><tbody>' + worst.map(function (q) { var d = dropped.filter(function (x) { return x.k === q.k; })[0]; return '<tr><td>' + esc(q.k) + '</td><td class="r">' + f(q.na, 0) + '</td><td class="r">' + f(q.pct * 100, 1) + '</td><td>' + (d ? '<b style="color:var(--accent)">descartada</b>' : 'incluida') + '</td></tr>'; }).join('') + '</tbody></table>';
+      if (rep.n / rep.n0 < .7) h += '<div class="ctlv sup"><b>Atención</b> · se conserva menos del 70 % de los casos: si los NA no son aleatorios (p. ej. los minutos en Internet solo existen para quien usa Internet) los grupos pueden sesgarse. Pruebe a imputar o a descartar la variable con más NA.</div>';
+      else h += '<div class="ctlv ok"><b>Cobertura</b> · se conserva el ' + f(rep.n / rep.n0 * 100, 0) + ' % de los casos. La eliminación por lista es válida si los NA son aleatorios; compruebe que los grupos no cambian con la imputación.</div>';
+    } else if (dropped.length) h += '<div class="ctlv sup"><b>Países excluidos</b> · ' + dropped.map(function (d) { return esc(CNAME(d.c) + ' (sin datos en ' + d.k + ')'); }).join('; ') + '.</div>';
+    return h + '</div>';
+  }
+  function vclusters(Z, o) { // (re)agrupa según el algoritmo; devuelve etiquetas y metadatos
+    var lab, k, sweep = null, extra = '';
+    if (o.algo === 'hdbscan') { var hd = ML.hdbscan(Z, { minClusterSize: o.mcs, minSamples: o.mcs }); lab = hd.labels; k = hd.k; if (!k) return { error: 'HDBSCAN no encontró ningún grupo con al menos ' + o.mcs + ' casos: reduzca el tamaño mínimo o pruebe con k-means.' }; return { lab: lab, k: k, noise: hd.noise }; }
+    var kmax = Math.min(8, Math.floor(Z.length / 2)); k = o.k;
+    if (o.auto || o.algo === 'ward') { /* el barrido informa en ambos */ }
+    if (o.auto) {
+      sweep = ML.sweepK(Z, kmax, { sample: 4000, nstart: 5, seed: 11 });
+      if (!sweep.rows.length) return { error: 'Hay muy pocos casos para buscar k.' };
+      var bi = 0; sweep.rows.forEach(function (r, i) { if (r.sil > sweep.rows[bi].sil) bi = i; }); k = sweep.rows[bi].k;
+    }
+    k = Math.min(k, Z.length - 1);
+    if (o.algo === 'kmeans') { var km = ML.kmeans(Z, k, { nstart: 25, seed: 1, maxIter: 100 }); return { lab: km.labels, k: k, sweep: sweep, km: km }; }
+    var tree = ML.ward(Z); return { lab: ML.cutree(tree, k), k: k, sweep: sweep };
+  }
+  function sweepHTML(sw, k) {
+    if (!sw) return '';
+    return '<div class="ctlcard"><b class="post-h">Elección de k (' + f(sw.n, 0) + ' casos)</b><table class="res"><thead><tr><th>k</th><th class="r">Inercia</th><th class="r">Silueta</th><th class="r">Calinski-H.</th><th class="r">Davies-B.</th></tr></thead><tbody>' + sw.rows.map(function (r) { return '<tr' + (r.k === k ? ' class="key"' : '') + '><td>' + r.k + '</td><td class="r">' + f(r.wss, 0) + '</td><td class="r">' + f(r.sil, 3) + '</td><td class="r">' + f(r.ch, 1) + '</td><td class="r">' + f(r.db, 3) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint" style="margin-top:4px">Se elige el k con mayor silueta media. Una inercia que baja sin «codo» y siluetas bajas indican que no hay grupos naturales.</p></div>';
+  }
+  function profileHTML(vars, labs, groups, cen, cenZ, obsRows, members, unit) {
+    var h = '<div class="ctlcard"><b class="post-h">Perfil de cada grupo (media en unidades originales · color = distancia a la media global en DE)</b><div class="datawrap" style="max-height:340px"><table><thead><tr><th>Grupo</th><th>n</th>' + vars.map(function (k) { return '<th title="' + esc(labs[k] || k) + '">' + esc(sh(k, 9)) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    groups.forEach(function (g, i) { h += '<tr><td><b style="color:' + (g.k < 0 ? '#777' : CL[g.k % CL.length]) + '">' + (g.k < 0 ? 'Ruido' : 'Grupo ' + (g.k + 1)) + '</b></td><td>' + f(g.n, 0) + '</td>' + vars.map(function (k, j) { return '<td' + zcell(cenZ[i][j]) + '>' + f(cen[i][j], Math.abs(cen[i][j]) >= 100 ? 0 : 2) + '</td>'; }).join('') + '</tr>'; });
+    h += '</tbody></table></div></div>';
+    if (obsRows && obsRows.length) { h += '<div class="ctlcard"><b class="post-h">Perfil sociodemográfico (variables observables, no usadas para formar los grupos)</b><div class="datawrap" style="max-height:220px"><table><thead><tr><th>Grupo</th>' + obsRows[0].cells.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '</tr></thead><tbody>' + obsRows.map(function (r) { return '<tr><td><b style="color:' + (r.k < 0 ? '#777' : CL[r.k % CL.length]) + '">' + (r.k < 0 ? 'Ruido' : 'Grupo ' + (r.k + 1)) + '</b></td>' + r.cells.map(function (c) { return '<td>' + c.v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; }
+    if (unit === 'cty') h += '<div class="ctlcard"><b class="post-h">Países de cada grupo · usar como selección</b>' + members.map(function (m) { return '<div style="margin:0 0 6px"><b style="color:' + (m.k < 0 ? '#777' : CL[m.k % CL.length]) + '">' + (m.k < 0 ? 'Ruido' : 'Grupo ' + (m.k + 1)) + '</b> · ' + m.codes.map(function (c) { return esc(CNAME(c)); }).join(', ') + '<div class="chips" style="margin-top:3px"><button type="button" data-x="selc" data-g="' + m.codes.join(',') + '">Seleccionar estos ' + m.codes.length + '</button><button type="button" data-x="cmp" data-g="' + m.codes.join(',') + '">Comparar entre ellos (diseño muestral)</button></div></div>'; }).join('') + '</div>';
+    return h;
+  }
+  function describe(vars, labs, cenZ, groups, unit, members) {
+    return groups.filter(function (g) { return g.k >= 0; }).map(function (g) {
+      var i = groups.indexOf(g), z = cenZ[i].map(function (v, j) { return { v: v, k: vars[j] }; }).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); }).slice(0, 2);
+      var who = unit === 'cty' ? ' (' + members.filter(function (m) { return m.k === g.k; })[0].codes.slice(0, 5).join(', ') + (g.n > 5 ? '…' : '') + ')' : '';
+      return 'Grupo ' + (g.k + 1) + ' · ' + f(g.n, 0) + (unit === 'cty' ? ' países' : ' personas') + who + ': ' + z.map(function (q) { return (q.v > 0 ? 'alto' : 'bajo') + ' en «' + (labs[q.k] || q.k) + '» (' + (q.v > 0 ? '+' : '−') + f(Math.abs(q.v), 1) + ' DE)'; }).join(' y ') + '.';
+    });
+  }
+  function strength(sil) { return sil >= .7 ? 'muy fuerte' : sil >= .5 ? 'fuerte' : sil >= .25 ? 'razonable pero con solapamiento' : 'débil: los grupos no están claramente separados'; }
+
+  calc.clu = function (s) {
+    var vars = s.vars.filter(function (k) { return colOf(k); }), dropped = [];
+    if (vars.length < 2) return A.err('Elija al menos dos variables numéricas para agrupar (desplegable «Variables que forman los grupos»).');
+    vars = vars.filter(function (k) { if (A.PARENT[k] && vars.indexOf(A.PARENT[k]) >= 0) { dropped.push({ k: k, pct: 0, why: 'ya incluido en el índice ' + A.PARENT[k] }); return false; } return true; });
+    var labs = {}; vars.forEach(function (k) { labs[k] = colOf(k).l; });
+    var isC = s.unit === 'cty' && st.full.byK.cntry, o = { tree: null }, R, Z, M, lab, keep = null, codes = null, rep, per = [], X, idxRows = null, lostC = [];
+    var algoName = s.algo === 'kmeans' ? 'k-means' : s.algo === 'ward' ? 'jerárquico de Ward' : 'HDBSCAN';
+    var cleanTxt = '';
+    if (isC) {
+      var pool = st.ctys.length >= 4 ? st.ctys : A.ctyAll(), W = wmeanByCountry(pool, vars);
+      if (W.codes.length < 4) return A.err('Con las variables elegidas quedan menos de 4 países con datos; elija otras variables o más países.');
+      X = W.M; codes = W.codes; lostC = W.lost; var zs = ML.zscore(X); Z = zs.Z;
+      rep = { n0: pool.length, n: codes.length, method: 'listwise', maxNA: 1 };
+    } else {
+      var cols = vars.map(function (k) { return { k: k, v: colOf(k).v }; });
+      R = ML.prepare(cols, { na: s.na, maxNA: s.maxNA / 100 });
+      per = R.per; dropped = dropped.concat(R.dropped); vars = R.vars; rep = R.report;
+      if (vars.length < 2) return A.err('Tras descartar variables con demasiados NA quedan menos de 2 variables. Suba el umbral de NA o elija otras.');
+      if (R.X.length < 40) return A.err('Tras la limpieza de NA quedan solo ' + R.X.length + ' casos: son pocos para agrupar. Pruebe a imputar (media o mediana) o a quitar la variable con más NA.');
+      X = R.X; idxRows = R.idx; Z = ML.zscore(X).Z; vars.forEach(function (k) { labs[k] = colOf(k).l; });
+    }
+    var mu = vars.map(function (_, j) { var a = 0; Z.forEach(function (z, i) { a += X[i][j]; }); return a / X.length; });
+    // submuestras para algoritmos cuadráticos en personas
+    var Zfit = Z, Xfit = X, sample = null, idxFit = null;
+    if (!isC && (s.algo === 'ward' || s.algo === 'hdbscan')) { var cap = s.algo === 'ward' ? 500 : 2000; if (Z.length > cap) { sample = ML.sampleIdx(Z.length, cap, 5); Zfit = sample.map(function (i) { return Z[i]; }); Xfit = sample.map(function (i) { return X[i]; }); idxFit = sample.map(function (i) { return idxRows[i]; }); } }
+    var C = vclusters(Zfit, { algo: s.algo, k: s.k, auto: s.auto, mcs: isC ? s.mcs : s.mcsP });
+    if (C.error) return A.err(C.error);
+    lab = C.lab; var K = C.k, n = Zfit.length, ids = []; for (var q = 0; q < K; q++) ids.push(q); if (lab.some(function (l) { return l < 0; })) ids.push(-1);
+    // métricas internas (sin ruido)
+    var inl = [], i; lab.forEach(function (l, j) { if (l >= 0) inl.push(j); });
+    var Zin = inl.map(function (j) { return Zfit[j]; }), Lin = inl.map(function (j) { return lab[j]; }), sil = ML.silhouette(Zin, Lin, { max: 1500 }), ch = K > 1 ? ML.calinskiHarabasz(Zin, Lin, K) : NaN, db = K > 1 ? ML.daviesBouldin(Zin, Lin, K) : NaN;
+    var gm = new Array(vars.length).fill(0); Zin.forEach(function (z) { z.forEach(function (x, j) { gm[j] += x / Zin.length; }); }); var tss = 0, wss = 0; var cenZall = [];
+    ids.forEach(function (id) { var mem = []; lab.forEach(function (l, j) { if (l === id) mem.push(j); }); var c = vars.map(function (_, j) { var a = 0; mem.forEach(function (m) { a += Zfit[m][j]; }); return a / mem.length; }); cenZall.push(c); if (id >= 0) mem.forEach(function (m) { Zfit[m].forEach(function (x, j) { wss += (x - c[j]) * (x - c[j]); }); }); });
+    Zin.forEach(function (z) { z.forEach(function (x, j) { tss += (x - gm[j]) * (x - gm[j]); }); }); var r2 = tss > 0 ? 1 - wss / tss : NaN;
+    var groups = ids.map(function (id) { var mem = lab.filter(function (l) { return l === id; }).length; return { k: id, n: mem }; });
+    var cen = ids.map(function (id, gi) { var mem = []; lab.forEach(function (l, j) { if (l === id) mem.push(j); }); return vars.map(function (_, j) { var a = 0; mem.forEach(function (m) { a += Xfit[m][j]; }); return a / mem.length; }); });
+    var members = isC ? ids.map(function (id) { return { k: id, codes: codes.filter(function (_, j) { return lab[j] === id; }) }; }) : null;
+    // perfil sociodemográfico (personas)
+    var obsRows = null;
+    if (!isC && hasObs()) {
+      var rowsFit = idxFit || idxRows, defs = [];
+      [['sexo', 'Mujer', '% mujeres'], ['edad', null, 'edad media'], ['estudios', 'Superiores', '% estudios superiores'], ['ingresos', 'Altos', '% ingresos altos'], ['habitat', 'Gran ciudad', '% gran ciudad']].forEach(function (d) { if (colOf(d[0])) defs.push(d); });
+      obsRows = ids.map(function (id) { var cells = defs.map(function (d) { var col = colOf(d[0]), a = 0, nn = 0; lab.forEach(function (l, j) { if (l !== id) return; var v = col.v[rowsFit[j]]; if (v === null) return; nn++; a += d[1] === null ? v : (v === d[1] ? 1 : 0); }); return { t: d[2], v: nn ? (d[1] === null ? f(a / nn, 1) : f(a / nn * 100, 0) + ' %') : '—' }; }); return { k: id, cells: cells }; });
+    }
+    // gráfico: PCA
+    var pc = ML.pca(Zfit, 2), ex = pc.explained, rows = [];
+    var step = Math.max(1, Math.floor(n / 1500)); for (i = 0; i < n; i += step) rows.push({ x: pc.scores[i][0], y: pc.scores[i][1], c: lab[i], label: isC ? codes[i] : '' });
+    var cents = isC ? [] : ids.filter(function (id) { return id >= 0; }).map(function (id) { var a = 0, b = 0, m = 0; lab.forEach(function (l, j) { if (l === id) { a += pc.scores[j][0]; b += pc.scores[j][1]; m++; } }); return { x: a / m, y: b / m, c: id }; });
+    var load = vars.map(function (k, j) { return { k: k, x: pc.loadings[0][j] * Math.sqrt(pc.eigen[0]), y: pc.loadings[1][j] * Math.sqrt(pc.eigen[1]) }; });
+    A.setH(380);
+    o.svg = chartCluster(rows, groups.map(function (g) { return { k: g.k, t: (g.k < 0 ? 'Ruido' : 'Grupo ' + (g.k + 1)) + ' (' + g.n + ')' }; }), ['CP1 ' + f(ex[0] * 100, 0) + ' %', 'CP2 ' + f(ex[1] * 100, 0) + ' %'], load, { labels: isC, centers: cents });
+    o.cap = (isC ? 'Países' : 'Personas') + ' agrupados por ' + vars.length + ' variables · ' + algoName + ' · k = ' + K; o.n = n;
+    o.test = 'Clusterización · ' + algoName; o.why = (isC ? 'Unidad: países (medias ponderadas)' : 'Unidad: personas') + ' · variables tipificadas · ' + vars.length + ' variables';
+    o.stats = [['Grupos', K + (C.noise ? ' + ' + C.noise + ' ruido' : '')], ['Silueta media', f(sil.mean, 3)], ['Varianza entre grupos', f(r2 * 100, 0) + ' %']];
+    o.noP = true; o.weak = !(sil.mean >= .25);
+    o.verdict = 'Estructura de grupos ' + strength(sil.mean) + ' (silueta ' + f(sil.mean, 2) + ')';
+    var desc = describe(vars, labs, cenZall, groups, isC ? 'cty' : 'pers', members);
+    o.read = desc.join(' ') + (isC ? ' <strong>Para el periodista</strong>: los grupos describen cercanía en las variables elegidas, no «bloques» culturales cerrados; compruebe los países frontera (silueta baja).' : ' <strong>Para el planificador</strong>: perfile cada grupo con las variables observables de la tabla antes de convertirlo en segmento.');
+    o.three = [['Evidencia', 'Silueta media = ' + f(sil.mean, 3) + ' (' + strength(sil.mean) + '); Calinski-Harabasz = ' + f(ch, 1) + '; Davies-Bouldin = ' + f(db, 3) + ' (menor es mejor)' + (sample ? '; calculado sobre una submuestra de ' + f(n, 0) + ' personas' : '') + '.'],
+      ['Tamaño', 'Los grupos explican el ' + f(r2 * 100, 0) + ' % de la variación total (suma de cuadrados entre grupos / total). ' + groups.filter(function (g) { return g.k >= 0; }).map(function (g) { return 'Grupo ' + (g.k + 1) + ': ' + f(g.n, 0); }).join(' · ') + '.'],
+      ['Relevancia', sil.mean < .25 ? 'No hay estructura de grupos clara: no conviene interpretar los grupos como segmentos reales. Pruebe otras variables, otro k o HDBSCAN (que admite que haya ruido).' : 'Los grupos están razonablemente separados; interprételos como tipologías descriptivas y no como categorías causales.'],
+      ['Limpieza de NA', isC ? 'Medias ponderadas por país ignorando los NA individuales; ' + (lostC.length ? lostC.length + ' países sin datos en alguna variable quedan fuera.' : 'ningún país excluido.') : 'N inicial ' + f(rep.n0, 0) + ' → ' + f(rep.n, 0) + ' (' + f(rep.n / rep.n0 * 100, 1) + ' %); método: ' + (rep.method === 'listwise' ? 'eliminación por lista' : rep.method === 'mean' ? 'imputación por la media' : 'imputación por la mediana') + (dropped.length ? '; variables fuera: ' + dropped.map(function (d) { return d.k; }).join(', ') : '') + '.']];
+    o.post = profileHTML(vars, labs, groups, cen, cenZall, obsRows, members, isC ? 'cty' : 'pers') + naReport(rep, per, dropped, isC ? 'cty' : 'pers') + sweepHTML(C.sweep, K) +
+      (dropped.filter(function (d) { return d.pct === 0 && /índice/.test(d.why); }).length ? '<div class="ctlv sup"><b>Doble recuento evitado</b> · ' + dropped.filter(function (d) { return /índice/.test(d.why); }).map(function (d) { return esc(d.k + ' (' + d.why + ')'); }).join('; ') + '.</div>' : '');
+    o.ficha = [['Algoritmo', algoName + (s.algo === 'kmeans' ? ' (k-means++, 25 reinicios, semilla 1)' : '') + (s.algo === 'hdbscan' ? ' (tamaño mínimo ' + (isC ? s.mcs : s.mcsP) + ')' : '') + ' · k = ' + K + (s.auto && s.algo !== 'hdbscan' ? ' elegido por silueta' : '')],
+      ['Ponderación y diseño', isC ? 'Medias por país ponderadas con anweight; los grupos se forman sobre las medias nacionales' : 'Sin ponderar: agrupa personas de la muestra'],
+      ['Variables (' + vars.length + ')', vars.join(', ') + ' · tipificadas (z)'],
+      ['Valores perdidos', plain(o.three[3][1])], ['Validez interna', 'Silueta ' + f(sil.mean, 2) + ' · CH ' + f(ch, 0) + ' · DB ' + f(db, 2)]];
+    o.key = [o.verdict].concat(desc.slice(0, 3));
+    o.vars = vars;
+    // código R
+    var code = A.head();
+    if (isC) {
+      code += 'datos <- subset(datos, cntry %in% ' + rv(codes) + ')\nvars <- ' + rv(vars) + '\nm <- sapply(split(datos, datos$cntry), function(d) sapply(vars, function(v) weighted.mean(d[[v]], d$anweight, na.rm = TRUE)))\nX <- scale(t(m))   # países × variables tipificadas\n';
+    } else {
+      code += 'vars <- ' + rv(vars) + '\n' + (rep.method === 'listwise' ? 'd <- na.omit(datos[, vars])   # eliminación por lista\n' : 'd <- datos[, vars]\nfor (v in vars) d[[v]][is.na(d[[v]])] <- ' + (rep.method === 'mean' ? 'mean' : 'median') + '(d[[v]], na.rm = TRUE)   # imputación\n') + 'X <- scale(d)\n' + (sample ? 'set.seed(5); X <- X[sample(nrow(X), ' + n + '), ]   # submuestra (algoritmo cuadrático)\n' : '');
+    }
+    if (s.algo === 'kmeans') code += 'set.seed(1)\nkm <- kmeans(X, centers = ' + K + ', nstart = 25)\ntable(km$cluster)\nlibrary(cluster); mean(silhouette(km$cluster, dist(X))[, 3])   # silueta media\naggregate(' + (isC ? 'as.data.frame(t(m))' : 'd') + ', list(grupo = km$cluster), mean)   # perfil de cada grupo';
+    else if (s.algo === 'ward') code += 'hc <- hclust(dist(X), method = "ward.D2")\ngrupo <- cutree(hc, k = ' + K + ')\ntable(grupo)\nplot(hc)   # dendrograma';
+    else code += 'library(dbscan)\nhd <- hdbscan(X, minPts = ' + (isC ? s.mcs : s.mcsP) + ')\ntable(hd$cluster)   # 0 = ruido\n# nota: dbscan::hdbscan y scikit-learn pueden diferir en empates del árbol';
+    code += '\nprcomp(X)$sdev^2 / sum(prcomp(X)$sdev^2)   # varianza explicada por componente';
+    return A.finish(o, code);
+  };
+
+  // =================================================================== REGRESIÓN
+  var MODELS = [['lm', 'Lineal (MCO)'], ['logit', 'Logística binaria'], ['pois', 'Poisson de conteos (cuasi-Poisson)'], ['ord', 'Ordinal (odds proporcionales)']];
+  function isInt(col) { return col.v.every(function (x) { return x === null || Math.abs(x - Math.round(x)) < 1e-9; }); }
+  function regY() { return st.ds.cols.filter(function (c) { return !c.hidden && c.k !== 'cntry' && !(hasObs() && c.obs) && c.nuniq >= 2 && (c.type === 'cat' ? c.nuniq <= 30 : true); }); }
+  function modelOk(col, m) { // motivo de incompatibilidad o ''
+    if (!col) return 'sin variable';
+    var numeric = col.type === 'num' && col.nuniq > 2, bin = col.nuniq === 2 || col.type === 'cat';
+    if (m === 'lm') return numeric ? '' : 'Y debe ser numérica';
+    if (m === 'logit') return bin ? '' : 'Y numérica: use lineal u ordinal (o una categoría)';
+    if (m === 'pois') return numeric && isInt(col) && Math.min.apply(null, col.v.filter(function (x) { return x !== null; })) >= 0 ? '' : 'Y debe ser un conteo (entero ≥ 0)';
+    if (m === 'ord') return numeric && isInt(col) && col.nuniq <= 11 ? '' : 'Y debe ser entera con ≤ 11 niveles (p. ej. 0–10)';
+    return '';
+  }
+  function bestModel(col) { return !modelOk(col, 'lm') ? 'lm' : 'logit'; }
+  function regBan(s) { return function (k) { if (k === s.y) return 'es la variable Y'; var w = A.overlap(k, s.y); return w && k !== s.y ? w : ''; }; }
+  EXT.defaults.reg = function () {
+    var Y = regY().map(function (c) { return c.k; }), y = Y.indexOf('imwbcnt') >= 0 ? 'imwbcnt' : Y[0], xs = ['sexo', 'edad', 'estudios', 'ingresos'].filter(function (k) { return colOf(k) && k !== y; });
+    if (!xs.length) xs = st.ds.cols.filter(function (c) { return !c.hidden && c.k !== y && c.k !== 'cntry' && c.nuniq >= 2; }).slice(0, 3).map(function (c) { return c.k; });
+    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, std: true, fe: false, design: false };
+  };
+  EXT.controls.reg = function (s) {
+    var Y = regY(), cy = colOf(s.y), P = st.ds.cols.filter(function (c) { return !c.hidden && c.nuniq >= 2 && c.k !== 'cntry' && (c.type === 'cat' ? c.nuniq <= 30 : true); }), h = '';
+    h += '<div class="ctl"><span><em>01</em>Variable resultado (Y)</span><select data-k="y">' + (function () { var g = [], gh = ''; Y.forEach(function (c) { var n = c.g || 'Variables'; if (g.indexOf(n) < 0) g.push(n); }); g.forEach(function (n) { gh += '<optgroup label="' + esc(n) + '">' + Y.filter(function (c) { return (c.g || 'Variables') === n; }).map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === s.y ? ' selected' : '') + '>' + esc(c.l) + '</option>'; }).join('') + '</optgroup>'; }); return gh; })() + '</select></div>';
+    h += '<div class="ctl"><span><em>02</em>Tipo de modelo</span><select data-k="model">' + MODELS.map(function (m) { var w = modelOk(cy, m[0]); return '<option value="' + m[0] + '"' + (m[0] === s.model ? ' selected' : '') + (w && m[0] !== s.model ? ' disabled' : '') + '>' + esc(m[1] + (w ? ' — ' + w : '')) + '</option>'; }).join('') + '</select></div>';
+    if (s.model === 'logit' && cy) { var lvs = A.factorOf(cy).levels; h += A.levelSelect('lv', 'Nivel «éxito» (Y = 1)', '', lvs, s.lv || lvs[lvs.length - 1]); }
+    h += '<div class="ctl"><span><em>03</em>Predictores</span>' + msVars('reg-xs', P.filter(function (c) { return c.k !== s.y; }), s.xs, function (keys) { st.sel.xs = keys; A.renderAll(); }, regBan(s)) + '</div>';
+    h += '<p class="hint">Las variables categóricas entran como indicadoras (referencia = primer nivel). Una variable observable no puede ser la resultado; la resultado y las que miden lo mismo quedan desactivadas entre los predictores.</p>';
+    h += A.chk('std', 'Tipificar los predictores numéricos (coeficiente por +1 DE)', s.std);
+    if (st.full && st.full.byK.cntry && st.ds.byK.cntry && A.factorOf(st.ds.byK.cntry).levels.length > 1) h += A.chk('fe', 'Efectos fijos de país (una indicadora por país)', s.fe);
+    if (A.hasDesign()) h += A.chk('design', 'Con diseño muestral (<code>anweight</code>, <code>psu</code>, <code>stratum</code>)' + (s.model === 'ord' ? ' — no disponible en el modelo ordinal' : ''), s.design && s.model !== 'ord');
+    return h;
+  };
+  EXT.change.reg = function (k, v, s) {
+    s[k] = v;
+    if (k === 'y') { s.xs = s.xs.filter(function (x) { return x !== v && !A.overlap(x, v); }); s.lv = ''; if (modelOk(colOf(v), s.model)) s.model = bestModel(colOf(v)); }
+    if (k === 'model' && v === 'ord') s.design = false;
+  };
+
+  function niceTicksLog(lo, hi) { var out = [], c = [.05, .1, .2, .25, .33, .5, .67, 1, 1.5, 2, 3, 4, 5, 8, 10, 20]; c.forEach(function (v) { if (v >= lo && v <= hi) out.push(v); }); if (out.length < 3) { out = [lo, 1, hi]; } return out; }
+  function chartForest(terms, expo, xlabel) {
+    var Wd = 600, L = 190, R = 22, T = 26, B = 40, rowH = 21, hh = T + rowH * terms.length + B, pw = Wd - L - R, lo = Infinity, hi = -Infinity;
+    terms.forEach(function (t) { var a = expo ? Math.log(t.lo) : t.lo, b = expo ? Math.log(t.hi) : t.hi; if (isFinite(a)) lo = Math.min(lo, a); if (isFinite(b)) hi = Math.max(hi, b); });
+    var ref = 0; lo = Math.min(lo, ref); hi = Math.max(hi, ref); var pad = (hi - lo) * .06 || .5; lo -= pad; hi += pad;
+    var X0 = function (v) { return L + (v - lo) / (hi - lo) * pw; }, s = '', yEnd = T + rowH * terms.length;
+    var tk = expo ? niceTicksLog(Math.exp(lo), Math.exp(hi)).map(function (v) { return { v: Math.log(v), t: String(v).replace('.', ',') }; }) : A.ticks(lo, hi, 6).map(function (v) { return { v: v, t: A.tf(v, hi - lo) }; });
+    tk.forEach(function (q) { var x = X0(q.v); s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + yEnd + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + A.txt(x, yEnd + 14, q.t, { a: 'middle', s: 9.5, op: .6 }); });
+    var x0 = X0(ref); s += '<line x1="' + x0.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + x0.toFixed(1) + '" y2="' + yEnd + '" stroke="' + A.DARK + '" stroke-width="1.6"/>' + A.txt(x0, T - 10, expo ? 'sin efecto = 1' : 'sin efecto = 0', { a: 'middle', s: 9, op: .65, w: 700 });
+    terms.forEach(function (t, i) {
+      var y = T + rowH * (i + .5), sig = t.p < .05, c = sig ? (t.est > (expo ? 1 : 0) ? A.RED : A.SLATE) : '#9AA3AD', e = expo ? Math.log(t.est) : t.est, a = expo ? Math.log(t.lo) : t.lo, b = expo ? Math.log(t.hi) : t.hi;
+      if (i % 2 === 0) s += '<rect x="0" y="' + (y - rowH / 2).toFixed(1) + '" width="' + Wd + '" height="' + rowH + '" fill="#F5F0E8" fill-opacity=".55"/>';
+      s += A.txt(L - 10, y + 3.6, sh(t.name, 31), { a: 'end', s: 10.5, w: sig ? 800 : 600, c: A.DARK });
+      s += '<line x1="' + X0(Math.max(lo, a)).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + X0(Math.min(hi, b)).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".7"/><circle cx="' + X0(e).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.6" fill="' + (sig ? c : '#fff') + '" stroke="' + c + '" stroke-width="1.6"/>';
+    });
+    return { svg: s + A.txt(8, hh - 8, xlabel, { s: 9.5, op: .65, w: 700 }), h: hh };
+  }
+  function termLabel(c, lv) { return lv ? c.k + ': ' + lv : c.k; }
+
+  calc.reg = function (s) {
+    var cy = colOf(s.y); if (!cy) return A.err('Elija la variable resultado.');
+    var bad = modelOk(cy, s.model); if (bad) return A.err('El modelo elegido no es compatible con la variable resultado: ' + bad + '.');
+    var xs = s.xs.filter(function (k) { return colOf(k) && k !== s.y && !A.overlap(k, s.y); });
+    if (!xs.length && !s.fe) return A.err('Elija al menos un predictor (desplegable «Predictores»).');
+    var n0 = st.ds.n, useFE = s.fe && st.ds.byK.cntry && A.factorOf(st.ds.byK.cntry).levels.length > 1, design = !!(s.design && A.hasDesign() && s.model !== 'ord');
+    var Wt = design ? st.ds.byK.anweight.v : null, Ps = design ? st.ds.byK.psu.v : null, Sh = design ? st.ds.byK.stratum.v : null;
+    // casos completos
+    var need = [cy.v].concat(xs.map(function (k) { return colOf(k).v; })); if (useFE) need.push(st.ds.byK.cntry.v);
+    var idx = []; for (var i = 0; i < n0; i++) { var ok = true; for (var j = 0; j < need.length; j++) if (need[j][i] === null || need[j][i] === undefined) { ok = false; break; } if (ok && design && !(Wt[i] > 0)) ok = false; if (ok) idx.push(i); }
+    if (idx.length < 30) return A.err('Solo hay ' + idx.length + ' casos completos para estas variables: demasiado pocos para ajustar el modelo.');
+    // respuesta
+    var y, K = 0, ylv = null, lvName = '';
+    if (s.model === 'logit') { var fa = A.factorOf(cy), lv = s.lv && fa.levels.indexOf(s.lv) >= 0 ? s.lv : fa.levels[fa.levels.length - 1], li = fa.levels.indexOf(lv); s.lv = lv; lvName = lv; y = idx.map(function (i) { return fa.codes[i] === li ? 1 : 0; }); var pos = y.reduce(function (a, b) { return a + b; }, 0); if (pos < 10 || idx.length - pos < 10) return A.err('Con «' + lv + '» como éxito hay ' + pos + ' éxitos y ' + (idx.length - pos) + ' fracasos: se necesitan al menos 10 de cada clase.'); }
+    else if (s.model === 'ord') { var vals = {}; idx.forEach(function (i) { vals[cy.v[i]] = 1; }); ylv = Object.keys(vals).map(Number).sort(function (a, b) { return a - b; }); K = ylv.length; if (K < 3) return A.err('La variable ordinal necesita al menos 3 niveles con datos.'); var mp = {}; ylv.forEach(function (v, q) { mp[v] = q; }); y = idx.map(function (i) { return mp[cy.v[i]]; }); }
+    else y = idx.map(function (i) { return cy.v[i]; });
+    // matriz de diseño
+    var names = [], cols = [], xinfo = [], refs = [];
+    xs.forEach(function (k) {
+      var c = colOf(k);
+      if (c.type === 'num') { var v = idx.map(function (i) { return c.v[i]; }), m = S.mean(v), sd = Math.sqrt(S.variance(v)); if (!(sd > 0)) return; cols.push(s.std ? v.map(function (x) { return (x - m) / sd; }) : v); names.push(s.std ? c.k + ' (+1 DE)' : c.k); xinfo.push({ k: k, kind: 'num', sd: sd, m: m }); }
+      else { var fa2 = A.factorOf(c), cnt = fa2.levels.map(function () { return 0; }); idx.forEach(function (i) { if (fa2.codes[i] !== null) cnt[fa2.codes[i]]++; }); var present = fa2.levels.map(function (_, q) { return q; }).filter(function (q) { return cnt[q] > 0; }); if (present.length < 2) return; refs.push(c.k + ' = «' + fa2.levels[present[0]] + '»'); present.slice(1).forEach(function (q) { cols.push(idx.map(function (i) { return fa2.codes[i] === q ? 1 : 0; })); names.push(c.k + ': ' + fa2.levels[q]); xinfo.push({ k: k, kind: 'dummy', lv: fa2.levels[q] }); }); }
+    });
+    if (useFE) { var fc = A.factorOf(st.ds.byK.cntry), cntc = fc.levels.map(function () { return 0; }); idx.forEach(function (i) { cntc[fc.codes[i]]++; }); var pr = fc.levels.map(function (_, q) { return q; }).filter(function (q) { return cntc[q] > 0; }); pr.slice(1).forEach(function (q) { cols.push(idx.map(function (i) { return fc.codes[i] === q ? 1 : 0; })); names.push('país: ' + fc.levels[q]); }); refs.push('país = «' + fc.levels[pr[0]] + '»'); }
+    if (!cols.length) return A.err('Los predictores elegidos no varían en estos casos.');
+    var p = cols.length, Xm = idx.map(function (_, r) { var row = []; for (var q = 0; q < p; q++) row.push(cols[q][r]); return row; });
+    var res, o = { tree: null }, fam = s.model === 'lm' ? 'gaussian' : s.model === 'logit' ? 'binomial' : 'poisson', terms = [], expo = s.model !== 'lm' && s.model !== 'ord' ? true : s.model === 'ord';
+    if (s.model === 'ord') {
+      res = ML.polr(y, Xm, K); if (res.error) return A.err(res.error);
+      terms = res.coef.map(function (c, q) { return { name: names[q], est: Math.exp(c.b), lo: Math.exp(c.lo), hi: Math.exp(c.hi), b: c.b, se: c.se, p: c.p }; });
+    } else {
+      var X1 = Xm.map(function (r) { return [1].concat(r); });
+      res = ML.glm(y, X1, { family: fam, quasi: s.model === 'pois', w: design ? idx.map(function (i) { return Wt[i]; }) : null, strata: design ? idx.map(function (i) { return Sh[i]; }) : null, psu: design ? idx.map(function (i) { return Ps[i]; }) : null });
+      if (res.error) return A.err(res.error);
+      if (s.model === 'logit' && res.coef.some(function (c) { return !isFinite(c.se) || Math.abs(c.b) > 15; })) return A.err('El modelo logístico no converge de forma fiable (separación casi perfecta): quite predictores con muy pocos casos en alguna categoría.');
+      terms = res.coef.slice(1).map(function (c, q) { return { name: names[q], b: c.b, se: c.se, p: c.p, est: expo ? Math.exp(c.b) : c.b, lo: expo ? Math.exp(c.lo) : c.lo, hi: expo ? Math.exp(c.hi) : c.hi, vif: res.vif ? res.vif[q] : NaN }; });
+    }
+    terms.forEach(function (t, q) { t.info = xinfo[q]; });
+    // contraste global
+    var gp, gtxt, dfn = p, slopes = res.coef.length > p ? res.coef.slice(1) : res.coef;
+    if (s.model === 'ord') { var lr = 2 * (res.loglik - res.null_loglik); gp = S.pChi(lr, p); gtxt = 'razón de verosimilitudes χ²(' + p + ') = ' + f(lr, 1); }
+    else {
+      var Vs = []; for (var a = 0; a < p; a++) { Vs.push([]); for (var b = 0; b < p; b++) Vs[a].push(res.V[a + 1][b + 1]); } var Vi = ML.inv(Vs), W = 0;
+      if (Vi) { for (a = 0; a < p; a++) for (b = 0; b < p; b++) W += res.coef[a + 1].b * Vi[a][b] * res.coef[b + 1].b; }
+      if (isFinite(res.df)) { var Fv = W / p; gp = S.pF(Fv, p, res.df); gtxt = 'F de Wald(' + p + '; ' + f(res.df, 0) + ') = ' + f(Fv, 2); } else { gp = S.pChi(W, p); gtxt = 'χ² de Wald(' + p + ') = ' + f(W, 1); }
+    }
+    var nU = idx.length, kind = { lm: 'Regresión lineal (MCO)', logit: 'Regresión logística binaria', pois: 'Regresión de Poisson (cuasi-Poisson)', ord: 'Regresión ordinal (odds proporcionales)' }[s.model] + (design ? ' · con diseño muestral' : '');
+    var chart = chartForest(terms, expo, expo ? (s.model === 'logit' ? 'Razón de odds (OR) e IC 95 % · escala logarítmica' : s.model === 'ord' ? 'OR acumulada e IC 95 % · escala logarítmica' : 'Razón de tasas (IRR) e IC 95 % · escala logarítmica') : 'Coeficiente e IC 95 % (unidades de Y' + (s.std ? ' por +1 DE de cada predictor numérico' : '') + ')');
+    A.setH(chart.h); o.svg = chart.svg; o.n = nU; o.cap = cy.l + ' · ' + kind.split(' (')[0].toLowerCase() + ' · ' + xs.length + ' predictores';
+    o.test = kind; o.why = 'Y «' + cy.l + '» · ' + xs.length + ' predictores · ' + f(nU, 0) + ' casos completos de ' + f(n0, 0);
+    o.p = gp;
+    if (s.model === 'lm') o.stats = [['R² ajustado', f(res.r2adj, 3)], ['σ residual', f(res.sigma, 2)], ['R²', f(res.r2, 3)]];
+    else if (s.model === 'logit') o.stats = [['AUC', f(res.auc, 3)], ['Pseudo-R² (McFadden)', f(res.mcfadden, 3)], ['Éxito (Y = 1)', f(res.prevalence * 100, 1) + ' %']];
+    else if (s.model === 'pois') o.stats = [['Pseudo-R² (deviance)', f(res.mcfadden, 3)], ['Dispersión φ', f(res.pearsonDisp, 2)], ['n', f(nU, 0)]];
+    else o.stats = [['Pseudo-R² (McFadden)', f(res.mcfadden, 3)], ['Niveles de Y', String(K)], ['AIC', f(res.aic, 0)]];
+    o.verdict = gp < .05 ? 'Modelo significativo en conjunto (' + pTxt(gp) + ')' : 'El modelo no mejora al modelo nulo (' + pTxt(gp) + ')';
+    // lectura
+    var top = terms.slice().sort(function (u, v) { return Math.abs(v.b / v.se) - Math.abs(u.b / u.se); }).slice(0, 3);
+    function sent(t) {
+      var unit = t.info && t.info.kind === 'num' ? (s.std ? 'cada +1 DE (' + f(t.info.sd, 1) + ' unid.) de «' + t.info.k + '»' : 'cada unidad más de «' + t.info.k + '»') : '«' + t.name + '» frente a la categoría de referencia';
+      if (!t.info) return '';
+      if (s.model === 'lm') return unit + ': ' + (t.b >= 0 ? '+' : '−') + f(Math.abs(t.b), 2) + ' en «' + cy.l + '» (IC 95 % ' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '; ' + pTxt(t.p) + ')';
+      return unit + ': ' + (s.model === 'pois' ? 'tasa ×' : 'odds ×') + f(t.est, 2) + ' (' + (t.est >= 1 ? '+' : '−') + f(Math.abs(t.est - 1) * 100, 0) + ' %; IC 95 % ' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '; ' + pTxt(t.p) + ')';
+    }
+    var sentences = top.filter(function (t) { return t.p < .05; }).map(sent).filter(Boolean);
+    o.read = (sentences.length ? 'Predictores con mayor peso: ' + sentences.join('; ') + '.' : 'Ningún predictor alcanza significación individual (p < 0,05).') + ' <strong>Para el periodista</strong>: son asociaciones condicionadas al resto de predictores, no efectos causales.';
+    var vifBad = terms.filter(function (t) { return t.vif > 5; }), warns = [];
+    if (vifBad.length) warns.push('colinealidad elevada (VIF > 5) en ' + vifBad.map(function (t) { return t.name; }).join(', ') + ': los coeficientes individuales son inestables');
+    if (s.model === 'pois' && res.pearsonDisp > 1.5) warns.push('sobredispersión (φ = ' + f(res.pearsonDisp, 1) + '): se usan errores cuasi-Poisson, más amplios que los de Poisson');
+    if (!design && st.ctys.length !== 1 && !useFE && st.ds.byK.cntry) warns.push('muestra conjunta de varios países sin efectos fijos: las diferencias entre países pueden confundirse con los predictores');
+    if (!design && A.hasDesign()) warns.push('sin ponderar: el modelo describe la muestra y no la población; marque «Con diseño muestral» para estimar con anweight, psu y stratum');
+    var sizeTxt = s.model === 'lm' ? 'R² = ' + f(res.r2, 3) + ' (ajustado ' + f(res.r2adj, 3) + '): los predictores explican el ' + f(res.r2 * 100, 1) + ' % de la varianza de «' + cy.l + '».' : s.model === 'logit' ? 'AUC = ' + f(res.auc, 3) + ' (0,5 = azar; 1 = discriminación perfecta); pseudo-R² de McFadden = ' + f(res.mcfadden, 3) + '; acierto con corte 0,5 = ' + f(res.accuracy * 100, 1) + ' % frente a ' + f(Math.max(res.prevalence, 1 - res.prevalence) * 100, 1) + ' % de la clase mayoritaria.' : 'Pseudo-R² = ' + f(res.mcfadden, 3) + '.';
+    o.three = [['Evidencia', 'Contraste global: ' + gtxt + ', ' + pTxt(gp) + '. ' + f(nU, 0) + ' casos completos de ' + f(n0, 0) + (design ? '; errores típicos de diseño (gl = ' + f(res.df, 0) + ')' : '') + '.'], ['Tamaño', sizeTxt], ['Relevancia', warns.length ? 'Cautelas: ' + warns.join('; ') + '.' : 'Asociación no implica causalidad; revise la colinealidad y la cobertura de los datos antes de generalizar.']];
+    var rows = terms.map(function (t) { return '<tr><td>' + esc(t.name) + '</td><td class="r">' + f(t.est, 3) + '</td><td class="r">' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '</td><td class="r ' + (t.p < .05 ? 's' : '') + '">' + fp(t.p) + '</td>' + (s.model === 'lm' || s.model === 'logit' || s.model === 'pois' ? '<td class="r' + (t.vif > 5 ? ' s' : '') + '">' + (isFinite(t.vif) ? f(t.vif, 1) : '—') + '</td>' : '') + '</tr>'; }).join('');
+    o.post = '<div class="ctlcard"><b class="post-h">Coeficientes' + (expo ? (s.model === 'pois' ? ' (razón de tasas, exp β)' : ' (razón de odds, exp β)') : '') + '</b><div class="datawrap" style="max-height:340px"><table class="res"><thead><tr><th>Término</th><th class="r">' + (expo ? (s.model === 'pois' ? 'IRR' : 'OR') : 'β') + '</th><th class="r">IC 95 %</th><th class="r">p</th>' + (s.model !== 'ord' ? '<th class="r">VIF</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="hint" style="margin-top:5px">Referencias de las categóricas: ' + esc(refs.join(' · ') || '—') + '. ' + (s.model === 'ord' ? 'Umbrales (logit): ' + res.thresholds.map(function (t) { return f(t.b, 2); }).join(' | ') + '.' : '') + (res.aic !== undefined ? ' AIC = ' + f(res.aic, 1) + '.' : '') + '</p>' + (warns.length ? '<div class="ctlv sup"><b>Cautelas</b> · ' + esc(warns.join('; ')) + '.</div>' : '') + '</div>';
+    o.ficha = [['Modelo', kind + (s.model === 'logit' ? ' · éxito: «' + lvName + '»' : '')], ['Variable Y', cy.l + ' (' + cy.k + ')'], ['Predictores', xs.concat(useFE ? ['país (efectos fijos)'] : []).join(', ') + (s.std ? ' · numéricos tipificados' : '')],
+      ['Ponderación', design ? 'anweight · EE de linealización (psu, stratum)' : 'Sin ponderar · EE del modelo' + (s.model === 'pois' ? ' (cuasi-Poisson)' : '')], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]];
+    o.key = [o.verdict, sizeTxt].concat(sentences.slice(0, 2));
+    o.vars = [s.y].concat(xs);
+    // código R
+    var fx = [], pre = '';
+    xs.forEach(function (k) { var c = colOf(k); if (c.type === 'num') fx.push(s.std ? 'scale(' + rn(k) + ')' : rn(k)); else { var fa3 = A.factorOf(c); pre += 'datos$' + rn(k) + ' <- factor(datos$' + rn(k) + ', levels = ' + rv(fa3.levels) + ')\n'; fx.push(rn(k)); } });
+    if (useFE) fx.push('factor(cntry)');
+    var yv = rn(s.y), fml;
+    var code = A.head() + pre;
+    if (s.model === 'logit') { code += 'datos$y1 <- as.numeric(datos$' + yv + ' == ' + rs(lvName) + ')\n'; yv = 'y1'; }
+    fml = yv + ' ~ ' + fx.join(' + ');
+    if (s.model === 'ord') code += 'library(MASS)\nmod <- polr(factor(' + yv + ', ordered = TRUE) ~ ' + fx.join(' + ') + ', data = datos, Hess = TRUE, method = "logistic")\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))   # razones de odds acumuladas (IC de Wald)';
+    else if (design) code += 'library(survey)\noptions(survey.lonely.psu = "remove")\ndes <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\nmod <- svyglm(' + fml + ', design = des, family = ' + { lm: 'gaussian()', logit: 'quasibinomial()', pois: 'quasipoisson()' }[s.model] + ')\nsummary(mod)\nconfint(mod)' + (expo ? '\nexp(cbind(coef(mod), confint(mod)))' : '');
+    else if (s.model === 'lm') code += 'mod <- lm(' + fml + ', data = datos)\nsummary(mod)\nconfint(mod)\nlibrary(car); vif(mod)   # colinealidad';
+    else if (s.model === 'logit') code += 'mod <- glm(' + fml + ', data = datos, family = binomial)\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))\nlibrary(pROC); auc(roc(datos$' + yv + '[complete.cases(datos[, c(' + rv([s.y].concat(xs)) + ')])], fitted(mod)))';
+    else code += 'mod <- glm(' + fml + ', data = datos, family = quasipoisson)\nsummary(mod)   # φ = dispersión estimada\nexp(cbind(IRR = coef(mod), confint.default(mod)))';
+    code += '\n# R excluye por defecto los casos con NA en cualquiera de las variables del modelo (eliminación por lista)';
+    return A.finish(o, code);
+  };
+
+  EXT.hint = {
+    clu: 'Agrupa países (con medias ponderadas) o personas por su parecido en las variables elegidas: k-means, Ward o HDBSCAN, con la limpieza de NA explicada paso a paso.',
+    reg: 'Modelos multivariantes: lineal, logística, Poisson y ordinal, con predictores numéricos y categóricos, efectos fijos de país y errores típicos de diseño muestral.'
+  };
+  // la cobertura de los NA que declara el panel «Ficha técnica»
+  window.__essAnalisis = { calc: calc };
+})();

@@ -1,0 +1,42 @@
+/* Motor multivariante (assets/js/ml.js) frente a scikit-learn, SciPy y statsmodels.
+ * Las referencias están en tests/ml_fixture.json (se regeneran con python3 tests/ml_crosscheck.py).
+ * Ejecutar con: node tests/ml.test.js */
+const fs = require('fs'), path = require('path'), assert = require('assert'), ML = require('../assets/js/ml.js');
+const F = JSON.parse(fs.readFileSync(path.join(__dirname, 'ml_fixture.json'), 'utf8'));
+let ok = 0;
+const near = (a, b, tol, msg) => { assert(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`); ok++; };
+function ari(a, b) { // índice de Rand ajustado
+  const n = a.length, tab = {}, ra = {}, rb = {};
+  a.forEach((x, i) => { const k = x + '|' + b[i]; tab[k] = (tab[k] || 0) + 1; ra[x] = (ra[x] || 0) + 1; rb[b[i]] = (rb[b[i]] || 0) + 1; });
+  const c2 = x => x * (x - 1) / 2, sc = Object.values(tab).reduce((s, v) => s + c2(v), 0), sa = Object.values(ra).reduce((s, v) => s + c2(v), 0), sb = Object.values(rb).reduce((s, v) => s + c2(v), 0), e = sa * sb / c2(n);
+  return (sc - e) / ((sa + sb) / 2 - e);
+}
+// ---- k-means e índices internos
+const { Z } = ML.zscore(F.items), km = F.kmeans, mine = ML.kmeans(Z, km.k, { nstart: 30, seed: 5 });
+assert(mine.wss <= km.inertia * 1.0005, `inercia ${mine.wss} > ${km.inertia}`); ok++;
+near(ML.silhouette(Z, km.labels, { max: 10000 }).mean, km.sil, 1e-9, 'silueta');
+near(ML.calinskiHarabasz(Z, km.labels, km.k), km.ch, 1e-9, 'Calinski-Harabasz');
+near(ML.daviesBouldin(Z, km.labels, km.k), km.db, 1e-9, 'Davies-Bouldin');
+// ---- PCA
+const pc = ML.pca(Z, 3); pc.explained.slice(0, 3).forEach((v, i) => near(v, F.pca.explained[i], 1e-8, 'PCA varianza ' + i));
+pc.loadings.forEach((v, i) => v.forEach((x, j) => near(Math.abs(x), F.pca.loadings_abs[i][j], 1e-6, 'PCA carga')));
+// ---- Ward
+[3, 4].forEach(k => { const lab = ML.cutree(ML.ward(F.ward.X), k); assert(Math.abs(ari(lab, F.ward['cut' + k]) - 1) < 1e-12, 'Ward k=' + k); ok++; });
+// ---- HDBSCAN (los empates en el árbol generador mínimo pueden reasignar algún punto fronterizo: ARI > 0,98 y ruido idéntico)
+['hdb_a', 'hdb_b', 'hdb_ess'].forEach(nm => { const d = F[nm], h = ML.hdbscan(d.X, { minClusterSize: d.mcs }), allNoise = d.labels.every(l => l < 0), a = allNoise ? (h.labels.every(l => l < 0) ? 1 : 0) : ari(h.labels, d.labels); assert(a > 0.98, `${nm}: ARI ${a}`); ok++; assert.deepStrictEqual(h.labels.map(l => l < 0), d.labels.map(l => l < 0), nm + ' ruido'); ok++; });
+// ---- regresiones
+const R = F.reg;
+function cmp(res, ref, nm, tol) { res.coef.forEach((c, j) => { near(c.b, ref.b[j], tol, nm + ' b' + j); near(c.se, ref.se[j], tol, nm + ' se' + j); near(c.p, ref.p[j], Math.max(tol, 1e-6), nm + ' p' + j); }); }
+const ols = ML.glm(R.y, R.X, { family: 'gaussian' }); cmp(ols, R.ols, 'MCO', 1e-8); near(ols.r2, R.ols.r2, 1e-9, 'R2'); near(ols.r2adj, R.ols.r2adj, 1e-9, 'R2 aj'); near(ols.aic, R.ols.aic + 2, 1e-8, 'AIC MCO (convención de R: cuenta σ²)');
+const lg = ML.glm(R.yf, R.X, { family: 'binomial' }); cmp(lg, R.logit, 'logit', 1e-6); near(lg.deviance, R.logit.dev, 1e-8, 'dev logit'); near(lg.nullDeviance, R.logit.null, 1e-8, 'null logit'); near(lg.aic, R.logit.aic, 1e-8, 'AIC logit');
+const po = ML.glm(R.yd, R.X, { family: 'poisson' }); cmp(po, R.pois, 'Poisson', 1e-6); near(po.deviance, R.pois.dev, 1e-8, 'dev Poisson'); near(po.aic, R.pois.aic, 1e-6, 'AIC Poisson');
+const wd = R.wls_design, dg = ML.glm(R.y, R.X, { family: 'gaussian', w: wd.w, strata: wd.strata, psu: wd.psu });
+dg.coef.forEach((c, j) => { near(c.b, wd.b[j], 1e-8, 'WLS b' + j); near(c.se, wd.se[j], 1e-8, 'sándwich se' + j); }); assert.strictEqual(dg.df, wd.df); ok++;
+const od = ML.polr(R.yo, R.X.map(r => r.slice(1)), 4);
+od.coef.forEach((c, j) => { near(c.b, R.ord.b[j], 2e-3, 'ordinal b' + j); near(c.se, R.ord.se[j], 2e-2, 'ordinal se' + j); });
+od.thresholds.forEach((c, j) => near(c.b, R.ord.th[j], 2e-3, 'umbral ' + j)); near(od.loglik, R.ord.ll, 1e-6, 'logver ordinal');
+// ---- limpieza de NA
+const pr = ML.prepare([{ k: 'a', v: [1, 2, null, 4] }, { k: 'b', v: [1, null, null, 3] }, { k: 'c', v: [5, 5, 5, 5] }], { na: 'listwise', maxNA: 0.6 });
+assert.deepStrictEqual(pr.idx, [0, 3]); assert.deepStrictEqual(pr.vars, ['a', 'b']); assert(pr.dropped.some(d => d.k === 'c')); ok += 3;
+const pm = ML.prepare([{ k: 'a', v: [1, 2, null, 4] }], { na: 'mean' }); near(pm.X[2][0], 7 / 3, 1e-12, 'imputación media'); assert.strictEqual(pm.report.imputed, 1); ok++;
+console.log('OK · ' + ok + ' comprobaciones del motor multivariante superadas');

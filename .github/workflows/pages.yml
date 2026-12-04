@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - name: Comprobar el motor estadístico frente a valores de referencia de R
-        run: node tests/stats.test.js && node tests/svy.test.js
+        run: node tests/stats.test.js && node tests/svy.test.js && node tests/ml.test.js
 
   deploy:
     needs: test
