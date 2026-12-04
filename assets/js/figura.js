@@ -24,14 +24,14 @@
   }
   function scopeText() {
     if (!st.full || !st.full.byK.cntry) return '';
-    if (st.mode === 'cty') return st.ctys.length >= 2 && !A.ctyIsAll() ? A.ctyLabel() : 'Todos los países (30)';
-    if (st.mode === 'clu' && st.sel.unit === 'cty') return st.ctys.length >= 4 ? A.ctyLabel() : 'Todos los países (30)';
+    if (st.mode === 'cty') return A.ctyLabel();
+    if (st.mode === 'clu' && st.sel.unit === 'cty') return A.ctyLabel();
     return A.ctyLabel();
   }
   function codesNow() {
     var all = A.ctyAll();
-    if (st.mode === 'cty') return st.ctys.length >= 2 ? st.ctys : all;
-    if (st.mode === 'clu' && st.sel.unit === 'cty') return st.ctys.length >= 4 ? st.ctys : all;
+    if (st.mode === 'cty') return st.ctys;
+    if (st.mode === 'clu' && st.sel.unit === 'cty') return st.ctys;
     return st.ctys.length ? st.ctys : all;
   }
   function countryNames() {
@@ -78,7 +78,13 @@
     var t = trunc(head, 120) + ' ' + trunc(body, 280 - tail.length - 124 > 40 ? 280 - tail.length - 124 : 40) + tail;
     return t.length > 280 ? trunc(t.slice(0, 250), 250) + tail.slice(0, 30) : t;
   }
+  var searches = new Map();
   function render(o) {
+    var recipe = { dataset: st.meta.id, source: dataText(), countries: codesNow().slice(), mode: st.mode, tab: st.tab, settings: JSON.parse(JSON.stringify(st.sel)) };
+    var signature = JSON.stringify(recipe);
+    if (!searches.has(signature)) searches.set(signature, {recipe:recipe, time:new Date().toISOString()});
+    o.recipe = recipe;
+    if (o.exploratory) { cur = null; $('figx').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; return; }
     var fig = { title: plain(o.cap || o.test), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o), chips: chipsFor(o) };
     fig.tweet = tweetFor(o, fig); fig.o = o; cur = fig;
     $('fxres').innerHTML = fig.results.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
@@ -137,6 +143,11 @@
   }
   function slug() { var t = (cur ? cur.kicker : 'analisis').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40); return 'mediaESS_' + t + '_' + new Date().toISOString().slice(0, 10); }
   function download(blob, name) { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+  $('dlrecipe').addEventListener('click', function () {
+    if (!cur) return;
+    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
+    download(new Blob([JSON.stringify(payload,null,2)], {type:'application/json'}), slug() + '-ficha.json');
+  });
   function say(t) { var h = $('fxhint'); h.textContent = t; setTimeout(function () { h.textContent = 'Imagen 1600 × 900 px (16:9) con el gráfico, los resultados y la ficha técnica, lista para publicar.'; }, 3500); }
   $('dlsvg').addEventListener('click', function () { if (!cur) return; download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + figureSVG(cur)], { type: 'image/svg+xml' }), slug() + '.svg'); say('SVG descargado.'); });
   $('dlpng').addEventListener('click', function () {

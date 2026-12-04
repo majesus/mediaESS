@@ -256,7 +256,7 @@
     var dl = $('dl'); if (href) dl.setAttribute('href', href); else { st.blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); dl.setAttribute('href', st.blobUrl); }
     dl.setAttribute('download', fname_ || 'datos.csv');
     $('src').innerHTML = meta.src;
-    applyCountry(); if (st.mode !== 'cty') st.mode = 'auto'; st.saved = {}; setDefaults(); renderAll();
+    applyCountry(); st.mode = hasDesign() ? 'cty' : 'auto'; st.saved = {}; setDefaults(); renderAll();
     EXT.onData.forEach(function (fn) { fn(); });
   }
   function renderPreview() {
@@ -768,15 +768,15 @@
     if (cy && isCatY(cy)) h += levelSelect('lv', 'Proporción de la categoría', '02', levelsOf(cy), s.lv);
     h += '<div class="ctl"><span><em>' + (cy && isCatY(cy) ? '03' : '02') + '</em>Brecha entre dos grupos (opcional)</span><select data-k="gx"><option value="">— ninguna: ' + (cy && isCatY(cy) ? 'proporción' : 'media') + ' por país —</option>' + G.filter(function (c) { return c.k !== s.y; }).map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === s.gx ? ' selected' : '') + '>' + esc(c.l) + '</option>'; }).join('') + '</select></div>';
     if (s.gx && st.full.byK[s.gx]) { var gl = levelsOf(st.full.byK[s.gx]); h += levelSelect('ga', 'Grupo A', 'A', gl, s.ga) + levelSelect('gb', 'Grupo B (brecha = A − B)', 'B', gl, s.gb); }
-    var cs = Object.keys(ctyIndex()).sort(function (a, b) { return CNAME(a).localeCompare(CNAME(b), 'es'); });
+    var cs = st.ctys.slice().sort(function (a, b) { return CNAME(a).localeCompare(CNAME(b), 'es'); });
     h += '<div class="ctl"><span><em>RF</em>País de referencia</span><select data-k="ref">' + cs.map(function (c) { return '<option value="' + esc(c) + '"' + (c === s.ref ? ' selected' : '') + '>' + esc(CNAME(c)) + ' (' + c + ')</option>'; }).join('') + '</select></div>';
     var pr = st.meta.ctyPresets || [];
     if (pr.length) h += '<div class="ctl"><span>Ejemplos rápidos</span><div class="chips">' + pr.map(function (q, i) { return '<button type="button" data-cpreset="' + i + '">' + esc(q[0]) + '</button>'; }).join('') + '</div></div>';
-    h += '<p class="hint">Estimaciones ponderadas con <code>anweight</code> y errores típicos de diseño (linealización de Taylor con <code>psu</code> y <code>stratum</code>), como <code>survey::svydesign()</code>. Compara los países elegidos en el desplegable de la parte superior (con 0 o 1 país elegido, los 30).</p>';
+    h += '<p class="hint">Estimaciones ponderadas con <code>anweight</code> y errores típicos de diseño (linealización de Taylor con <code>psu</code> y <code>stratum</code>), como <code>survey::svydesign()</code>. Compara los países elegidos en el desplegable de la parte superior (solo la selección).</p>';
     return h;
   }
   function chartCountries(list, ref, eu, o) {
-    var L = 150, R = 70, T = 30, B = 34, rowH = 19, pw = W - L - R, hh = T + rowH * list.length + B, lo = Infinity, hi = -Infinity, k = o.pct ? 100 : 1; curH = hh;
+    var L = 150, R = 70, T = 30, B = 34, rowH = 19, pw = W - L - R, hh = T + rowH * list.length + B, lo = Infinity, hi = -Infinity, k = (o.pct || o.pp) ? 100 : 1; curH = hh;
     list.forEach(function (q) { lo = Math.min(lo, q.e.ci[0]); hi = Math.max(hi, q.e.ci[1]); });
     if (o.gap) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
     lo = Math.min(lo, eu.m); hi = Math.max(hi, eu.m);
@@ -807,16 +807,32 @@
     if (gap) { var gl = levelsOf(gcol); if (gl.indexOf(s.ga) < 0) s.ga = gl[0]; if (gl.indexOf(s.gb) < 0 || s.gb === s.ga) s.gb = gl[gl[0] === s.ga ? 1 : 0]; if (s.ga === s.gb) return err('Elija dos grupos distintos.'); }
     var g = gap ? gcol.v.map(function (x) { return x === s.ga ? 0 : x === s.gb ? 1 : null; }) : null;
     var w = F.byK.anweight.v, hs = F.byK.stratum.v, cs = F.byK.psu.v, IXall = ctyIndex(), IX = {}, list = [], skipped = [];
-    var subset = st.ctys.length >= 2 && !ctyIsAll(), eix = null; // con 2 o más países elegidos se comparan solo esos; con 0 o 1 se comparan los 30
+    var subset = !ctyIsAll(), eix = null;
     Object.keys(IXall).forEach(function (c) { if (!subset || st.ctys.indexOf(c) >= 0) IX[c] = IXall[c]; });
     if (subset) { eix = []; Object.keys(IX).forEach(function (c) { eix = eix.concat(IX[c]); }); }
-    var NC = Object.keys(IX).length, bn = subset ? 'Conjunto de ' + NC + ' países' : 'Europa (30)', bs = subset ? 'Conjunto' : 'Europa';
+    var NC = Object.keys(IX).length, bn = 'Conjunto de ' + NC + ' países ESS', bs = 'Conjunto ESS';
     function est(ix) {
       var pk = function (a) { return ix ? ix.map(function (i) { return a[i]; }) : a; };
-      return gap ? S.svyGap(pk(y), pk(w), pk(hs), pk(cs), pk(g)) : S.svyMean(pk(y), pk(w), pk(hs), pk(cs));
+      return gap ? S.svyGap(pk(y), pk(w), pk(hs), pk(cs), pk(g)) : (cat ? S.svyProp : S.svyMean)(pk(y), pk(w), pk(hs), pk(cs));
     }
     Object.keys(IX).forEach(function (c) { var e = est(IX[c]); if (e && e.se > 0) list.push({ c: c, e: e }); else skipped.push(c); });
-    if (list.length < 2) return err('No hay al menos dos países con datos suficientes.');
+    if (skipped.length) return err('Estimación no publicable en la selección completa: incertidumbre no estimable en ' + skipped.map(CNAME).join(', ') + '. Revise la selección.');
+    if (!list.length) return err('No hay datos suficientes en la selección.');
+    if (list.length === 1) {
+      var one = list[0], e = one.e, mul = cat ? 100 : 1, unit1 = cat ? (gap ? ' p.p.' : ' %') : '';
+      var fmt = function (v) { return f(v * mul, 2) + unit1; };
+      var title = (gap ? 'Brecha ' + s.ga + ' − ' + s.gb + ' · ' : cat ? 'Proporción ' + s.lv + ' · ' : 'Media · ') + cy.l;
+      var ci1 = fmt(e.ci[0]) + ' a ' + fmt(e.ci[1]);
+      var title1 = CNAME(one.c) + ': ' + fmt(e.m) + ' (IC 95 % ' + ci1 + ')';
+      var code1 = '# ESS11: selección nacional, estimación de diseño\n' +
+        'library(survey)\noptions(survey.lonely.psu = "remove")\ndatos <- read.csv(' + rs(st.meta.csv) + ', na.strings=c("", "NA"))\n' +
+        'datos <- subset(datos, cntry == ' + rs(one.c) + ')\ndatos$y <- ' + (cat ? 'as.numeric(datos$' + rn(cy.k) + ' == ' + rs(s.lv) + ')' : 'datos$' + rn(cy.k)) + '\n' +
+        (gap ? 'datos$g <- factor(datos$' + rn(gcol.k) + ', levels=' + rv([s.ga,s.gb]) + ')\n' : '') +
+        'des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=datos)\n' +
+        (gap ? 'b <- svyby(~y, ~g, subset(des, !is.na(g)), svymean, na.rm=TRUE, covmat=TRUE)\ne <- svycontrast(b, c(1,-1))\n' : cat ? 'e <- svyciprop(~I(y==1), des, method="logit", na.rm=TRUE)\n' : 'e <- svymean(~y, des, na.rm=TRUE)\n') +
+        'print(e)\nprint(confint(e, df=degf(des)))\n';
+      return finish({ tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:CNAME(one.c),chips:['IC 95 % ' + ci1]} },code1);
+    }
     var eu = est(eix), ref = list.some(function (q) { return q.c === s.ref; }) ? s.ref : (list.some(function (q) { return q.c === 'ES'; }) ? 'ES' : list[0].c); s.ref = ref;
     var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }));
     list.forEach(function (q) { if (q.c === ref) return; q.cmp = S.diffIndep(q.e, R0.e); q.pb = Math.min(1, q.cmp.p * (K - 1)); q.sig = q.pb < .05; });
@@ -834,19 +850,19 @@
       var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
       o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha ≠ 0', sig0 + ' / ' + K], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
-      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), puesto ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'Europa') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la capacidad de «' + gcol.l.toLowerCase() + '» para anticipar este rasgo cambia de un país a otro; no traslade a otros mercados la segmentación que funciona en ' + CNAME(ref) + ' sin comprobarla allí.' : 'la brecha es compatible con un valor común: la segmentación por «' + gcol.l.toLowerCase() + '» puede trasladarse entre países con cautela.');
+      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'Europa') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la capacidad de «' + gcol.l.toLowerCase() + '» para anticipar este rasgo cambia de un país a otro; no traslade a otros mercados la segmentación que funciona en ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
       o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
         ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Bonferroni).'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
         ['Diseño', 'Las estimaciones ponderan con anweight y sus errores típicos incorporan estratos y conglomerados. Los contrastes 01–06 de la consola suponen muestreo aleatorio simple sin ponderar y son más optimistas.']];
     } else {
-      var tv = 0, tw = 0; for (var i = 0; i < y.length; i++) if (y[i] !== null && w[i] > 0) { tw += w[i]; tv += w[i] * (y[i] - eu.m) * (y[i] - eu.m); }
+      var tv = 0, tw = 0; (eix || y.map(function (_, i) { return i; })).forEach(function (i) { if (y[i] !== null && isFinite(y[i]) && w[i] > 0) { tw += w[i]; tv += w[i] * (y[i] - eu.m) * (y[i] - eu.m); } });
       var bv = 0, bw = 0; list.forEach(function (q) { bw += q.e.sumW; bv += q.e.sumW * (q.e.m - eu.m) * (q.e.m - eu.m); });
       var eta2 = tv > 0 ? (bv / bw) / (tv / tw) : NaN, eff = S.magnitude(eta2, [.01, .06, .14]);
       o.eff = eff;
       o.stats = [[bs + ' (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: los países difieren', 'No se rechaza H₀: compatible con un mismo valor en todos los países');
-      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), puesto ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); el país explica el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'las diferencias entre países son reales pero pequeñas frente a las diferencias entre personas: el país es un <em>proxy</em> débil y una misma estrategia puede servir en varios mercados.' : 'el país marca diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': conviene planificar por mercado y no extrapolar el perfil de ' + CNAME(ref) + '.');
+      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); el país explica el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'las diferencias entre países son reales pero pequeñas frente a las diferencias entre personas: el país es un <em>proxy</em> débil y una misma estrategia puede servir en varios mercados.' : 'el país marca diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': conviene planificar por mercado y no extrapolar el perfil de ' + CNAME(ref) + '.');
       o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
         ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
@@ -854,12 +870,12 @@
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
     // titular del centro: cifra del país de referencia (la resaltada en el gráfico), con su nombre y el contraste con el conjunto
-    o.head = { big: fm(R0.e.m), small: CNAME(ref) + (gap ? ' · brecha ' + bs.toLowerCase() : cat ? ' · proporción' : ' · media'), chips: [(subset ? 'Conjunto' : 'Europa') + ': ' + fm(eu.m), 'puesto ' + rank + ' de ' + K, K + ' países', 'IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1])] };
+    o.head = { big: fm(R0.e.m), small: CNAME(ref) + (gap ? ' · brecha ' + bs.toLowerCase() : cat ? ' · proporción' : ' · media'), chips: [(subset ? 'Conjunto' : 'Europa') + ': ' + fm(eu.m), 'posición puntual ' + rank + ' de ' + K, K + ' países', 'IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1])] };
     // comparaciones por pares entre todos los países (Bonferroni sobre K(K−1)/2 contrastes): alimentan el modal de la matriz
     var MP = K * (K - 1) / 2, pairs = {}, psig = 0;
     for (var ia = 0; ia < K; ia++) for (var ib = ia + 1; ib < K; ib++) { var dd = S.diffIndep(list[ia].e, list[ib].e), pb2 = Math.min(1, dd.p * MP); pairs[ia + '_' + ib] = { diff: dd.d, p: dd.p, pb: pb2 }; if (pb2 < .05) psig++; }
     window.__ctyb = { list: list, pairs: pairs, m: MP, K: K, kk: kk, pct: pct, gap: gap, cat: cat, what: what, psig: psig, bn: bn };
-    o.svg = chartCountries(list, ref, eu, { pct: pct, gap: gap, bn: bn });
+    o.svg = chartCountries(list, ref, eu, { pct: pct, pp: cat && gap, gap: gap, bn: bn });
     var th = '<tr><th>País</th><th>n</th><th>' + (gap ? 'Brecha' : 'Estimación') + '</th><th>IC 95 %</th><th>EE</th>' + (gap ? '<th>p (≠ 0)</th>' : '<th>deff</th>') + '<th>Δ frente a ' + esc(ref) + '</th><th>p Bonf.</th></tr>';
     var rows = list.map(function (q) {
       var isR = q.c === ref, st_ = isR ? ' style="font-weight:800;color:' + RED + '"' : '';
@@ -876,7 +892,7 @@
     if (gap) code += 'est <- function(d) {\n  b <- svyby(~y, ~g, subset(d, !is.na(g)), svymean, na.rm = TRUE, covmat = TRUE)\n  k <- svycontrast(b, c(1, -1))\n  c(est = unname(coef(k)), ee = unname(SE(k)), gl = degf(d))\n}\n';
     else code += 'est <- function(d) {\n  e <- svymean(~y, d, na.rm = TRUE, deff = "replace")\n  c(est = unname(coef(e)), ee = unname(SE(e)), deff = unname(deff(e)), gl = degf(d))\n}\n';
     code += 'est(des)                                   # ' + bn.replace('Europa (30)', 'Europa (30 países)') + '\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
-    code += 'q <- qt(0.975, tab[, "gl"])\ntab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n';
+    code += 'q <- qt(0.975, tab[, "gl"])\n' + (cat && !gap ? 'm <- tab[, "est"]; h <- q * tab[, "ee"] / (m * (1-m))\ntab <- cbind(tab, li = plogis(qlogis(m)-h), ls = plogis(qlogis(m)+h))\n' : 'tab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n');
     if (gap) code += 'tab <- cbind(tab, p = 2 * pt(-abs(tab[, "est"] / tab[, "ee"]), tab[, "gl"]))   # brecha ≠ 0\n';
     code += 'round(tab[order(-tab[, "est"]), ], 4)\n# Wald de igualdad entre países (muestras independientes: estratos disjuntos)\nw <- 1 / tab[, "ee"]^2; mb <- sum(w * tab[, "est"]) / sum(w)\nX2 <- sum(w * (tab[, "est"] - mb)^2)\nc(X2 = X2, gl = nrow(tab) - 1, p = pchisq(X2, nrow(tab) - 1, lower.tail = FALSE))\n';
     code += '# ' + CNAME(ref) + ' frente a cada país (z, Bonferroni)\nr <- ' + rs(ref) + '; dif <- tab[, "est"] - tab[r, "est"]; ee <- sqrt(tab[, "ee"]^2 + tab[r, "ee"]^2)\nround(cbind(dif, p.bonf = pmin(1, 2 * pnorm(-abs(dif / ee)) * (nrow(tab) - 1)))[rownames(tab) != r, ], 4)';
@@ -1066,6 +1082,15 @@
   }
   function err(m) { return { error: m }; }
   function finish(o, code) { o.code = code; return o; }
+  function distributionPost() {
+    var c = st.ds.byK[st.sel.y], w = st.ds.byK.anweight;
+    if (!c || !w) return '';
+    var d = S.weightedDistribution(c.v, w.v), rows = d.levels.slice();
+    if (c.type === 'num') rows.sort(function (a,b) { return a.value-b.value; });
+    var intro = '<p class="hint"><b>Cobertura de la variable:</b> ' + f(d.n,0) + ' respuestas válidas de ' + f(st.ds.n,0) + ' (' + f(d.n/st.ds.n*100,1) + ' %). El resto se excluye; puede incluir no respuesta y no aplicabilidad. n efectivo por dispersión de pesos (Kish): ' + f(d.kish,0) + ' (no incluye conglomeración). </p>';
+    if (st.sel.gx || rows.length > 30) return intro;
+    return intro + '<details><summary>Distribución ponderada completa (respuestas válidas)</summary><div class="datawrap"><table><thead><tr><th>Respuesta</th><th>n</th><th>% ponderado</th></tr></thead><tbody>' + rows.map(function(r) { return '<tr><td>' + esc(String(r.value)) + '</td><td>' + r.n + '</td><td>' + f(r.prop*100,1) + ' %</td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Distribución descriptiva, sin intervalos simultáneos.</p></details>';
+  }
 
   function renderAll() {
     if (!st.ds) return;
@@ -1074,11 +1099,13 @@
     var o; try { o = calc[key()](st.sel); } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
     $('msg').innerHTML = '';
     if (o.error) {
+      window.__mediaESS = null;
       $('msg').innerHTML = '<div class="err">' + esc(o.error) + '</div>';
       document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.remove('on'); b.disabled = st.mode === 'auto'; });
       ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; EXT.reset.forEach(function (fn) { fn(); }); return;
     }
     if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
+    if (st.mode === 'cty') o.post = (o.post || '') + distributionPost();
     if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
       var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
@@ -1088,8 +1115,14 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });
     document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); if (b.getAttribute('data-m') === 'cty') b.disabled = !hasDesign(); });
     $('tabs').style.display = (st.mode === 'clu' || st.mode === 'reg') ? 'none' : '';
-    $('modehint').textContent = EXT.hint && EXT.hint[st.mode] ? EXT.hint[st.mode] : st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : st.mode === 'cty' ? 'Compara los países elegidos (con 0 o 1 elegido, los 30) con la ponderación y el diseño muestral del ESS (anweight, psu, stratum); las pestañas 01–06 no se usan en este modo.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
+    $('modehint').textContent = EXT.hint && EXT.hint[st.mode] ? EXT.hint[st.mode] : st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : st.mode === 'cty' ? 'Compara los países elegidos (solo la selección) con la ponderación y el diseño muestral del ESS (anweight, psu, stratum); las pestañas 01–06 no se usan en este modo.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
     if (st.mode !== 'cty' && !(st.mode === 'reg' && st.sel.design) && !(st.mode === 'clu' && st.sel.unit === 'cty') && st.full && st.full.byK.cntry && st.ctys.length > 1) $('msg').innerHTML += '<div class="err">Muestra conjunta de ' + factorOf(st.ds.byK.cntry).levels.length + ' países (' + esc(ctyLabel()) + ') sin ponderar: cada país pesa por su tamaño muestral y no por su población, y el contraste ignora el diseño. Úselo para explorar; para comparar países use «Países · con diseño muestral».</div>';
+    o.exploratory = !!(st.meta.ess && (st.mode === 'auto' || st.mode === 'manual' || st.mode === 'clu' || (st.mode === 'reg' && (!st.sel.design || st.sel.model === 'ord'))));
+    if (o.exploratory) {
+      $('msg').innerHTML += '<div class="err"><b>Exploratorio · no exportable como evidencia poblacional.</b> El método no garantiza inferencia válida sobre ESS. Use Países · diseño muestral o un modelo ponderado con diseño.</div>';
+      o.verdict = 'Resultado exploratorio: ' + o.verdict;
+      o.noP = true;
+    }
     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     $('test').textContent = o.test; $('why').textContent = o.why;
     $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + (o.noP ? '' : '<div class="p"><span>' + (o.pLabel || 'Valor p') + '</span><b>' + fp(o.p) + '</b></div>');

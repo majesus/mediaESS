@@ -1,5 +1,7 @@
 # mediaESS · Consola de contrastes estadísticos en el navegador
 
+**Actualización metodológica:** consulte [el estado de implementación de la auditoría](docs/auditoria-implementacion.md). Los contrastes clásicos y los análisis ESS sin inferencia de diseño son exploratorios. No se amplía silenciosamente la selección de países. El módulo de diseño permite estimación nacional o comparación de los países seleccionados.
+
 Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para calcular los contrastes del **capítulo 6 de Chapman y Feit (2019)** —chi-cuadrado, binomial exacta, *t* de Student, ANOVA, ANOVA de dos factores y correlación— sobre un CSV y para **comparar los 30 países de la European Social Survey (ronda 11)** con la ponderación y el diseño muestral de la encuesta. Su diseño y su comportamiento reproducen la slide 132 (paneles de variables, gráfico y «Contraste aplicado», árbol de decisión, ejemplos rápidos y modal de comparaciones por pares de Bonferroni) de *Planificación de medios* (laboratorio ESS «Del perfil observable al perfil profundo»).
 
 **Sitio publicado:** <https://majesus.github.io/mediaESS/>

@@ -381,9 +381,29 @@
     if (idx.length < 2) return null;
     var m = swy / sw, z = new Array(y.length).fill(0);
     idx.forEach(function (j) { z[j] = w[j] * (y[j] - m) / sw; });
-    var d = svyVar(z, h, c), se = Math.sqrt(d.v), q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : qnorm(1 - (1 - conf) / 2);
+    var d = svyVar(z, h, c), se = d.df >= 1 && d.v > 0 ? Math.sqrt(d.v) : NaN, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : NaN;
     var vsrs = wvar(y, w, idx, m) / idx.length, deff = vsrs > 0 ? d.v / vsrs : NaN;
     return { n: idx.length, m: m, se: se, df: d.df, ci: [m - q * se, m + q * se], deff: deff, neff: deff > 0 ? idx.length / deff : NaN, sumW: sw, nPsu: d.nPsu, nStrata: d.nStrata, lonely: d.lonely };
+  }
+  // IC de Wald en escala logit (método delta) para proporciones interiores.
+  // En los extremos la varianza linealizada no identifica incertidumbre.
+  function svyProp(y, w, h, c, dom, conf) {
+    var e = svyMean(y, w, h, c, dom, conf);
+    if (!e || !(e.m > 0 && e.m < 1) || !(e.se > 0)) return e;
+    var q = qt(1 - (1 - (conf || .95)) / 2, e.df);
+    var l = Math.log(e.m / (1 - e.m)), d = q * e.se / (e.m * (1 - e.m));
+    e.ci = [1 / (1 + Math.exp(-(l - d))), 1 / (1 + Math.exp(-(l + d)))];
+    return e;
+  }
+  // Descripción de respuestas válidas, sin confundir no respuesta con cero.
+  function weightedDistribution(y, w) {
+    var counts = new Map(), n = 0, sw = 0, sw2 = 0;
+    for (var i = 0; i < y.length; i++) {
+      if (y[i] == null || !(w[i] > 0) || !isFinite(w[i])) continue;
+      var r = counts.get(y[i]) || { value:y[i], n:0, weight:0 };
+      r.n++; r.weight += w[i]; counts.set(y[i],r); n++; sw += w[i]; sw2 += w[i]*w[i];
+    }
+    return { n:n, missing:y.length-n, kish:sw2 ? sw*sw/sw2 : NaN, levels:Array.from(counts.values()).map(function (r) { return {value:r.value,n:r.n,prop:r.weight/sw}; }) };
   }
   /** Diferencia de medias ponderadas entre dos dominios del mismo diseño (A − B), con su error típico de diseño. */
   function svyGap(y, w, h, c, g, conf) {
@@ -396,7 +416,7 @@
     var mA = yA / sA, mB = yB / sB, z = new Array(y.length).fill(0);
     A.forEach(function (j) { z[j] = w[j] * (y[j] - mA) / sA; });
     B.forEach(function (j) { z[j] = -w[j] * (y[j] - mB) / sB; });
-    var d = svyVar(z, h, c), se = Math.sqrt(d.v), diff = mA - mB, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : qnorm(1 - (1 - conf) / 2);
+    var d = svyVar(z, h, c), se = d.df >= 1 && d.v > 0 ? Math.sqrt(d.v) : NaN, diff = mA - mB, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : NaN;
     var t = se > 0 ? diff / se : NaN, vsrs = wvar(y, w, A, mA) / A.length + wvar(y, w, B, mB) / B.length;
     return { nA: A.length, nB: B.length, mA: mA, mB: mB, m: diff, se: se, df: d.df, t: t, p: d.df >= 1 ? pT2(t, d.df) : 2 * (1 - pnormLower(Math.abs(t))), ci: [diff - q * se, diff + q * se], deff: vsrs > 0 ? d.v / vsrs : NaN, n: A.length + B.length };
   }
@@ -415,7 +435,7 @@
   }
 
   return {
-    svyVar: svyVar, svyMean: svyMean, svyGap: svyGap, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
+    svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,
