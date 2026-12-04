@@ -1,5 +1,32 @@
 # mediaESS · Consola de contrastes estadísticos en el navegador
 
+**Explorar Europa con datos, no con intuiciones.** mediaESS permite a periodistas, equipos de verificación, divulgadores, docentes, estudiantes e investigadores examinar las actitudes y valores de la población europea sin programar. Convierte preguntas sobre inmigración, confianza, bienestar o valores en estimaciones, comparaciones y gráficos documentados, con acceso al código de R y a la ficha reproducible cuando el método lo permite.
+
+[Abrir mediaESS](https://majesus.github.io/mediaESS/) · [Diccionario y procedencia](data/README.md) · [Auditoría metodológica](docs/auditoria-implementacion.md)
+
+### Cómo utilizarla con rigor
+
+1. Seleccione los países y una pregunta de ejemplo; cambie variables si necesita otra pregunta.
+2. Para afirmaciones sobre la población ESS, utilice los módulos con diseño muestral y compruebe el universo, la ponderación, el tamaño válido y los intervalos.
+3. Distinga evidencia estadística de relevancia práctica: un valor p pequeño no implica una diferencia importante, y un resultado no significativo no prueba igualdad.
+4. Consulte las comparaciones ajustadas y la ficha técnica. Descargue la imagen editorial con fuente y ámbito y conserve la ficha reproducible completa junto al artículo.
+
+### Integridad académica y editorial
+
+La herramienta facilita la exploración, no certifica conclusiones ni sustituye la revisión estadística. Declare todas las decisiones de selección y recodificación; evite buscar únicamente resultados favorables; identifique análisis exploratorios y valide hipótesis en datos independientes. No interprete asociaciones como causas ni generalice a otros grupos, periodos o países. Los intervalos no capturan errores de medición, falta de equivalencia cultural, cobertura o sesgos de no respuesta. Una clasificación puntual no establece por sí sola el orden de las poblaciones. Consulte la pregunta original, el cuestionario, el diseño y las condiciones de uso antes de publicar, especialmente en medios comerciales.
+
+## Aviso legal y condiciones de uso de los datos ESS
+
+mediaESS es un proyecto independiente que aloja una **versión derivada, no oficial** de datos de la European Social Survey (ESS). ESS ERIC recomienda enlazar al [portal oficial](https://ess.sikt.no/) en lugar de distribuir copias externas; no se implica autorización, respaldo ni afiliación con ESS ERIC o su Core Scientific Team. ESS ERIC no responde de las copias externas ni de las interpretaciones de este proyecto.
+
+- Datos: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). La reutilización amparada por la licencia requiere finalidad no comercial, atribución, enlace a la licencia e identificación de cambios; las adaptaciones distribuidas se comparten bajo la misma licencia. Para usos comerciales que requieran autorización, consulte a ESS ERIC; la licencia no limita las excepciones legales aplicables.
+- Documentación ESS: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). El código de mediaESS tiene licencia MIT, distinta de la de los datos.
+- **Adapted from ESS Round 11, version 4.2.** Archivo integrado oficial: [DOI 10.21338/ess11e04_2](https://doi.org/10.21338/ess11e04_2). El subconjunto europeo contiene 50.116 entrevistas en 30 países. Se seleccionaron variables, recodificaron valores perdidos conforme al diccionario, tradujeron etiquetas, agruparon categorías e invirtieron ítems y construyeron indicadores; véase [procedencia y transformaciones](data/README.md). La fecha exacta de descarga original no consta de forma verificable. Los archivos históricos importados para Schwartz son independientes y no se redistribuyen aquí.
+
+**Citación:** European Social Survey European Research Infrastructure (ESS ERIC). (2026). *ESS11 integrated file, edition 4.2* [Data set]. Sikt – Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11e04_2. Indique además que el análisis se elaboró con mediaESS, la fecha, la selección y la configuración.
+
+Los datos originales están disponibles gratuitamente en el [ESS Data Portal](https://ess.sikt.no/). Consulte también el [aviso oficial de ESS ERIC](https://www.europeansocialsurvey.org/contact/disclaimer). Este aviso no sustituye los términos originales ni otorga permisos adicionales.
+
 **Actualización metodológica:** consulte [el estado de implementación de la auditoría](docs/auditoria-implementacion.md). Los contrastes clásicos y los análisis ESS sin inferencia de diseño son exploratorios. No se amplía silenciosamente la selección de países. El módulo de diseño permite estimación nacional o comparación de los países seleccionados.
 
 **Inferencia avanzada:** Rao–Scott F, Pearson ponderado con IC delta, Wald para diferencias entre grupos, comparaciones Holm y Bonferroni, rangos simultáneos de países, media de países con peso igual, brechas estandarizadas, medias ajustadas y verificación de hipótesis numéricas. Para datos de varias rondas, consulte [el protocolo de armonización](docs/armonizacion.md).
@@ -19,7 +46,7 @@ Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para 
 - **Modo «Regresión»:** MCO, logística binaria, Poisson (cuasi-Poisson) y ordinal de odds proporcionales; predictores numéricos y categóricos, efectos fijos de país y, opcionalmente, errores de linealización con `psu` y `stratum` (como `survey::svyglm`).
 - **Reglas de compatibilidad:** una variable no puede ocupar dos roles ni acompañarse de otra que contenga la misma información (edad y tramos, un índice de Schwartz y sus ítems); una variable observable no puede ser la profunda. Las opciones incompatibles aparecen desactivadas con el motivo.
 - **Variable control o interacción** (04): siempre desplegada, con la misma etiqueta que las anteriores.
-- **Ficha técnica y resultados bajo cada gráfico**, con descarga en **SVG** y **PNG** (1600 × 900) y texto sugerido para X.
+- **Ficha técnica desplegable y resultados bajo cada gráfico**, con descarga editorial en **SVG** y **PNG** (1600 px de ancho, altura adaptada al contenido), ficha JSON y texto sugerido para X.
 - **Matriz de pares entre países** (Bonferroni, tonos de rojo) en el modo con diseño muestral.
 
 Validación: `node tests/ml.test.js` compara k-means, silueta, Calinski-Harabasz, Davies-Bouldin, PCA, Ward, HDBSCAN, MCO, logística, Poisson, ordinal y el sándwich de diseño con scikit-learn, SciPy y statsmodels (`python3 tests/ml_crosscheck.py` regenera las referencias). Hoja de ruta del paquete de R: `docs/paquete_R.md`.

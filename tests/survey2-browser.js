@@ -2,9 +2,9 @@
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.csv':'text/csv','.json':'application/json','.md':'text/markdown'};
 (async()=>{
-  const b=await chromium.launch();
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   try{
-    const page=await b.newPage(),errors=[];
+    const page=await b.newPage({viewport:{width:390,height:844}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',r=>{
       let u=new URL(r.request().url());if(u.hostname!=='localhost')return r.abort();
@@ -13,6 +13,34 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       return r.fulfill({status:200,contentType:types[path.extname(p)]||'text/plain',body:fs.readFileSync(p)});
     });
     await page.goto('http://localhost/index.html');
+    await page.waitForSelector('#headline');
+    assert.equal(await page.locator('#mtabs button').count(),12);
+    assert(await page.locator('#survey2').isHidden());
+    assert(await page.locator('#schwartz').isHidden());
+    assert(await page.locator('#proposals').isVisible());
+    assert.equal(await page.locator('#ficheDetails').getAttribute('open'),null);
+    await page.locator('#ctysel summary').click();
+    await page.locator('#ctysel [data-ms="p0"]').click();
+    assert(await page.locator('#proposals').isHidden());
+    const countries=['Finlandia','Islandia','Noruega','Suecia'];
+    for (const country of countries) {
+      assert((await page.locator('#headline').textContent()).includes(country));
+      assert((await page.locator('#result-scope').textContent()).includes(country));
+      assert((await page.evaluate(()=>window.__essFigura.svg())).includes(country));
+    }
+    assert((await page.locator('#headline .big').textContent()).includes('Conjunto seleccionado'));
+    await page.locator('#ficheDetails summary').click();
+    assert(await page.locator('#fxfic').isVisible());
+    await page.locator('#cbtn').click();
+    assert(await page.locator('#bmodal').isVisible());
+    assert(await page.locator('.eb-box').evaluate(e=>e.getBoundingClientRect().width<=innerWidth));
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:1440,height:900});
+    assert(await page.locator('#headline').isVisible());
+    await page.locator('#ctysel summary').click();
+    await page.locator('#ctysel [data-ms="all"]').click();
+    await page.locator('#mtabs button[data-i="10"]').click();
+    assert(await page.locator('main.layout').isHidden());
     await page.waitForSelector('#sv2-run',{timeout:30000});
     await page.selectOption('#sv2-method','corr');
     await page.selectOption('#sv2-x','edad');
@@ -39,12 +67,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     for(let r=10;r<=11;r++)for(let p=1;p<=8;p++)for(let i=0;i<4;i++)data.push(['ES',r,1,1,p,2+(r-10)+p/10+i/5].join(','));
     await page.locator('#file').setInputFiles({name:'rondas.csv',mimeType:'text/csv',buffer:Buffer.from(data.join('\n'))});
     await page.waitForFunction(()=>document.querySelector('#sv2-method')?.value==='trend');
-    assert((await page.locator('#msg').innerText()).includes('varias rondas'));
+    assert((await page.locator('#msg').textContent()).includes('varias rondas'));
     await page.selectOption('#sv2-y','actitud');
     await page.check('#sv2-comparable');
     await page.click('#sv2-run');
     assert((await page.locator('#sv2-result').textContent()).includes('Evolución en muestras independientes'), await page.locator('#sv2-result').textContent());
     const items=await page.evaluate(()=>window.Schwartz.items);
+    await page.locator('#mtabs button[data-i="11"]').click();
+    assert(await page.locator('#survey2').isHidden());
     const pvq=[['essround','edition','cntry','anweight','stratum','psu','gndr','agea',...items].join(',')];
     for(let p=1;p<=8;p++)for(let i=0;i<4;i++)pvq.push([11,'2.0','ES',1,1,p,1+i%2,25,...items.map((_,j)=>1+(p+i+j)%6)].join(','));
     await page.locator('#pvq-file').setInputFiles({name:'PVQ.csv',mimeType:'text/csv',buffer:Buffer.from(pvq.join('\n'))});
