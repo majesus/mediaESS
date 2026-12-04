@@ -853,6 +853,8 @@
         ['Diseño', 'Efecto de diseño mediano ' + f(dmed, 2) + ': la varianza real es ' + f(dmed, 1) + ' veces la de una muestra aleatoria simple del mismo tamaño (n efectiva ≈ n / deff). Los contrastes 01–06 no lo incorporan.']];
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
+    // titular del centro: cifra del país de referencia (la resaltada en el gráfico), con su nombre y el contraste con el conjunto
+    o.head = { big: fm(R0.e.m), small: CNAME(ref) + (gap ? ' · brecha ' + bs.toLowerCase() : cat ? ' · proporción' : ' · media'), chips: [(subset ? 'Conjunto' : 'Europa') + ': ' + fm(eu.m), 'puesto ' + rank + ' de ' + K, K + ' países', 'IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1])] };
     // comparaciones por pares entre todos los países (Bonferroni sobre K(K−1)/2 contrastes): alimentan el modal de la matriz
     var MP = K * (K - 1) / 2, pairs = {}, psig = 0;
     for (var ia = 0; ia < K; ia++) for (var ib = ia + 1; ib < K; ib++) { var dd = S.diffIndep(list[ia].e, list[ib].e), pb2 = Math.min(1, dd.p * MP); pairs[ia + '_' + ib] = { diff: dd.d, p: dd.p, pb: pb2 }; if (pb2 < .05) psig++; }

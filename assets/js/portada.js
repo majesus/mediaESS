@@ -108,10 +108,13 @@
     if (!list.length) { $('asCase').innerHTML = '<option value="-1">Análisis personalizado</option>'; return; }
     host.innerHTML = list.map(function (p, i) {
       var r = p.ci !== undefined ? cache[p.ci] : null, c = p.ci !== undefined ? CARDS[p.ci] : null;
-      return '<button type="button" class="case" data-i="' + i + '"><span class="tag">' + esc(p.tag) + ' · ' + ('0' + (i + 1)).slice(-2) + '</span>' + (r ? '<span class="num">' + esc(leadOf(c, r)) + '</span>' : '') + '<b>' + esc(p.title) + '</b><span class="d">' + esc(p.desc) + '</span></button>';
+      return '<button type="button" class="case" data-i="' + i + '"><span class="tag">' + esc(p.tag) + ' · ' + ('0' + (i + 1)).slice(-2) + '</span>' + (r ? '<span class="num">' + esc(leadOf(c, r)) + '<small>Europa · 30 países</small></span>' : '') + '<b>' + esc(p.title) + '</b><span class="d">' + esc(p.desc) + '</span></button>';
     }).join('');
     sel.innerHTML = '<option value="-1">Análisis personalizado</option>' + list.map(function (p, i) { return '<option value="' + i + '">' + esc(p.tag + ' · ' + p.title) + '</option>'; }).join('');
   }
+  var loaded = null, snap = null, lastO = null;
+  // La tarjeta solo está activa mientras toda la configuración (modo, pestaña, variables, país de referencia, países elegidos) coincide con la que cargó.
+  function state() { return JSON.stringify([st.mode, st.tab, st.sel, st.ctys, st.meta && st.meta.id]); }
   function load(i) {
     var p = list[i]; if (!p) return;
     st.saved = {};
@@ -119,36 +122,30 @@
     A.setDefaults();
     if (p.key === 'cty') st.sel = Object.assign({}, st.sel, p.sel, { ref: st.ctys.length === 1 ? st.ctys[0] : 'ES' });
     else st.sel = Object.assign({}, st.sel, p.sel);
-    A.renderAll();
+    A.renderAll(); loaded = p; snap = state(); refresh();
   }
-  function matches(p) {
-    if (curKey() !== p.key) return false;
-    return Object.keys(p.sel).every(function (k) { var a = st.sel[k], b = p.sel[k]; return Array.isArray(b) ? (a || []).join() === b.join() : (a === b || (a == null && b === '')); });
-  }
-  function headline(o, p) {
-    var h = $('headline'); if (!h) return;
-    var c = p && p.ci !== undefined ? CARDS[p.ci] : null, r = c ? cache[p.ci] : null, kick, big, small, body, fine, chips = [];
-    if (c && r) {
-      kick = 'Pregunta con datos · ' + c.tag; big = leadOf(c, r); small = ''; body = c.claim + ' ' + c.txt(r); fine = c.q + '. Estimación europea ponderada con anweight; el detalle por país está en el gráfico.';
-      chips = [r.K + ' países', 'n = ' + f(r.eu.n || o.n, 0) + ' personas', 'Ponderado · diseño muestral'];
-    } else {
-      var q = o.stats && o.stats[0]; kick = plain(o.test); big = q ? plain(q[1]) : ''; small = q ? plain(q[0]) : ''; body = plain(o.verdict); fine = plain(o.why);
-      chips = ['n = ' + f(o.n, 0)].concat((o.stats || []).slice(1, 3).map(function (z) { return plain(z[0]) + ': ' + plain(z[1]); }));
-      if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p));
-    }
-    h.className = 'headline' + (c ? '' : ' plain');
+  function trunc(t, n) { t = plain(t); if (t.length <= n) return t; var c = t.slice(0, n - 1), i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c) + '…'; }
+  // El titular se deriva siempre del resultado actual: cambia con cualquier control y nombra a qué país, grupo o contraste se refiere la cifra.
+  function headline(o) {
+    var h = $('headline'); if (!h || !o) return;
+    var hd = o.head, ST = o.stats || [], q = ST[0];
+    if (!hd) for (var pi = 0, PR = [/^proporci/i, /Δ medias/i, /^r$/, /V de Cram/i, /η²/, /pseudo|R²/i]; pi < PR.length; pi++) { var hit = ST.filter(function (z) { return PR[pi].test(plain(z[0])); })[0]; if (hit) { q = hit; break; } }
+    var kick = plain(o.test) + (o.cap ? ' · ' + trunc(o.cap, 90) : ''),
+      big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', body = plain(o.verdict), fine = trunc(o.read || o.why, 380), chips = hd ? hd.chips.slice() : [];
+    chips.unshift('n = ' + f(o.n, 0));
+    if (!hd) { ST.filter(function (z) { return z !== q; }).slice(0, 2).forEach(function (z) { chips.push(plain(z[0]) + ': ' + plain(z[1])); }); if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p)); }
+    h.className = 'headline';
     h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
     h.hidden = false;
   }
-  function sync(o) {
-    if (curKey() !== lastKey) render();
-    active = -1; list.forEach(function (p, i) { if (active < 0 && matches(p)) active = i; });
+  function refresh() {
+    active = loaded && snap === state() ? list.indexOf(loaded) : -1;
     document.querySelectorAll('#cases .case').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === active); });
     var sel = $('asCase'); if (sel) sel.value = String(active);
     var p = active >= 0 ? list[active] : null, w = $('caseWhy');
-    if (w) w.textContent = p ? (p.ci !== undefined && cache[p.ci] ? CARDS[p.ci].q + '. ' + CARDS[p.ci].txt(cache[p.ci]) : p.desc) : list.length ? 'Elija una pregunta propuesta o configure el análisis con los controles de abajo.' : 'Configure el análisis con los controles de abajo.';
-    if (o) headline(o, p);
+    if (w) w.textContent = p ? (p.ci !== undefined && cache[p.ci] ? CARDS[p.ci].q + '. ' + CARDS[p.ci].txt(cache[p.ci]) : p.desc) : list.length ? 'Configuración personalizada: ya no coincide con ninguna propuesta. Elija una pregunta propuesta para volver a una configuración de referencia.' : 'Configure el análisis con los controles de abajo.';
   }
+  function sync(o) { if (curKey() !== lastKey) render(); lastO = o; refresh(); headline(o); }
   $('cases') && $('cases').addEventListener('click', function (e) { var b = e.target.closest('.case'); if (b) load(+b.getAttribute('data-i')); });
   $('asCase') && $('asCase').addEventListener('change', function () { var i = +this.value; if (i >= 0) load(i); });
   EXT.onData.push(function () {
