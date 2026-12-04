@@ -4,7 +4,7 @@
   var A = window.__ess, st = A.st, f = A.f, esc = A.esc, EXT = A.EXT, $ = function (id) { return document.getElementById(id); };
   var RED = A.RED, DARK = A.DARK, CREAM = '#F5F0E8', cur = null;
 
-  function plain(h) { return String(h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
+  function plain(h) { return String(h).replace(/<\/?(?:strong|b|i|em|br|sub|sup|code|span|a|small|p|div|button|table|thead|tbody|tr|td|th|ol|ul|li)(?:\s[^>]*)?\/?>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
   function trunc(t, n) { t = plain(t); if (t.length <= n) return t; var c = t.slice(0, n - 1), i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c) + '…'; }
   function lab(k) { var c = st.ds && st.ds.byK[k]; return c ? c.l : k; }
   function varsText() {

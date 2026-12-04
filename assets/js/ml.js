@@ -377,8 +377,18 @@
     var Hi2 = inv(cur.H.map(function (r) { return r.map(function (x) { return -x; }); })); if (!Hi2) return { error: 'Hessiano singular.' };
     var coef = par.map(function (b0, q) { var se = Math.sqrt(Hi2[q][q]), z = b0 / se; return { b: b0, se: se, t: z, p: 2 * (1 - S.pnorm(Math.abs(z))), lo: b0 - 1.959963984540054 * se, hi: b0 + 1.959963984540054 * se }; });
     var ll0 = 0, cc = 0; for (j = 0; j < K; j++) if (cnt[j]) ll0 += cnt[j] * Math.log(cnt[j] / n);
-    return { thresholds: coef.slice(0, K - 1), coef: coef.slice(K - 1), n: n, K: K, loglik: cur.ll, null_loglik: ll0, mcfadden: 1 - cur.ll / ll0, aic: -2 * cur.ll + 2 * d, converged: conv, iter: iter };
+    return { thresholds: coef.slice(0, K - 1), coef: coef.slice(K - 1), V: Hi2.slice(K - 1).map(function (r) { return r.slice(K - 1); }), n: n, K: K, loglik: cur.ll, null_loglik: ll0, mcfadden: 1 - cur.ll / ll0, aic: -2 * cur.ll + 2 * d, converged: conv, iter: iter };
   }
 
-  return { rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc };
+  // Contraste conjunto de Wald de un bloque de coeficientes (p. ej. las k−1 indicadoras de un factor): W = b' V⁻¹ b.
+  // df finito (MCO, cuasi-Poisson, diseño muestral): F = W / q con (q, df) gl, como car::Anova (tipo II) y survey::regTermTest; df infinito: χ²(q).
+  function wald(b, V, idx, df) {
+    var q = idx.length, Vg = idx.map(function (i) { return idx.map(function (j) { return V[i][j]; }); }), Vi = inv(Vg);
+    if (!Vi) return { error: 'Matriz de covarianzas singular en el bloque.', q: q };
+    var W = 0, a, c; for (a = 0; a < q; a++) for (c = 0; c < q; c++) W += b[idx[a]] * Vi[a][c] * b[idx[c]];
+    var useF = isFinite(df);
+    return { q: q, W: W, kind: useF ? 'F' : 'chi2', stat: useF ? W / q : W, df: useF ? df : Infinity, p: useF ? S.pF(W / q, q, df) : S.pChi(W, q) };
+  }
+
+  return { wald: wald, rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc };
 });
