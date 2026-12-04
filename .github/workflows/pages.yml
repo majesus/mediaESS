@@ -35,6 +35,13 @@ jobs:
         run: |
           node tests/survey2.test.js --dump /tmp/mediaess-fixture.csv /tmp/mediaess-js.json
           Rscript tests/survey2-reference.R /tmp/mediaess-fixture.csv /tmp/mediaess-js.json
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Verificar interfaz en Chromium
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
@@ -43,7 +50,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request'
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
