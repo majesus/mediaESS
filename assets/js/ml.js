@@ -278,9 +278,9 @@
       for (i = 0; i < n; i++) { var me = fam.mu_eta(eta[i]); wt.push(w[i] * me * me / fam.vr(mu[i])); zv.push(eta[i] + (y[i] - mu[i]) / me); }
       A = xtwx(X, wt); Ainv = inv(A); if (!Ainv) return { error: 'La matriz de diseño es singular: hay predictores redundantes (colinealidad perfecta).' };
       var b = new Array(p).fill(0); for (i = 0; i < n; i++) { var q = wt[i] * zv[i]; for (j = 0; j < p; j++) b[j] += q * X[i][j]; }
-      beta = matvec(Ainv, b);
+      var bprev = beta; beta = matvec(Ainv, b); var dbm = 0; for (j = 0; j < p; j++) dbm = Math.max(dbm, Math.abs(beta[j] - bprev[j]) / (1 + Math.abs(beta[j])));
       var nd = 0; for (i = 0; i < n; i++) { var e = 0; for (j = 0; j < p; j++) e += X[i][j] * beta[j]; eta[i] = e; mu[i] = fam.linkinv(e); nd += fam.dev(y[i], mu[i], w[i]); }
-      if (Math.abs(nd - dev) / (Math.abs(nd) + .1) < 1e-10) { dev = nd; conv = true; break; } dev = nd;
+      if (Math.abs(nd - dev) / (Math.abs(nd) + .1) < 1e-10 && dbm < 1e-9) { dev = nd; conv = true; break; } dev = nd;
     }
     // elementos finales
     var wt2 = []; for (i = 0; i < n; i++) { var me2 = fam.mu_eta(eta[i]); wt2.push(w[i] * me2 * me2 / fam.vr(mu[i])); }
@@ -377,7 +377,7 @@
     var Hi2 = inv(cur.H.map(function (r) { return r.map(function (x) { return -x; }); })); if (!Hi2) return { error: 'Hessiano singular.' };
     var coef = par.map(function (b0, q) { var se = Math.sqrt(Hi2[q][q]), z = b0 / se; return { b: b0, se: se, t: z, p: 2 * (1 - S.pnorm(Math.abs(z))), lo: b0 - 1.959963984540054 * se, hi: b0 + 1.959963984540054 * se }; });
     var ll0 = 0, cc = 0; for (j = 0; j < K; j++) if (cnt[j]) ll0 += cnt[j] * Math.log(cnt[j] / n);
-    return { thresholds: coef.slice(0, K - 1), coef: coef.slice(K - 1), V: Hi2.slice(K - 1).map(function (r) { return r.slice(K - 1); }), n: n, K: K, loglik: cur.ll, null_loglik: ll0, mcfadden: 1 - cur.ll / ll0, aic: -2 * cur.ll + 2 * d, converged: conv, iter: iter };
+    return { thresholds: coef.slice(0, K - 1), coef: coef.slice(K - 1), V: Hi2.slice(K - 1).map(function (r) { return r.slice(K - 1); }), Vfull: Hi2, n: n, K: K, loglik: cur.ll, null_loglik: ll0, mcfadden: 1 - cur.ll / ll0, aic: -2 * cur.ll + 2 * d, converged: conv, iter: iter };
   }
 
   // Contraste conjunto de Wald de un bloque de coeficientes (p. ej. las k−1 indicadoras de un factor): W = b' V⁻¹ b.
@@ -390,5 +390,25 @@
     return { q: q, W: W, kind: useF ? 'F' : 'chi2', stat: useF ? W / q : W, df: useF ? df : Infinity, p: useF ? S.pF(W / q, q, df) : S.pChi(W, q) };
   }
 
-  return { wald: wald, rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc };
+  // ------------------------------------------------------------ bases de forma funcional
+  function quantile7(sorted, pr) { var h = (sorted.length - 1) * pr, lo = Math.floor(h), hi = Math.ceil(h); return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]); }
+  // nudos de un spline cúbico restringido en los percentiles de Harrell (como rms::rcs): k = 3, 4 o 5
+  function rcsKnots(values, k) {
+    var P = { 3: [.1, .5, .9], 4: [.05, .35, .65, .95], 5: [.05, .275, .5, .725, .95] }[k]; if (!P) return null;
+    var v = values.filter(function (x) { return x !== null && isFinite(x); }).sort(function (a, b) { return a - b; });
+    return v.length ? P.map(function (q) { return quantile7(v, q); }) : null;
+  }
+  // base del spline cúbico restringido (lineal fuera de los nudos extremos): [x, t_1, …, t_{k−2}], idéntica a rms::rcs
+  function rcsBasis(x, kn) {
+    var k = kn.length, out = [x], tk = kn[k - 1], tk1 = kn[k - 2], den = Math.pow(tk - kn[0], 2), pos = function (u) { return u > 0 ? u * u * u : 0; };
+    for (var j = 0; j < k - 2; j++) out.push((pos(x - kn[j]) - pos(x - tk1) * (tk - kn[j]) / (tk - tk1) + pos(x - tk) * (tk1 - kn[j]) / (tk - tk1)) / den);
+    return out;
+  }
+  // predicción lineal η = r·b con su error típico √(r' V r) (método delta); r y V incluyen el término independiente si el modelo lo tiene
+  function predictRow(b, V, r) {
+    var eta = 0, v = 0, i, j; for (i = 0; i < r.length; i++) { eta += r[i] * b[i]; for (j = 0; j < r.length; j++) v += r[i] * V[i][j] * r[j]; }
+    return { eta: eta, se: Math.sqrt(Math.max(0, v)) };
+  }
+
+  return { wald: wald, rcsKnots: rcsKnots, rcsBasis: rcsBasis, predictRow: predictRow, quantile7: quantile7, rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc };
 });

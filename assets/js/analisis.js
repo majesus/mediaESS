@@ -245,7 +245,7 @@
   EXT.defaults.reg = function () {
     var Y = regY().map(function (c) { return c.k; }), y = Y.indexOf('imwbcnt') >= 0 ? 'imwbcnt' : Y[0], xs = ['sexo', 'edad', 'estudios', 'ingresos'].filter(function (k) { return colOf(k) && k !== y; });
     if (!xs.length) xs = st.ds.cols.filter(function (c) { return !c.hidden && c.k !== y && c.k !== 'cntry' && c.nuniq >= 2; }).slice(0, 3).map(function (c) { return c.k; });
-    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: false };
+    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: false, view: 'effect', focal: '', form: 'lin', knots: '', mod: '' };
   };
   EXT.controls.reg = function (s) {
     var Y = regY(), cy = colOf(s.y), P = st.ds.cols.filter(function (c) { return !c.hidden && c.nuniq >= 2 && c.k !== 'cntry' && (c.type === 'cat' ? c.nuniq <= 30 : true); }), h = '';
@@ -260,6 +260,21 @@
       catX.forEach(function (c) { var lv = A.factorOf(c).levels, cur = s.refs && s.refs[c.k] && lv.indexOf(s.refs[c.k]) >= 0 ? s.refs[c.k] : lv[0]; h += A.levelSelect('ref:' + c.k, c.l, '', lv, cur); });
       h += '<p class="hint">Cada coeficiente de una categórica compara su nivel con la referencia; el contraste conjunto de la variable no depende de la referencia elegida.</p>';
     }
+    var xsOk = (s.xs || []).map(colOf).filter(function (c) { return c && c.k !== s.y; });
+    if (xsOk.length) {
+      var selH = function (key, label, opts, cur) { return '<div class="ctl"><span>' + label + '</span><select data-k="' + key + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>'; };
+      var fk = s.focal && xsOk.some(function (c) { return c.k === s.focal; }) ? s.focal : (xsOk.filter(function (c) { return c.type === 'num'; })[0] || xsOk[0]).k, fc = colOf(fk), fm = fc.type === 'num' ? (s.form || 'lin') : 'lin';
+      h += '<b class="post-h" style="margin-top:2px">Gráfico y forma de la relación</b>';
+      h += selH('view', 'Gráfico', [['effect', 'Efectos: curva ajustada con banda IC 95 %'], ['forest', 'Coeficientes (diagrama de bosque)']], s.view === 'forest' ? 'forest' : 'effect');
+      h += selH('focal', 'Predictor focal (eje X)', xsOk.map(function (c) { return [c.k, c.l]; }), fk);
+      if (fc.type === 'num') {
+        h += selH('form', 'Forma de la relación', [['lin', 'Lineal'], ['poly2', 'Polinomio de grado 2 (cuadrática)'], ['poly3', 'Polinomio de grado 3 (cúbica)'], ['lspline', 'Recta segmentada (spline lineal)'], ['rcs', 'Spline cúbico restringido (flexible)']], fm);
+        if (fm === 'lspline') h += selH('knots', 'Puntos de corte', [['1', '1 (mediana)'], ['2', '2 (terciles)'], ['3', '3 (cuartiles)']], ['1', '2', '3'].indexOf(String(s.knots)) >= 0 ? s.knots : '1');
+        if (fm === 'rcs') h += selH('knots', 'Nudos del spline', [['3', '3 (poco flexible)'], ['4', '4 (recomendado)'], ['5', '5 (muy flexible)']], ['3', '4', '5'].indexOf(String(s.knots)) >= 0 ? s.knots : '4');
+      }
+      h += selH('mod', 'Interacción con (moderador)', [['', '— sin interacción —']].concat(xsOk.filter(function (c) { return c.k !== fk && (c.type === 'num' || c.nuniq <= 6); }).map(function (c) { return [c.k, c.l]; })), s.mod && s.mod !== fk && xsOk.some(function (c) { return c.k === s.mod; }) ? s.mod : '');
+      h += '<p class="hint">Las curvas se predicen con el resto de predictores en su media y la banda es el IC 95 % por el método delta. El contraste de no linealidad compara la curva con una recta (Wald sobre los términos curvos); el de interacción contrasta si el efecto del predictor focal difiere entre los grupos del moderador. Con interacción se dibuja una curva por grupo (−1 DE, media y +1 DE si el moderador es numérico).</p>';
+    }
     h += A.chk('std', 'Tipificar los predictores numéricos (coeficiente por +1 DE)', s.std);
     if (st.full && st.full.byK.cntry && st.ds.byK.cntry && A.factorOf(st.ds.byK.cntry).levels.length > 1) h += A.chk('fe', 'Efectos fijos de país (una indicadora por país)', s.fe);
     if (A.hasDesign()) h += A.chk('design', 'Con diseño muestral (<code>anweight</code>, <code>psu</code>, <code>stratum</code>)' + (s.model === 'ord' ? ' — no disponible en el modelo ordinal' : ''), s.design && s.model !== 'ord');
@@ -270,6 +285,8 @@
     s[k] = v;
     if (k === 'y') { s.xs = s.xs.filter(function (x) { return x !== v && !A.overlap(x, v); }); s.lv = ''; if (modelOk(colOf(v), s.model)) s.model = bestModel(colOf(v)); }
     if (k === 'model' && v === 'ord') s.design = false;
+    if (k === 'form') s.knots = '';
+    if (k === 'focal' && s.mod === v) s.mod = '';
   };
 
   function niceTicksLog(lo, hi) { var out = [], c = [.05, .1, .2, .25, .33, .5, .67, 1, 1.5, 2, 3, 4, 5, 8, 10, 20]; c.forEach(function (v) { if (v >= lo && v <= hi) out.push(v); }); if (out.length < 3) { out = [lo, 1, hi]; } return out; }
@@ -288,6 +305,50 @@
       s += '<line x1="' + X0(Math.max(lo, a)).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + X0(Math.min(hi, b)).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".7"/><circle cx="' + X0(e).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.6" fill="' + (sig ? c : '#fff') + '" stroke="' + c + '" stroke-width="1.6"/>';
     });
     return { svg: s + A.txt(8, hh - 8, xlabel, { s: 9.5, op: .65, w: 700 }), h: hh };
+  }
+  // gráfico de efectos: curva ajustada (o medias marginales) con banda IC 95 %, puntos observados y una línea por grupo del moderador
+  function chartEffect(E) {
+    var wrapN = function (t, n) { var out = [], cur = ''; String(t).split(' ').forEach(function (w) { if ((cur + ' ' + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; }, nl = [];
+    (E.notes || []).filter(Boolean).forEach(function (t) { nl = nl.concat(wrapN(t, 104)); });
+    var Wd = A.W, Hh = 372 + 12 * nl.length, G = E.groups, multi = G.length > 1, L = 60, R = multi ? 156 : 20, T = 40, B = 48 + 12 * nl.length, pw = Wd - L - R, ph = Hh - T - B, pal = A.PALETTE, cat = !E.num, s = '', lo = Infinity, hi = -Infinity, curves = [];
+    G.forEach(function (g) {
+      var arr = [];
+      if (!cat) { for (var q = 0; q <= 70; q++) { var x = E.xr[0] + (E.xr[1] - E.xr[0]) * q / 70, pr = E.pred(x, g.v); arr.push({ x: x, m: pr.m, lo: pr.lo, hi: pr.hi }); } }
+      else E.levels.forEach(function (l, li) { var pr = E.pred(l.code, g.v); arr.push({ x: li, m: pr.m, lo: pr.lo, hi: pr.hi }); });
+      curves.push(arr); arr.forEach(function (c) { lo = Math.min(lo, c.lo, c.m); hi = Math.max(hi, c.hi, c.m); });
+    });
+    (E.pts || []).forEach(function (q) { lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); });
+    (E.bins || []).forEach(function (q) { lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); });
+    var pad = (hi - lo) * .07 || 1; lo -= pad; hi += pad; if (E.pct) { lo = Math.max(0, lo); hi = Math.min(1, hi); }
+    var xlo = cat ? -.5 : E.xr[0] - (E.xr[1] - E.xr[0]) * .02, xhi = cat ? E.levels.length - .5 : E.xr[1] + (E.xr[1] - E.xr[0]) * .02;
+    var X0 = function (v) { return L + (v - xlo) / (xhi - xlo) * pw; }, Y0 = function (v) { return T + ph - (v - lo) / (hi - lo) * ph; }, fy = function (v) { return E.pct ? f(v * 100, 0) + ' %' : A.tf(v, hi - lo); };
+    A.ticks(lo, hi, 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (Wd - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + A.txt(L - 6, y + 3.5, fy(v), { a: 'end', s: 10, op: .6 }); });
+    if (!cat) A.ticks(xlo, xhi, 7).forEach(function (v) { var x = X0(v); s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (T + ph) + '" stroke="#1a1a1a" stroke-opacity=".05"/>' + A.txt(x, T + ph + 15, A.tf(v, xhi - xlo), { a: 'middle', s: 10, op: .6 }); });
+    else E.levels.forEach(function (l, li) { s += A.txt(X0(li), T + ph + 15, sh(l.label, E.levels.length > 5 ? 11 : 16), { a: 'middle', s: 10.5, w: 700 }); });
+    var colOfG = function (gi) { return multi ? pal[gi % pal.length] : A.RED; };
+    // puntos observados (nube) y medias por tramos
+    var step = Math.max(1, Math.floor((E.pts || []).length / 900));
+    (E.pts || []).forEach(function (q, i) { if (i % step) return; s += '<circle cx="' + X0(q.x).toFixed(1) + '" cy="' + Y0(q.y).toFixed(1) + '" r="2.4" fill="' + (E.ptsByGroup && multi ? colOfG(q.g) : '#7A8B99') + '" fill-opacity="' + (E.ptsByGroup && multi ? .22 : .2) + '"/>'; });
+    // bandas y curvas
+    curves.forEach(function (arr, gi) {
+      var c = colOfG(gi);
+      if (!cat) {
+        var up = arr.map(function (q) { return X0(q.x).toFixed(1) + ',' + Y0(Math.min(hi, q.hi)).toFixed(1); }), dn = arr.slice().reverse().map(function (q) { return X0(q.x).toFixed(1) + ',' + Y0(Math.max(lo, q.lo)).toFixed(1); });
+        s += '<polygon points="' + up.concat(dn).join(' ') + '" fill="' + c + '" fill-opacity="' + (multi ? .13 : .16) + '"/>';
+        s += '<polyline points="' + arr.map(function (q) { return X0(q.x).toFixed(1) + ',' + Y0(q.m).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>';
+      } else {
+        var dodge = multi ? (gi - (G.length - 1) / 2) * Math.min(12, pw / E.levels.length / (G.length + 1)) : 0;
+        if (multi) s += '<polyline points="' + arr.map(function (q) { return (X0(q.x) + dodge).toFixed(1) + ',' + Y0(q.m).toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-opacity=".7"/>';
+        arr.forEach(function (q) { var x = (X0(q.x) + dodge).toFixed(1); s += '<line x1="' + x + '" y1="' + Y0(Math.min(hi, q.hi)).toFixed(1) + '" x2="' + x + '" y2="' + Y0(Math.max(lo, q.lo)).toFixed(1) + '" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"/><circle cx="' + x + '" cy="' + Y0(q.m).toFixed(1) + '" r="4.6" fill="' + c + '" stroke="#fff" stroke-width="1.2"/>'; });
+      }
+    });
+    (E.bins || []).forEach(function (q) { s += '<circle cx="' + X0(q.x).toFixed(1) + '" cy="' + Y0(q.y).toFixed(1) + '" r="4.4" fill="#fff" stroke="' + (multi ? colOfG(q.g) : A.DARK) + '" stroke-width="1.6"/>'; });
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (Wd - R) + '" y2="' + (T + ph) + '" stroke="' + A.DARK + '" stroke-width="1.5"/>';
+    if (multi) { s += A.txt(Wd - R + 14, T + 4, sh(E.modLabel, 24), { s: 10.5, w: 800, c: A.DARK }); G.forEach(function (g, gi) { var y = T + 24 + gi * 20; s += '<rect x="' + (Wd - R + 14) + '" y="' + (y - 8) + '" width="14" height="4" rx="2" fill="' + colOfG(gi) + '"/>' + A.txt(Wd - R + 34, y - 3, sh(g.label, 18), { s: 10.5, w: 600, c: A.DARK }); }); }
+    s += A.txt(L, T - 18, E.ylabel, { s: 10.5, w: 800, c: A.DARK });
+    s += A.txt(L + pw / 2, T + ph + 33, E.xlabel, { a: 'middle', s: 10.5, op: .75, w: 700 });
+    nl.forEach(function (t, i) { s += A.txt(L, T + ph + 47 + i * 12, t, { s: 9.5, op: .65, w: 700 }); });
+    return { svg: s, h: Hh, curves: curves };
   }
   function termLabel(c, lv) { return lv ? c.k + ': ' + lv : c.k; }
 
@@ -308,12 +369,61 @@
     else if (s.model === 'ord') { var vals = {}; idx.forEach(function (i) { vals[cy.v[i]] = 1; }); ylv = Object.keys(vals).map(Number).sort(function (a, b) { return a - b; }); K = ylv.length; if (K < 3) return A.err('La variable ordinal necesita al menos 3 niveles con datos.'); var mp = {}; ylv.forEach(function (v, q) { mp[v] = q; }); y = idx.map(function (i) { return mp[cy.v[i]]; }); }
     else y = idx.map(function (i) { return cy.v[i]; });
     // matriz de diseño
-    var names = [], cols = [], xinfo = [], refs = [], groups = []; s.refs = s.refs || {};
+    var names = [], cols = [], xinfo = [], refs = [], groups = [], roles = []; s.refs = s.refs || {};
+    // forma funcional del predictor focal y moderador de la interacción (ambos opcionales)
+    var focal = s.focal && xs.indexOf(s.focal) >= 0 ? s.focal : (xs.filter(function (k) { return colOf(k).type === 'num'; })[0] || xs[0] || null); s.focal = focal || '';
+    var form = s.form || 'lin', modK = s.mod && s.mod !== focal && xs.indexOf(s.mod) >= 0 ? s.mod : null; if (!modK) s.mod = '';
+    var wIdx = design ? idx.map(function (i) { return Wt[i]; }) : null;
+    var F = { k: null, c: null, num: false, fb: null, fnames: [], pos: [], levels: null, present: null, ref: null, label: '' }, M = { k: null, c: null, num: false, mb: null, mnames: [], pos: [], levels: null, present: null, ref: null, m: 0, sd: 1 };
+    function colMean(vals) { var a = 0, ws = 0; vals.forEach(function (v, q) { var w = wIdx ? wIdx[q] : 1; a += w * v; ws += w; }); return a / ws; }
+    function catBlock(c, k) { // indicadoras con la referencia elegida; devuelve {levels, present, ref, cols:[por columna: función de nivel]}
+      var fa2 = A.factorOf(c), cnt = fa2.levels.map(function () { return 0; }); idx.forEach(function (i) { if (fa2.codes[i] !== null) cnt[fa2.codes[i]]++; });
+      var present = fa2.levels.map(function (_, q) { return q; }).filter(function (q) { return cnt[q] > 0; }); if (present.length < 2) return null;
+      var ri = fa2.levels.indexOf(s.refs[k]); if (!(ri >= 0 && cnt[ri] > 0)) ri = present[0]; s.refs[k] = fa2.levels[ri];
+      return { fa: fa2, levels: fa2.levels, present: present, ri: ri, others: present.filter(function (q) { return q !== ri; }) };
+    }
+    var fail = null;
     xs.forEach(function (k) {
-      var c = colOf(k);
-      if (c.type === 'num') { var v = idx.map(function (i) { return c.v[i]; }), m = S.mean(v), sd = Math.sqrt(S.variance(v)); if (!(sd > 0)) return; cols.push(s.std ? v.map(function (x) { return (x - m) / sd; }) : v); names.push(s.std ? c.k + ' (+1 DE)' : c.k); xinfo.push({ k: k, kind: 'num', sd: sd, m: m }); groups.push({ k: k, name: c.l, idx: [cols.length - 1] }); }
-      else { var fa2 = A.factorOf(c), cnt = fa2.levels.map(function () { return 0; }); idx.forEach(function (i) { if (fa2.codes[i] !== null) cnt[fa2.codes[i]]++; }); var present = fa2.levels.map(function (_, q) { return q; }).filter(function (q) { return cnt[q] > 0; }); if (present.length < 2) return; var ri = fa2.levels.indexOf(s.refs[k]); if (!(ri >= 0 && cnt[ri] > 0)) ri = present[0]; s.refs[k] = fa2.levels[ri]; refs.push(c.k + ' = «' + fa2.levels[ri] + '»'); var g0 = cols.length; present.filter(function (q) { return q !== ri; }).forEach(function (q) { cols.push(idx.map(function (i) { return fa2.codes[i] === q ? 1 : 0; })); names.push(c.k + ': ' + fa2.levels[q]); xinfo.push({ k: k, kind: 'dummy', lv: fa2.levels[q] }); }); var gi = []; for (var gq = g0; gq < cols.length; gq++) gi.push(gq); groups.push({ k: k, name: c.l, idx: gi, ref: fa2.levels[ri] }); }
+      var c = colOf(k), isF = k === focal, isM = k === modK, g0 = cols.length;
+      if (c.type === 'num') {
+        var v = idx.map(function (i) { return c.v[i]; }), m = S.mean(v), sd = Math.sqrt(S.variance(v)); if (!(sd > 0)) return;
+        if (isF) {
+          var kn = null, fb, fn;
+          if (form === 'poly2' || form === 'poly3') { var dg = form === 'poly2' ? 2 : 3; fb = function (x) { var z = (x - m) / sd, o = []; for (var d = 1; d <= dg; d++) o.push(Math.pow(z, d)); return o; }; fn = [c.k + ' (z)'].concat(dg >= 2 ? [c.k + ' (z²)'] : [], dg >= 3 ? [c.k + ' (z³)'] : []); }
+          else if (form === 'lspline') { var nk = Math.max(1, Math.min(3, Math.round(s.knots) || 1)), sv = v.slice().sort(function (a, b) { return a - b; }); kn = []; for (var q = 1; q <= nk; q++) kn.push(ML.quantile7(sv, q / (nk + 1))); kn = kn.filter(function (t, q) { return q === 0 || t > kn[q - 1]; }); fb = function (x) { return [(x - m) / sd].concat(kn.map(function (t) { return Math.max(x - t, 0) / sd; })); }; fn = [c.k + ' (z)'].concat(kn.map(function (t) { return c.k + ' (tramo > ' + f(t, 1) + ')'; })); }
+          else if (form === 'rcs') { var nr = Math.max(3, Math.min(5, Math.round(s.knots) || 4)); kn = ML.rcsKnots(v, nr); if (!kn || kn.some(function (t, q) { return q > 0 && !(t > kn[q - 1]); })) { fail = '«' + c.l + '» tiene demasiados valores repetidos para colocar ' + nr + ' nudos: use menos nudos o la forma polinómica.'; return; } fb = function (x) { return ML.rcsBasis(x, kn); }; fn = [c.k].concat(kn.slice(0, nr - 2).map(function (_, q) { return c.k + ' (curvatura ' + (q + 1) + ')'; })); }
+          else { fb = function (x) { return [s.std ? (x - m) / sd : x]; }; fn = [s.std ? c.k + ' (+1 DE)' : c.k]; form = 'lin'; }
+          F = { k: k, c: c, num: true, fb: fb, fnames: fn, knots: kn, m: m, sd: sd, label: c.l, pos: [] };
+          var Bm = idx.map(function (i) { return fb(c.v[i]); }); fn.forEach(function (nm, q) { cols.push(Bm.map(function (r) { return r[q]; })); names.push(nm); xinfo.push({ k: k, kind: q === 0 && form === 'lin' ? 'num' : 'basis', sd: sd, m: m }); roles.push({ t: 'focal', ix: q }); F.pos.push(cols.length - 1); });
+        } else if (isM) {
+          M = { k: k, c: c, num: true, mb: function (x) { return [(x - m) / sd]; }, mnames: [c.k + ' (+1 DE)'], m: m, sd: sd, label: c.l, pos: [] };
+          cols.push(v.map(function (x) { return (x - m) / sd; })); names.push(c.k + ' (+1 DE)'); xinfo.push({ k: k, kind: 'num', sd: sd, m: m }); roles.push({ t: 'mod', ix: 0 }); M.pos.push(cols.length - 1);
+        } else { cols.push(s.std ? v.map(function (x) { return (x - m) / sd; }) : v); names.push(s.std ? c.k + ' (+1 DE)' : c.k); xinfo.push({ k: k, kind: 'num', sd: sd, m: m }); roles.push({ t: 'base' }); }
+        groups.push({ k: k, name: c.l, idx: cols.slice(g0).map(function (_, q) { return g0 + q; }), tag: isF ? 'focal' : isM ? 'mod' : '' });
+      } else {
+        var cb = catBlock(c, k); if (!cb) return; refs.push(c.k + ' = «' + cb.levels[cb.ri] + '»');
+        var fbk = function (lv) { return cb.others.map(function (q) { return lv === q ? 1 : 0; }); };
+        cb.others.forEach(function (q, qi) { cols.push(idx.map(function (i) { return cb.fa.codes[i] === q ? 1 : 0; })); names.push(c.k + ': ' + cb.levels[q]); xinfo.push({ k: k, kind: 'dummy', lv: cb.levels[q] }); roles.push({ t: isF ? 'focal' : isM ? 'mod' : 'base', ix: qi }); (isF ? F.pos : isM ? M.pos : []).push(cols.length - 1); });
+        if (isF) F = { k: k, c: c, num: false, fb: fbk, fnames: cb.others.map(function (q) { return c.k + ': ' + cb.levels[q]; }), levels: cb.levels, present: cb.present, ref: cb.ri, pos: F.pos, label: c.l };
+        if (isM) M = { k: k, c: c, num: false, mb: fbk, mnames: cb.others.map(function (q) { return c.k + ': ' + cb.levels[q]; }), levels: cb.levels, present: cb.present, ref: cb.ri, pos: M.pos, label: c.l };
+        groups.push({ k: k, name: c.l, idx: cols.slice(g0).map(function (_, q) { return g0 + q; }), ref: cb.levels[cb.ri], tag: isF ? 'focal' : isM ? 'mod' : '' });
+      }
     });
+    if (fail) return A.err(fail);
+    if (!F.num) form = 'lin';
+    // interacción focal × moderador: producto de cada columna de la base focal por cada columna del moderador
+    var intPos = [];
+    if (modK && F.k && M.k && F.pos.length && M.pos.length) {
+      if (M.num === false && M.present.length > 6) return A.err('El moderador «' + M.label + '» tiene ' + M.present.length + ' categorías: elija uno con 6 o menos para dibujar una línea por grupo.');
+      F.pos.forEach(function (pf, qf) { M.pos.forEach(function (pm, qm) { cols.push(cols[pf].map(function (x, r) { return x * cols[pm][r]; })); names.push(names[pf] + ' × ' + names[pm]); xinfo.push({ k: F.k, kind: 'int' }); roles.push({ t: 'int', fi: qf, mi: qm }); intPos.push(cols.length - 1); }); });
+    } else modK = null;
+    // contraste por bloques: con interacción se informan la interacción y los efectos conjuntos (principal + interacción) de cada variable implicada
+    if (modK) {
+      groups.forEach(function (g) { if (g.tag === 'focal' || g.tag === 'mod') { g.idx = g.idx.concat(intPos); g.name += ' (principal + interacción)'; } });
+      groups.push({ k: '_int', name: 'Interacción ' + F.label + ' × ' + M.label, idx: intPos, tag: 'int' });
+    }
+    if (F.k && form !== 'lin' && F.num && F.pos.length > 1) { var nlIdx = F.pos.slice(1); if (modK) intPos.forEach(function (ci, t) { if (Math.floor(t / M.pos.length) >= 1) nlIdx.push(ci); }); groups.push({ k: '_nl', name: F.label + ' · no linealidad' + (modK ? ' (en todos los grupos)' : ''), idx: nlIdx, tag: 'nl' }); }
+    // país como efectos fijos (entra al modelo; en las predicciones se promedia sobre la muestra)
     if (useFE) { var fc = A.factorOf(st.ds.byK.cntry), cntc = fc.levels.map(function () { return 0; }); idx.forEach(function (i) { cntc[fc.codes[i]]++; }); var pr = fc.levels.map(function (_, q) { return q; }).filter(function (q) { return cntc[q] > 0; }); var g1 = cols.length; pr.slice(1).forEach(function (q) { cols.push(idx.map(function (i) { return fc.codes[i] === q ? 1 : 0; })); names.push('país: ' + fc.levels[q]); }); var gfe = []; for (var gz = g1; gz < cols.length; gz++) gfe.push(gz); if (gfe.length) groups.push({ k: 'cntry', name: 'País (efectos fijos)', idx: gfe }); refs.push('país = «' + fc.levels[pr[0]] + '»'); }
     if (!cols.length) return A.err('Los predictores elegidos no varían en estos casos.');
     var p = cols.length, Xm = idx.map(function (_, r) { var row = []; for (var q = 0; q < p; q++) row.push(cols[q][r]); return row; });
@@ -332,8 +442,65 @@
     // contraste conjunto por variable (Wald sobre el bloque de columnas de cada predictor): no depende de la categoría de referencia
     var bAll = res.coef.map(function (c) { return c.b; }), joint = groups.map(function (g) {
       var w = s.model === 'ord' ? ML.wald(bAll, res.V, g.idx, Infinity) : ML.wald(bAll, res.V, g.idx.map(function (i) { return i + 1; }), res.df);
-      return { name: g.name, k: g.k, w: w };
+      return { name: g.name, k: g.k, tag: g.tag, w: w };
     });
+    // ---- gráfico de efectos: predicciones marginales (resto de predictores en su media) con IC 95 % por el método delta
+    var view = s.view === 'forest' || !F.k ? 'forest' : 'effect', E = null, effSent = [], formTxt = 'lineal', testTxt = '';
+    function tst(w) { return w.error ? 'no estimable' : (w.kind === 'F' ? 'F(' + w.q + '; ' + f(w.df, 0) + ') = ' + f(w.stat, 2) : 'χ²(' + w.q + ') = ' + f(w.stat, 1)) + ', ' + pTxt(w.p); }
+    var jNL = joint.filter(function (j) { return j.tag === 'nl'; })[0], jInt = joint.filter(function (j) { return j.tag === 'int'; })[0];
+    if (F.k) {
+      formTxt = !F.num ? 'categórica (medias marginales)' : form === 'poly2' ? 'polinomio de grado 2' : form === 'poly3' ? 'polinomio de grado 3' : form === 'lspline' ? 'recta segmentada (' + F.knots.length + (F.knots.length === 1 ? ' punto de corte: ' : ' puntos de corte: ') + F.knots.map(function (t) { return f(t, 1); }).join(' · ') + ')' : form === 'rcs' ? 'spline cúbico restringido (' + F.knots.length + ' nudos: percentiles de Harrell)' : 'lineal';
+      if (jNL) testTxt += 'no linealidad: ' + tst(jNL.w);
+      if (jInt) testTxt += (testTxt ? ' · ' : '') + 'interacción: ' + tst(jInt.w);
+    }
+    if (view === 'effect') {
+      var cr = isFinite(res.df) ? S.qt(.975, res.df) : 1.959963984540054, bm = cols.map(function (c) { return colMean(c); }), isOrd = s.model === 'ord';
+      var bet = isOrd ? res.coef.map(function (c) { return c.b; }) : bAll, ordPar = isOrd ? res.thresholds.map(function (c) { return c.b; }).concat(bet) : null, Lg = function (x) { return 1 / (1 + Math.exp(-x)); };
+      var rowAt = function (xv, mv) {
+        var r = bm.slice(), fv = F.fb(xv), t = 0; F.pos.forEach(function (pp, qf) { r[pp] = fv[qf]; });
+        if (modK) { var mvv = M.mb(mv); M.pos.forEach(function (pp, qm) { r[pp] = mvv[qm]; }); F.pos.forEach(function (pf) { M.pos.forEach(function (pm) { r[intPos[t++]] = r[pf] * r[pm]; }); }); }
+        return r;
+      };
+      var ordE = function (par, r) { var eta = 0, j, prev = 0, e = 0; for (j = 0; j < r.length; j++) eta += r[j] * par[K - 1 + j]; for (j = 0; j < K; j++) { var cum = j < K - 1 ? Lg(par[j] - eta) : 1; e += ylv[j] * (cum - prev); prev = cum; } return e; };
+      var pred = function (xv, mv) {
+        var r = rowAt(xv, mv);
+        if (isOrd) { var m0 = ordE(ordPar, r), g = ordPar.map(function (b0, q) { var h = 1e-5 * Math.max(1, Math.abs(b0)), pp = ordPar.slice(), pm = ordPar.slice(); pp[q] += h; pm[q] -= h; return (ordE(pp, r) - ordE(pm, r)) / (2 * h); }), vv = 0; g.forEach(function (gi, a) { g.forEach(function (gj, b) { vv += gi * res.Vfull[a][b] * gj; }); }); var se0 = Math.sqrt(Math.max(0, vv)); return { m: m0, lo: Math.max(ylv[0], m0 - cr * se0), hi: Math.min(ylv[K - 1], m0 + cr * se0) }; }
+        var l = ML.predictRow(bet, res.V, [1].concat(r)), a = l.eta - cr * l.se, b = l.eta + cr * l.se;
+        return s.model === 'lm' ? { m: l.eta, lo: a, hi: b } : s.model === 'logit' ? { m: Lg(l.eta), lo: Lg(a), hi: Lg(b) } : { m: Math.exp(l.eta), lo: Math.exp(a), hi: Math.exp(b) };
+      };
+      var contrast = function (r1, r2) { var d = r2.map(function (v, q) { return v - r1[q]; }), dd = isOrd ? d : [0].concat(d), eta = 0, vv = 0; dd.forEach(function (di, a) { eta += di * bet[a]; dd.forEach(function (dj, b) { vv += di * res.V[a][b] * dj; }); }); var se0 = Math.sqrt(Math.max(0, vv)); return { eta: eta, lo: eta - cr * se0, hi: eta + cr * se0 }; };
+      var grp = !modK ? [{ v: null, label: '' }] : M.num ? [-1, 0, 1].map(function (z) { return { v: M.m + z * M.sd, label: (z === 0 ? 'Media' : z < 0 ? '−1 DE' : '+1 DE') + ' (' + f(M.m + z * M.sd, 1) + ')' }; }) : M.present.map(function (q) { return { v: q, label: M.levels[q] }; });
+      var yraw = s.model === 'logit' ? y : idx.map(function (i) { return cy.v[i]; }), wv = function (q) { return wIdx ? wIdx[q] : 1; };
+      E = { num: F.num, groups: grp, modLabel: modK ? M.label : '', pred: pred, pct: s.model === 'logit', ptsByGroup: false, pts: [], bins: [], levels: F.num ? null : F.present.map(function (q) { return { code: q, label: F.levels[q] }; }), xlabel: F.label, notes: [] };
+      E.ylabel = s.model === 'lm' ? 'Valor previsto de «' + cy.l + '»' : s.model === 'logit' ? 'Probabilidad prevista de «' + lvName + '»' : s.model === 'pois' ? 'Recuento esperado de «' + cy.l + '»' : 'Valor esperado de «' + cy.l + '» (puntuación media)';
+      if (F.num) {
+        var fx0 = idx.map(function (i) { return F.c.v[i]; }), srt = fx0.slice().sort(function (a, b) { return a - b; }); E.xr = [srt[0], srt[srt.length - 1]];
+        var gOf = function (q) { if (!modK) return 0; if (M.num) return -1; var code = M.c ? A.factorOf(M.c).codes[idx[q]] : null; for (var z = 0; z < grp.length; z++) if (grp[z].v === code) return z; return -1; };
+        var gi = idx.map(function (_, q) { return gOf(q); });
+        if (!modK || !M.num) {
+          if (s.model === 'lm' || s.model === 'pois') {
+            E.ptsByGroup = true;
+            var gap = function (arr) { var u = {}; arr.forEach(function (v) { u[v] = 1; }); var k = Object.keys(u).map(Number).sort(function (a, b) { return a - b; }); if (k.length > 14) return 0; var g0 = Infinity; for (var z = 1; z < k.length; z++) g0 = Math.min(g0, k[z] - k[z - 1]); return isFinite(g0) ? g0 : 0; }, gy = gap(yraw), gx = gap(fx0), sd0 = 12345, rnd = function () { sd0 = (sd0 * 1103515245 + 12345) % 2147483648; return sd0 / 2147483648 - .5; };
+            yraw.forEach(function (yy, q) { if (gi[q] >= 0) E.pts.push({ x: fx0[q] + gx * .6 * rnd(), y: yy + gy * .6 * rnd(), g: gi[q] }); });
+            if (gy || gx) E.jit = true;
+          }
+          else grp.forEach(function (g, z) { var ii = []; gi.forEach(function (gg, q) { if (gg === z) ii.push(q); }); ii.sort(function (a, b) { return fx0[a] - fx0[b]; }); var nb = Math.max(4, Math.min(10, Math.floor(ii.length / 40))), per = ii.length / nb; for (var bq = 0; bq < nb; bq++) { var seg = ii.slice(Math.round(bq * per), Math.round((bq + 1) * per)); if (seg.length < 8) continue; var sw = 0, sx = 0, sy = 0; seg.forEach(function (q) { var w = wv(q); sw += w; sx += w * fx0[q]; sy += w * yraw[q]; }); E.bins.push({ x: sx / sw, y: sy / sw, g: z }); } });
+        }
+        var x10 = ML.quantile7(srt, .1), x90 = ML.quantile7(srt, .9);
+        if (x90 > x10) {
+          var pre = 'Entre el percentil 10 (' + f(x10, 1) + ') y el 90 (' + f(x90, 1) + ') de «' + F.label + '»: ', items = [];
+          grp.forEach(function (g) {
+            var c = contrast(rowAt(x10, g.v), rowAt(x90, g.v)), p1 = pred(x10, g.v), p2 = pred(x90, g.v), gl = g.label ? 'en «' + g.label + '», ' : '', ci = function (u, v) { return 'IC 95 % ' + f(u, 2) + ' a ' + f(v, 2); };
+            if (s.model === 'lm') items.push(gl + (g.label ? '' : '«' + cy.l + '» ') + (c.eta >= 0 ? 'aumenta ' : 'disminuye ') + f(Math.abs(c.eta), 2) + ' (' + ci(c.lo, c.hi) + ')');
+            else if (s.model === 'logit') items.push(gl + 'la probabilidad prevista pasa de ' + f(p1.m * 100, 1) + ' % a ' + f(p2.m * 100, 1) + ' % (OR = ' + f(Math.exp(c.eta), 2) + '; ' + ci(Math.exp(c.lo), Math.exp(c.hi)) + ')');
+            else if (s.model === 'pois') items.push(gl + 'el recuento esperado pasa de ' + f(p1.m, 2) + ' a ' + f(p2.m, 2) + ' (IRR = ' + f(Math.exp(c.eta), 2) + '; ' + ci(Math.exp(c.lo), Math.exp(c.hi)) + ')');
+            else items.push(gl + 'el valor esperado pasa de ' + f(p1.m, 2) + ' a ' + f(p2.m, 2) + ' (OR acumulada = ' + f(Math.exp(c.eta), 2) + '; ' + ci(Math.exp(c.lo), Math.exp(c.hi)) + ')');
+          });
+          effSent.push(pre + (s.model === 'lm' && grp.length > 1 ? '«' + cy.l + '» ' : '') + items.join('; '));
+        }
+      }
+      E.notes = ['Forma: ' + formTxt, testTxt ? testTxt.charAt(0).toUpperCase() + testTxt.slice(1) : '', 'Resto de predictores en su media · banda = IC 95 % (Wald, método delta)' + (E.pts.length ? ' · puntos = casos observados' + (E.jit ? ' (con ligero desplazamiento aleatorio para no solaparse)' : '') : E.bins.length ? ' · círculos = medias observadas por tramos' : '') + (design ? ' · con diseño muestral' : '')];
+    }
     // contraste global
     var gp, gtxt, dfn = p, slopes = res.coef.length > p ? res.coef.slice(1) : res.coef;
     if (s.model === 'ord') { var lr = 2 * (res.loglik - res.null_loglik); gp = S.pChi(lr, p); gtxt = 'razón de verosimilitudes χ²(' + p + ') = ' + f(lr, 1); }
@@ -343,7 +510,8 @@
       if (isFinite(res.df)) { var Fv = W / p; gp = S.pF(Fv, p, res.df); gtxt = 'F de Wald(' + p + '; ' + f(res.df, 0) + ') = ' + f(Fv, 2); } else { gp = S.pChi(W, p); gtxt = 'χ² de Wald(' + p + ') = ' + f(W, 1); }
     }
     var nU = idx.length, kind = { lm: 'Regresión lineal (MCO)', logit: 'Regresión logística binaria', pois: 'Regresión de Poisson (cuasi-Poisson)', ord: 'Regresión ordinal (odds proporcionales)' }[s.model] + (design ? ' · con diseño muestral' : '');
-    var chart = chartForest(terms, expo, expo ? (s.model === 'logit' ? 'Razón de odds (OR) e IC 95 % · escala logarítmica' : s.model === 'ord' ? 'OR acumulada e IC 95 % · escala logarítmica' : 'Razón de tasas (IRR) e IC 95 % · escala logarítmica') : 'Coeficiente e IC 95 % (unidades de Y' + (s.std ? ' por +1 DE de cada predictor numérico' : '') + ')');
+    var chart = E ? chartEffect(E) : chartForest(terms, expo, expo ? (s.model === 'logit' ? 'Razón de odds (OR) e IC 95 % · escala logarítmica' : s.model === 'ord' ? 'OR acumulada e IC 95 % · escala logarítmica' : 'Razón de tasas (IRR) e IC 95 % · escala logarítmica') : 'Coeficiente e IC 95 % (unidades de Y' + (s.std ? ' por +1 DE de cada predictor numérico' : '') + ')');
+    if (E) o.eff = { focal: F.k, form: form, knots: F.knots || null, groups: grp, curves: chart.curves, levels: E.levels, n: idx.length, joint: joint.map(function (j) { return { name: j.name, k: j.k, tag: j.tag, w: j.w }; }) };
     A.setH(chart.h); o.svg = chart.svg; o.n = nU; o.cap = cy.l + ' · ' + kind.split(' (')[0].toLowerCase() + ' · ' + xs.length + ' predictores';
     o.test = kind; o.why = 'Y «' + cy.l + '» · ' + xs.length + ' predictores · ' + f(nU, 0) + ' casos completos de ' + f(n0, 0);
     o.p = gp;
@@ -353,7 +521,7 @@
     else o.stats = [['Pseudo-R² (McFadden)', f(res.mcfadden, 3)], ['Niveles de Y', String(K)], ['AIC', f(res.aic, 0)]];
     o.verdict = gp < .05 ? 'Modelo significativo en conjunto (' + pTxt(gp) + ')' : 'El modelo no mejora al modelo nulo (' + pTxt(gp) + ')';
     // lectura
-    var top = terms.slice().sort(function (u, v) { return Math.abs(v.b / v.se) - Math.abs(u.b / u.se); }).slice(0, 3);
+    var okT = function (q) { var r = roles[q]; return !r || r.t === 'base' || (!modK && (r.t === 'mod' || (r.t === 'focal' && form === 'lin'))); }, top = terms.map(function (t, q) { t.q = q; return t; }).filter(function (t) { return t.info && okT(t.q); }).sort(function (u, v) { return Math.abs(v.b / v.se) - Math.abs(u.b / u.se); }).slice(0, 3);
     function sent(t) {
       var unit = t.info && t.info.kind === 'num' ? (s.std ? 'cada +1 DE (' + f(t.info.sd, 1) + ' unid.) de «' + t.info.k + '»' : 'cada unidad más de «' + t.info.k + '»') : '«' + t.name + '» frente a la categoría de referencia';
       if (!t.info) return '';
@@ -361,28 +529,45 @@
       return unit + ': ' + (s.model === 'pois' ? 'tasa ×' : 'odds ×') + f(t.est, 2) + ' (' + (t.est >= 1 ? '+' : '−') + f(Math.abs(t.est - 1) * 100, 0) + ' %; IC 95 % ' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '; ' + pTxt(t.p) + ')';
     }
     var sentences = top.filter(function (t) { return t.p < .05; }).map(sent).filter(Boolean);
-    o.read = (sentences.length ? 'Predictores con mayor peso: ' + sentences.join('; ') + '.' : 'Ningún predictor alcanza significación individual (p < 0,05).') + ' <strong>Para el periodista</strong>: son asociaciones condicionadas al resto de predictores, no efectos causales.';
-    var vifBad = terms.filter(function (t) { return t.vif > 5; }), warns = [];
+    var lead = E ? 'El gráfico muestra el valor previsto de «' + cy.l + '» según «' + F.label + '» (' + formTxt + ') con el resto de predictores en su media. ' + (testTxt ? 'Contrastes — ' + testTxt + '. ' : '') + (effSent.length ? effSent.join('; ') + '. ' : '') : '';
+    o.read = lead + (sentences.length ? 'Otros predictores con mayor peso: ' + sentences.join('; ') + '.' : 'Ningún predictor alcanza significación individual (p < 0,05).') + ' <strong>Para el periodista</strong>: son asociaciones condicionadas al resto de predictores, no efectos causales.';
+    var vifBad = terms.filter(function (t) { var r = roles[t.q === undefined ? terms.indexOf(t) : t.q]; return t.vif > 5 && (!r || r.t === 'base' || (r.t !== 'int' && form === 'lin' && !modK)); }), warns = [];
     if (vifBad.length) warns.push('colinealidad elevada (VIF > 5) en ' + vifBad.map(function (t) { return t.name; }).join(', ') + ': los coeficientes individuales son inestables');
     if (s.model === 'pois' && res.pearsonDisp > 1.5) warns.push('sobredispersión (φ = ' + f(res.pearsonDisp, 1) + '): se usan errores cuasi-Poisson, más amplios que los de Poisson');
     if (!design && st.ctys.length !== 1 && !useFE && st.ds.byK.cntry) warns.push('muestra conjunta de varios países sin efectos fijos: las diferencias entre países pueden confundirse con los predictores');
     if (!design && A.hasDesign()) warns.push('sin ponderar: el modelo describe la muestra y no la población; marque «Con diseño muestral» para estimar con anweight, psu y stratum');
     var sizeTxt = s.model === 'lm' ? 'R² = ' + f(res.r2, 3) + ' (ajustado ' + f(res.r2adj, 3) + '): los predictores explican el ' + f(res.r2 * 100, 1) + ' % de la varianza de «' + cy.l + '».' : s.model === 'logit' ? 'AUC = ' + f(res.auc, 3) + ' (0,5 = azar; 1 = discriminación perfecta); pseudo-R² de McFadden = ' + f(res.mcfadden, 3) + '; acierto con corte 0,5 = ' + f(res.accuracy * 100, 1) + ' % frente a ' + f(Math.max(res.prevalence, 1 - res.prevalence) * 100, 1) + ' % de la clase mayoritaria.' : 'Pseudo-R² = ' + f(res.mcfadden, 3) + '.';
     o.three = [['Evidencia', 'Contraste global: ' + gtxt + ', ' + pTxt(gp) + '. ' + f(nU, 0) + ' casos completos de ' + f(n0, 0) + (design ? '; errores típicos de diseño (gl = ' + f(res.df, 0) + ')' : '') + '.'], ['Tamaño', sizeTxt], ['Relevancia', warns.length ? 'Cautelas: ' + warns.join('; ') + '.' : 'Asociación no implica causalidad; revise la colinealidad y la cobertura de los datos antes de generalizar.']];
-    var rows = terms.map(function (t) { return '<tr><td>' + esc(t.name) + '</td><td class="r">' + f(t.est, 3) + '</td><td class="r">' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '</td><td class="r ' + (t.p < .05 ? 's' : '') + '">' + fp(t.p) + '</td>' + (s.model === 'lm' || s.model === 'logit' || s.model === 'pois' ? '<td class="r' + (t.vif > 5 ? ' s' : '') + '">' + (isFinite(t.vif) ? f(t.vif, 1) : '—') + '</td>' : '') + '</tr>'; }).join('');
+    var vifOk = function (q) { var r = roles[q]; return !r || r.t === 'base' || (r.t !== 'int' && form === 'lin' && !modK); };
+    var rows = terms.map(function (t, q) { t.vifShow = vifOk(q); return '<tr><td>' + esc(t.name) + '</td><td class="r">' + f(t.est, 3) + '</td><td class="r">' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '</td><td class="r ' + (t.p < .05 ? 's' : '') + '">' + fp(t.p) + '</td>' + (s.model === 'lm' || s.model === 'logit' || s.model === 'pois' ? '<td class="r' + (t.vif > 5 && t.vifShow ? ' s' : '') + '">' + (isFinite(t.vif) && t.vifShow ? f(t.vif, 1) : '—') + '</td>' : '') + '</tr>'; }).join('');
     o.post = '<div class="ctlcard"><b class="post-h">Coeficientes' + (expo ? (s.model === 'pois' ? ' (razón de tasas, exp β)' : ' (razón de odds, exp β)') : '') + '</b><div class="datawrap" style="max-height:340px"><table class="res"><thead><tr><th>Término</th><th class="r">' + (expo ? (s.model === 'pois' ? 'IRR' : 'OR') : 'β') + '</th><th class="r">IC 95 %</th><th class="r">p</th>' + (s.model !== 'ord' ? '<th class="r">VIF</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<b class="post-h" style="margin-top:8px">Contraste conjunto por variable (Wald)</b><table class="res"><thead><tr><th>Variable</th><th class="r">gl</th><th class="r">' + (joint.length && joint[0].w.kind === 'F' ? 'F' : 'χ²') + '</th><th class="r">p</th></tr></thead><tbody>' + joint.map(function (j) { return j.w.error ? '<tr><td>' + esc(j.name) + '</td><td class="r" colspan="3">no estimable</td></tr>' : '<tr><td>' + esc(j.name) + '</td><td class="r">' + (j.w.kind === 'F' ? j.w.q + '; ' + f(j.w.df, 0) : j.w.q) + '</td><td class="r">' + f(j.w.stat, 2) + '</td><td class="r ' + (j.w.p < .05 ? 's' : '') + '">' + fp(j.w.p) + '</td></tr>'; }).join('') + '</tbody></table>' +
       '<p class="hint" style="margin-top:5px">Referencias de las categóricas: ' + esc(refs.join(' · ') || '—') + '. ' + (s.model === 'ord' ? 'Umbrales (logit): ' + res.thresholds.map(function (t) { return f(t.b, 2); }).join(' | ') + '.' : '') + (res.aic !== undefined ? ' AIC = ' + f(res.aic, 1) + '.' : '') + '</p>' + (warns.length ? '<div class="ctlv sup"><b>Cautelas</b> · ' + esc(warns.join('; ')) + '.</div>' : '') + '</div>';
     o.ficha = [['Modelo', kind + (s.model === 'logit' ? ' · éxito: «' + lvName + '»' : '')], ['Variable Y', cy.l + ' (' + cy.k + ')'], ['Predictores', xs.concat(useFE ? ['país (efectos fijos)'] : []).join(', ') + (s.std ? ' · numéricos tipificados' : '')],
-      ['Ponderación', design ? 'anweight · EE de linealización (psu, stratum)' : 'Sin ponderar · EE del modelo' + (s.model === 'pois' ? ' (cuasi-Poisson)' : '')], ['Categorías de referencia', refs.join(' · ')], ['Contraste por variable', 'Wald conjunto ' + (isFinite(res.df) && s.model !== 'ord' ? 'F (gl del ' + (design ? 'diseño' : 'modelo') + ')' : 'χ²') + '; no depende de la referencia'], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]];
-    o.key = [o.verdict, sizeTxt].concat(sentences.slice(0, 2));
+      ['Ponderación', design ? 'anweight · EE de linealización (psu, stratum)' : 'Sin ponderar · EE del modelo' + (s.model === 'pois' ? ' (cuasi-Poisson)' : '')], ['Categorías de referencia', refs.join(' · ')]];
+    if (E) o.ficha.push(['Gráfico', 'Valores previstos según «' + F.label + '» · forma ' + formTxt + (modK ? ' · interacción con «' + M.label + '»' : '') + ' · resto de predictores en su media · IC 95 % (método delta)']);
+    if (testTxt) o.ficha.push(['Contrastes de forma', testTxt]);
+    o.ficha.push(['Contraste por variable', 'Wald conjunto ' + (isFinite(res.df) && s.model !== 'ord' ? 'F (gl del ' + (design ? 'diseño' : 'modelo') + ')' : 'χ²') + '; no depende de la referencia'], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]);
+    o.key = [o.verdict, sizeTxt].concat(E && testTxt ? [testTxt.charAt(0).toUpperCase() + testTxt.slice(1)] : [], E && effSent.length ? [effSent.join('; ')] : [], E ? [] : sentences.slice(0, 2));
     o.vars = [s.y].concat(xs);
     // código R
-    var fx = [], pre = '';
-    xs.forEach(function (k) { var c = colOf(k); if (c.type === 'num') fx.push(s.std ? 'scale(' + rn(k) + ')' : rn(k)); else { var fa3 = A.factorOf(c), rf = s.refs && s.refs[k], lvR = rf && fa3.levels.indexOf(rf) >= 0 ? [rf].concat(fa3.levels.filter(function (l) { return l !== rf; })) : fa3.levels; pre += 'datos$' + rn(k) + ' <- factor(datos$' + rn(k) + ', levels = ' + rv(lvR) + ')   # referencia: «' + lvR[0] + '»\n'; fx.push(rn(k)); } });
-    if (useFE) fx.push('factor(cntry)');
+    var fx = [], fxLin = [], fxNoInt = [], pre = '', rnum = function (t) { return String(+t.toFixed(6)); };
+    var termFor = function (k, mode) { // mode: 'lin' fuerza el término focal lineal
+      var c = colOf(k);
+      if (c.type === 'num') {
+        if (F.k === k && F.num && form !== 'lin' && mode !== 'lin') { var xv = rn(k); return form === 'poly2' ? 'poly(' + xv + ', 2)' : form === 'poly3' ? 'poly(' + xv + ', 3)' : form === 'rcs' ? 'rcs(' + xv + ', c(' + F.knots.map(rnum).join(', ') + '))' : '(' + xv + ' + ' + F.knots.map(function (t) { return 'pmax(' + xv + ' - ' + rnum(t) + ', 0)'; }).join(' + ') + ')'; }
+        return (s.std || k === modK) ? 'scale(' + rn(k) + ')' : rn(k);
+      }
+      var fa3 = A.factorOf(c), rf = s.refs && s.refs[k], lvR = rf && fa3.levels.indexOf(rf) >= 0 ? [rf].concat(fa3.levels.filter(function (l) { return l !== rf; })) : fa3.levels; if (mode !== 'lin' && mode !== 'noint') pre += 'datos$' + rn(k) + ' <- factor(datos$' + rn(k) + ', levels = ' + rv(lvR) + ')   # referencia: «' + lvR[0] + '»\n'; return rn(k);
+    };
+    xs.forEach(function (k) {
+      if (modK && k === M.k) { termFor(k); return; }
+      var tm = termFor(k), tl = termFor(k, 'lin'), mt = modK && k === F.k ? termFor(M.k, 'noint') : null;
+      fx.push(mt ? '(' + tm + ') * ' + mt : tm); fxLin.push(mt ? '(' + tl + ') * ' + mt : tl); fxNoInt.push(mt ? tm + ' + ' + mt : tm);
+    });
+    if (useFE) { fx.push('factor(cntry)'); fxLin.push('factor(cntry)'); fxNoInt.push('factor(cntry)'); }
     var yv = rn(s.y), fml;
-    var code = A.head() + pre;
+    var code = A.head() + pre + (form === 'rcs' && F.k ? 'library(rms)   # rcs(): spline cúbico restringido (nudos explícitos, los mismos del panel)\n' : '') + (form === 'poly2' || form === 'poly3' ? '# poly() usa una base ortogonal: mismo ajuste que el panel, coeficientes distintos\n' : '');
     if (s.model === 'logit') { code += 'datos$y1 <- as.numeric(datos$' + yv + ' == ' + rs(lvName) + ')\n'; yv = 'y1'; }
     fml = yv + ' ~ ' + fx.join(' + ');
     if (s.model === 'ord') code += 'library(MASS)\nmod <- polr(factor(' + yv + ', ordered = TRUE) ~ ' + fx.join(' + ') + ', data = datos, Hess = TRUE, method = "logistic")\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))   # razones de odds acumuladas (IC de Wald)';
@@ -390,10 +575,23 @@
     else if (s.model === 'lm') code += 'mod <- lm(' + fml + ', data = datos)\nsummary(mod)\nconfint(mod)\nlibrary(car); vif(mod)   # colinealidad';
     else if (s.model === 'logit') code += 'mod <- glm(' + fml + ', data = datos, family = binomial)\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))\nlibrary(pROC); auc(roc(datos$' + yv + '[complete.cases(datos[, c(' + rv([s.y].concat(xs)) + ')])], fitted(mod)))';
     else code += 'mod <- glm(' + fml + ', data = datos, family = quasipoisson)\nsummary(mod)   # φ = dispersión estimada\nexp(cbind(IRR = coef(mod), confint.default(mod)))';
-    var terml = rv(fx);
+    var terml = rv(modK ? fxNoInt.filter(function (q, i) { return i >= 0; }) : fx);
     if (s.model === 'ord') code += '\n\n# Contraste conjunto por variable (Wald)\nlibrary(car)\nAnova(mod, type = "II", test.statistic = "Wald")';
-    else if (design) code += '\n\n# Contraste conjunto por variable: F de Wald con los gl del diseño\nfor (t in ' + terml + ') print(regTermTest(mod, t))';
+    else if (design) code += '\n\n# Contraste conjunto por variable: F de Wald con los gl del diseño\nfor (t in ' + terml + ') print(regTermTest(mod, as.formula(paste("~", t))))';
     else code += '\n\n# Contraste conjunto por variable (tipo II)\nlibrary(car)\nAnova(mod, type = "II", test.statistic = "' + (s.model === 'logit' ? 'Wald' : 'F') + '")';
+    var callFor = function (name, rhs) {
+      var fm = yv + ' ~ ' + rhs;
+      if (s.model === 'ord') return name + ' <- polr(factor(' + yv + ', ordered = TRUE) ~ ' + rhs + ', data = datos, Hess = TRUE, method = "logistic")';
+      if (design) return name + ' <- svyglm(' + fm + ', design = des, family = ' + { lm: 'gaussian()', logit: 'quasibinomial()', pois: 'quasipoisson()' }[s.model] + ')';
+      if (s.model === 'lm') return name + ' <- lm(' + fm + ', data = datos)';
+      return name + ' <- glm(' + fm + ', data = datos, family = ' + (s.model === 'logit' ? 'binomial' : 'quasipoisson') + ')';
+    }, anTest = !design && s.model === 'logit' ? ', test = "Chisq"' : !design && s.model === 'pois' ? ', test = "F"' : '';
+    if (F.k && ((form !== 'lin' && F.num) || modK)) {
+      code += '\n\n# Contrastes de forma e interacción (razón de verosimilitudes o Rao-Scott; el panel usa Wald: resultados muy próximos)\n';
+      if (form !== 'lin' && F.num) code += callFor('mod_lin', fxLin.join(' + ')) + '\nanova(mod_lin, mod' + anTest + ')   # no linealidad\n';
+      if (modK) code += callFor('mod_noint', fxNoInt.join(' + ')) + '\nanova(mod_noint, mod' + anTest + ')   # interacción\n# el bloque «principal + interacción» del panel es un Wald conjunto de todos los coeficientes de esa variable\n';
+    }
+    if (E) code += '\n# Gráfico de efectos: valores previstos con el resto de predictores en su media\n' + (design ? 'library(ggeffects)   # con svyglm, los factores se fijan en su referencia\nplot(ggpredict(mod, terms = c("' + rn(F.k) + ' [all]"' + (modK ? ', "' + rn(M.k) + '"' : '') + ')))' : 'library(effects)\nplot(' + (modK ? 'Effect(c("' + rn(F.k) + '", "' + rn(M.k) + '"), mod)' : 'predictorEffect("' + rn(F.k) + '", mod)') + ')');
     code += '\n# R excluye por defecto los casos con NA en cualquiera de las variables del modelo (eliminación por lista)';
     return A.finish(o, code);
   };

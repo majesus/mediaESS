@@ -172,3 +172,10 @@ Código: MIT (`LICENSE`). Datos: condiciones propias en `data/README.md` (los da
 - European Social Survey European Research Infrastructure (ESS ERIC). (2026). *ESS11 integrated file, edition 4.2* [Data set]. Sikt - Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11e04_2
 - European Social Survey European Research Infrastructure (ESS ERIC). (2024). *ESS11 Data Documentation*. Sikt - Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11-2023
 - Lumley, T. (2004). Analysis of complex survey samples. *Journal of Statistical Software*, 9(8), 1–19. https://doi.org/10.18637/jss.v009.i08
+
+
+## Regresión: gráficos de efectos y forma funcional
+
+La pestaña «Regresión» dibuja por defecto el **valor previsto** de la variable resultado según un predictor focal (nube de puntos observados o medias por tramos, curva ajustada y banda de confianza al 95 % por el método delta, con el resto de predictores en su media). Formas disponibles: lineal, polinomio de grado 2 o 3, recta segmentada (spline lineal) y spline cúbico restringido (nudos de Harrell, como `rms::rcs`). Con un moderador se estima la interacción y se dibuja una curva por grupo (−1 DE, media y +1 DE si es numérico). Se informan los contrastes de Wald de no linealidad y de interacción.
+
+Validación: `node tests/reg_effects_dump.js > /tmp/reg_js.json && python3 tests/reg_effects_crosscheck.py /tmp/reg_js.json` compara 16 escenarios (lineal, logística, Poisson, ordinal y regresión lineal con diseño muestral) con statsmodels, numpy y patsy (`cr`). Diferencias máximas: ~1e-12 en lineal y Poisson, ~1e-8 en logística, ~1e-6 en ordinal. El caso con diseño muestral se contrasta con una implementación propia en numpy de la linealización de Taylor, no con R `survey`.

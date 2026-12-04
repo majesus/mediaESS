@@ -49,4 +49,14 @@ Object.entries(WG.groups).forEach(([g, idx]) => {
 const pr = ML.prepare([{ k: 'a', v: [1, 2, null, 4] }, { k: 'b', v: [1, null, null, 3] }, { k: 'c', v: [5, 5, 5, 5] }], { na: 'listwise', maxNA: 0.6 });
 assert.deepStrictEqual(pr.idx, [0, 3]); assert.deepStrictEqual(pr.vars, ['a', 'b']); assert(pr.dropped.some(d => d.k === 'c')); ok += 3;
 const pm = ML.prepare([{ k: 'a', v: [1, 2, null, 4] }], { na: 'mean' }); near(pm.X[2][0], 7 / 3, 1e-12, 'imputación media'); assert.strictEqual(pm.report.imputed, 1); ok++;
+// ---- spline cúbico restringido, nudos de Harrell y predicción lineal (valores de numpy.quantile y de la fórmula de Harrell)
+{
+  const xs = [2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233];
+  [[3, [3, 21, 144]], [4, [2.5, 10.5, 44.5, 188.5]], [5, [2.5, 7.25, 21, 63.5, 188.5]]].forEach(([k, ref]) => { const kn = ML.rcsKnots(xs.slice().reverse(), k); kn.forEach((v, i) => near(v, ref[i], 1e-12, 'nudo RCS k=' + k)); ok += kn.length; });
+  assert.strictEqual(ML.rcsKnots(xs, 6), null); ok++;
+  near(ML.quantile7(xs, .1), 3, 1e-12, 'cuantil 0,10'); near(ML.quantile7(xs, .77), 78.8, 1e-9, 'cuantil 0,77'); ok += 2;
+  const kn4 = [2.5, 10.5, 44.5, 188.5], REF = { 1: [1, 0, 0], 10: [10, 0.01219432882414152, 0], 40: [40, 1.52429110301769, 0.7420619435772922], 100: [100, 20.408253934703435, 14.614388675713956], 300: [300, 150.0483870967742, 114.84385478089955] };
+  Object.keys(REF).forEach(x => { const b = ML.rcsBasis(+x, kn4); REF[x].forEach((v, i) => near(b[i], v, 1e-10, 'base RCS x=' + x)); ok += 3; });
+  const pr2 = ML.predictRow([1, 2], [[4, 1], [1, 9]], [1, 3]); near(pr2.eta, 7, 1e-12, 'η'); near(pr2.se, Math.sqrt(4 + 2 * 3 * 1 + 9 * 9), 1e-12, 'EE de la predicción'); ok += 2;
+}
 console.log('OK · ' + ok + ' comprobaciones del motor multivariante superadas');
