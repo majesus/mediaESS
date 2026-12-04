@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mediaESS · Consola de contrastes</title>
-<meta name="description" content="Consola interactiva para calcular en el navegador chi-cuadrado, binomial, t, ANOVA, dos factores y correlación sobre un CSV, con control por una tercera variable e interacción (European Social Survey, ronda 11, España, o un archivo propio).">
+<meta name="description" content="Consola interactiva para calcular en el navegador chi-cuadrado, binomial, t, ANOVA, dos factores y correlación sobre un CSV, con control por una tercera variable e interacción (European Social Survey, ronda 11, 30 países, con comparación entre países ponderada y con diseño muestral, o un archivo propio).">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/consola.css">
@@ -20,12 +20,13 @@
 <p class="sub">Si solo podemos <strong>observar</strong> sexo, edad o estudios, ¿qué rasgos <strong>psicográficos</strong>, actitudinales y de consumo de medios podemos inferir? Elija dos variables: el laboratorio aplica el contraste que corresponde a su tipo, como en Estadística, <strong>lo calcula en su navegador</strong> (sin servidor) y lo traduce a una decisión de planificación, con el código de <strong>R</strong> equivalente para comprobarlo.</p>
 
 <div class="modebar"><span class="mb-l">Selección del contraste</span>
-  <div class="seg" id="modeseg" role="group" aria-label="Modo de selección del contraste"><button type="button" data-m="auto" class="on">Automática · la elige el asistente</button><button type="button" data-m="manual">Manual · la elijo yo</button></div>
+  <div class="seg" id="modeseg" role="group" aria-label="Modo de selección del contraste"><button type="button" data-m="auto" class="on">Automática · la elige el asistente</button><button type="button" data-m="manual">Manual · la elijo yo</button><button type="button" data-m="cty">Países · con diseño muestral</button></div>
   <span class="hint" id="modehint"></span></div>
 <nav class="tabs" id="tabs" aria-label="Contraste ejecutado"></nav>
 
 <div class="toolbar">
-  <div class="ctl" style="flex:1;min-width:240px"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
+  <div class="ctl" style="flex:1;min-width:220px"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
+  <div class="ctl" id="ctybox" style="flex:1;min-width:220px"><span><em>00</em>País (contrastes 01–06)</span><select id="cty" aria-label="País"></select></div>
   <div class="row"><label class="btn" for="file" style="cursor:pointer">Subir mi CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn" id="dl" href="#" download>Descargar CSV</a></div>
   <div class="dsinfo" id="dsinfo">—</div>
 </div>

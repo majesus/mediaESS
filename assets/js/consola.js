@@ -7,8 +7,10 @@
   var W = 600, H = 340, curH = 340;
 
   var DATASETS = [
-    { id: 'ess11_es', name: 'ESS ronda 11 · España (n = 1.844)', csv: 'data/ess11_es.csv', dic: 'data/ess11_es_diccionario.json',
-      src: 'Fuente: European Social Survey ERIC (2025), ESS round 11 – 2023 (DOI 10.21338/ess11-2023), España; subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11». Datos con licencia CC BY-NC-SA 4.0 (uso no comercial). Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
+    { id: 'ess11_europa', ess: true, name: 'ESS ronda 11 · 30 países (n = 50.116)', csv: 'data/ess11_europa.csv', dic: 'data/ess11_europa_diccionario.json',
+      src: 'Fuente: European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, <a href="https://doi.org/10.21338/ess11e04_2">doi:10.21338/ess11e04_2</a>; 30 países, variables recodificadas según el codebook («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0 (uso no comercial); documentación CC BY-SA 4.0. Los contrastes 01–06 son de muestreo aleatorio simple y sin ponderar; el modo «Países · diseño» pondera con <code>anweight</code> y usa <code>psu</code> y <code>stratum</code>. Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
+      cty: { y: 'likrisk', lv: '', gx: '', ga: '', gb: '' },
+      ctyPresets: [['Gusto por el riesgo', 'likrisk'], ['Fuma (%)', 'fuma', 'Sí'], ['Brecha por sexo · riesgo', 'likrisk', '', 'sexo', 'Mujer', 'Hombre'], ['Minutos en Internet', 'netustm'], ['Inmigración', 'imwbcnt'], ['Brecha 15-29 vs 60-74 · diversión', 'i_fun', '', 'edad_t', '15-29', '60-74']],
       presets: [['Edad × diversión','edad_t','i_fun','num'],['Sexo × riesgo','sexo','likrisk','num'],['Edad × minutos en Internet','edad','netustm','num'],['Estudios × inmigración','estudios','imwbcnt','num'],['Edad × tradición (%)','edad_t','i_tra','cat'],['Sexo × fumar','sexo','fuma','cat']],
       def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
@@ -18,7 +20,8 @@
   ];
 
   var $ = function (id) { return document.getElementById(id); };
-  var st = { mode: 'auto', tab: 'chi', autoSel: null, ds: null, meta: DATASETS[0], sel: {}, blobUrl: null };
+  var st = { mode: 'auto', tab: 'chi', saved: {}, ds: null, full: null, dic: null, cty: 'ES', meta: DATASETS[0], sel: {}, blobUrl: null };
+  var CNAME = (function () { try { var dn = new Intl.DisplayNames(['es'], { type: 'region' }); return function (c) { try { return dn.of(c) || c; } catch (e) { return c; } }; } catch (e) { return function (c) { return c; }; } })();
 
   // ------------------------------------------------------------------ formato
   function f(v, d) { return isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'; }
@@ -56,14 +59,14 @@
       var raw = [], numOk = 0, nn = 0, i;
       for (i = 1; i <= n; i++) { var s = (rows[i][j] === undefined ? '' : rows[i][j]).trim(); if (NA[s]) raw.push(null); else { raw.push(s); nn++; if (/^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) numOk++; } }
       var d = dmap[h] || {}, isNum = d.type ? d.type === 'num' : (nn > 0 && numOk / nn >= 0.95);
-      var col = { k: h, l: d.l || h, type: isNum ? 'num' : 'cat', unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden: d.type === 'id', g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
+      var col = { k: h, l: d.l || h, type: isNum ? 'num' : 'cat', unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden: d.type === 'id' || !!d.role, role: d.role, g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
       if (isNum) col.v = raw.map(function (s) { if (s === null) return null; var x = parseFloat(decComma ? s.replace(',', '.') : s.replace(',', '.')); return isFinite(x) ? x : null; });
       else col.v = raw;
       var u = {}; col.v.forEach(function (x) { if (x !== null) u[x] = 1; }); col.nuniq = Object.keys(u).length;
       if (!d.type && h.toLowerCase() === 'id' && isNum && col.nuniq === n) col.hidden = true;
       cols.push(col);
     });
-    return { name: name, n: n, hasObs: !!(dic && dic.observable), cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
+    return { name: name, n: n, hasObs: !!(dic && dic.observable), dic: dic, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
   }
 
   // ------------------------------------------------------------------ factores
@@ -116,15 +119,25 @@
   function catOnly() { return visible().filter(function (c) { return c.type === 'cat' && c.nuniq >= 2 && c.nuniq <= 30; }); }
 
   // ------------------------------------------------------------------ interfaz
-  function key() { return st.mode === 'auto' ? 'auto' : st.tab; }
+  function key() { return st.mode === 'auto' || st.mode === 'cty' ? st.mode : st.tab; }
   function init() {
     $('ds').innerHTML = DATASETS.map(function (d, i) { return '<option value="' + i + '">' + esc(d.name) + '</option>'; }).join('') + '<option value="up" hidden></option>';
     $('tabs').innerHTML = TABS.map(function (t) { return '<button type="button" data-t="' + t.id + '"><em>' + t.n + '</em>' + esc(t.l) + '</button>'; }).join('');
-    $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || st.mode === 'auto') return; st.tab = b.getAttribute('data-t'); setDefaults(); renderAll(); });
+    $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || st.mode !== 'manual') return; st.tab = b.getAttribute('data-t'); setDefaults(); renderAll(); });
     $('modeseg').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var m = b.getAttribute('data-m'); if (m === st.mode) return;
-      if (m === 'manual') { var cur = window.__mediaESS && window.__mediaESS.result; st.autoSel = st.sel; st.mode = 'manual'; if (cur && cur.manual) { st.tab = cur.manual.tab; st.sel = cur.manual.sel; } else setDefaults(); }
-      else { st.mode = 'auto'; if (st.autoSel) st.sel = st.autoSel; else setDefaults(); }
+      if (m === 'cty' && !hasDesign()) return;
+      var prev = st.mode, cur = window.__mediaESS && window.__mediaESS.result; st.saved[prev] = { sel: st.sel, tab: st.tab };
+      st.mode = m;
+      if (m === 'manual' && prev === 'auto' && cur && cur.manual) { st.tab = cur.manual.tab; st.sel = cur.manual.sel; }
+      else if (st.saved[m]) { st.sel = st.saved[m].sel; if (m === 'manual') st.tab = st.saved[m].tab; if (m !== 'cty' && !selValid(st.sel)) setDefaults(); }
+      else setDefaults();
+      renderAll();
+    });
+    $('cty').addEventListener('change', function () {
+      st.cty = $('cty').value; var keep = st.sel; applyCountry();
+      if (st.mode === 'cty') { st.sel.ref = st.cty !== '*' ? st.cty : st.sel.ref; }
+      else if (!selValid(keep)) setDefaults();
       renderAll();
     });
     $('ds').addEventListener('change', function () { if ($('ds').value !== 'up') loadBuiltin(DATASETS[+$('ds').value]); });
@@ -149,16 +162,44 @@
         $('msg').innerHTML = '<div class="err">No se pudo cargar <code>' + esc(meta.csv) + '</code> (' + esc(e.message) + '). Si abrió el archivo con doble clic (<code>file://</code>), sirva la carpeta con <code>python -m http.server</code> o utilice «Subir mi CSV».</div>';
       });
   }
+  // vista filtrada por país: mismas columnas, solo las filas del país elegido ('*' = todos)
+  function countryView(full, code) {
+    var cc = full.byK.cntry; if (!cc || code === '*') return full;
+    var idx = []; for (var i = 0; i < full.n; i++) if (cc.v[i] === code) idx.push(i);
+    var cols = full.cols.map(function (c) {
+      var o = {}; Object.keys(c).forEach(function (k) { o[k] = c[k]; });
+      o.v = idx.map(function (i) { return c.v[i]; });
+      var u = {}; o.v.forEach(function (x) { if (x !== null) u[x] = 1; }); o.nuniq = Object.keys(u).length; return o;
+    });
+    return { name: full.name, n: idx.length, hasObs: full.hasObs, dic: full.dic, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: full.text, rows: idx };
+  }
+  function ctyLabel(c) { return c === '*' ? 'Todos los países' : CNAME(c) + ' (' + c + ')'; }
+  function renderCtySelect() {
+    var cc = st.full && st.full.byK.cntry, box = $('ctybox');
+    if (!cc) { box.style.display = 'none'; st.cty = '*'; return; }
+    box.style.display = '';
+    var cs = factorOf(cc).levels.slice().sort(function (a, b) { return CNAME(a).localeCompare(CNAME(b), 'es'); });
+    if (st.cty !== '*' && cs.indexOf(st.cty) < 0) st.cty = cs.indexOf('ES') >= 0 ? 'ES' : '*';
+    var cnt = {}; cc.v.forEach(function (x) { if (x !== null) cnt[x] = (cnt[x] || 0) + 1; });
+    $('cty').innerHTML = '<option value="*">Todos los países (' + cs.length + ') · muestra conjunta</option>' + cs.map(function (c) { return '<option value="' + esc(c) + '"' + (c === st.cty ? ' selected' : '') + '>' + esc(CNAME(c)) + ' · ' + esc(c) + ' (n = ' + f(cnt[c], 0) + ')</option>'; }).join('');
+    $('cty').value = st.cty;
+  }
+  function applyCountry() {
+    cache = {}; st.ds = countryView(st.full, st.cty);
+    var ds = st.ds, nn = ds.cols.filter(function (c) { return !c.hidden; });
+    $('dsinfo').innerHTML = (st.full.byK.cntry ? '<b>' + esc(ctyLabel(st.cty)) + '</b> · ' : '') + '<b>' + f(ds.n, 0) + '</b> filas · <b>' + nn.length + '</b> variables (' + nn.filter(function (c) { return c.type === 'num'; }).length + ' numéricas, ' + nn.filter(function (c) { return c.type === 'cat'; }).length + ' categóricas)' + (st.full.byK.anweight ? ' · con pesos y diseño (<code>anweight</code>, <code>psu</code>, <code>stratum</code>)' : '');
+    renderPreview();
+  }
   function useDataset(ds, meta, text, fname_, href) {
-    cache = {}; st.ds = ds; st.meta = meta; ds.text = text;
+    cache = {}; st.full = ds; st.meta = meta; ds.text = text; st.ctyIdx = null;
+    if (st.mode === 'cty' && !ds.byK.anweight) st.mode = 'auto';
+    renderCtySelect(); cache = {};
     var sel = $('ds'); if (meta.id === 'up') { var o = sel.querySelector('option[value="up"]'); o.hidden = false; o.textContent = 'Archivo propio · ' + meta.name; sel.value = 'up'; } else sel.value = String(DATASETS.indexOf(meta));
     if (st.blobUrl) { URL.revokeObjectURL(st.blobUrl); st.blobUrl = null; }
     var dl = $('dl'); if (href) dl.setAttribute('href', href); else { st.blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); dl.setAttribute('href', st.blobUrl); }
     dl.setAttribute('download', fname_ || 'datos.csv');
-    var nn = ds.cols.filter(function (c) { return !c.hidden; });
-    $('dsinfo').innerHTML = '<b>' + f(ds.n, 0) + '</b> filas · <b>' + nn.length + '</b> variables (' + nn.filter(function (c) { return c.type === 'num'; }).length + ' numéricas, ' + nn.filter(function (c) { return c.type === 'cat'; }).length + ' categóricas)';
     $('src').innerHTML = meta.src;
-    renderPreview(); st.mode = 'auto'; st.autoSel = null; setDefaults(); renderAll();
+    applyCountry(); if (st.mode !== 'cty') st.mode = 'auto'; st.saved = {}; setDefaults(); renderAll();
   }
   function renderPreview() {
     var ds = st.ds, cols = ds.cols, k = Math.min(ds.n, 25), h = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c.k) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -168,7 +209,15 @@
 
   // ------------------------------------------------------------------ selección por defecto
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i].k === k) return k; return list.length ? list[0].k : null; }
+  // ¿siguen existiendo (y variando) en el país elegido las variables y niveles de una selección guardada?
+  function selValid(sel) {
+    var ok = ['x', 'y', 'v', 'a', 'b', 'z'].every(function (k) { return !sel[k] || (st.ds.byK[sel[k]] && st.ds.byK[sel[k]].nuniq >= 2); });
+    if (ok && key() === 't') { var tl = factorOf(st.ds.byK[sel.x]).levels; ok = tl.indexOf(sel.l1) >= 0 && tl.indexOf(sel.l2) >= 0; }
+    if (ok && key() === 'bin') ok = factorOf(st.ds.byK[sel.v]).levels.indexOf(sel.lv) >= 0;
+    return ok;
+  }
   function setDefaults() {
+    if (key() === 'cty') { var c0 = st.meta.cty || {}, Y = ctyYCols(); st.sel = { y: pick(Y, c0.y), lv: c0.lv || '', gx: '', ga: '', gb: '', ref: st.cty !== '*' ? st.cty : 'ES' }; return; }
     var d = (st.meta.def || {})[key()] || {}, s = {};
     var F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
     function other(list, not) { for (var i = 0; i < list.length; i++) if (list[i].k !== not) return list[i].k; return list.length ? list[0].k : null; }
@@ -201,6 +250,7 @@
     return h;
   }
   function renderControls() {
+    if (key() === 'cty') { $('controls').innerHTML = ctyControls(st.sel); return; }
     var s = st.sel, h = '', F = facCols(), N = numCols(), A = anyCols(), C = catOnly();
     if (key() === 'auto') {
       var cyA = st.ds.byK[s.y], hasObs = st.ds.hasObs, XL = hasObs ? A.filter(function (c) { return c.obs; }) : A, YL = hasObs ? A.filter(function (c) { return !c.obs; }) : A;
@@ -246,6 +296,7 @@
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.hasAttribute('data-mode')) { st.sel.mode = b.getAttribute('data-mode'); renderAll(); }
     else if (b.hasAttribute('data-zm')) { st.sel.zm = b.getAttribute('data-zm'); renderAll(); }
+    else if (b.hasAttribute('data-cpreset')) { var cq = st.meta.ctyPresets[+b.getAttribute('data-cpreset')]; if (st.full.byK[cq[1]]) { st.sel.y = cq[1]; st.sel.lv = cq[2] || ''; st.sel.gx = cq[3] || ''; st.sel.ga = cq[4] || ''; st.sel.gb = cq[5] || ''; renderAll(); } }
     else if (b.hasAttribute('data-preset')) { var q = st.meta.presets[+b.getAttribute('data-preset')]; if (st.ds.byK[q[1]] && st.ds.byK[q[2]]) { st.sel.x = q[1]; st.sel.y = q[2]; st.sel.mode = q[3]; renderAll(); } }
   });
   $('controls').addEventListener('toggle', function (e) { if (e.target.id === 'ctl3' && st.sel) st.sel.zopen = e.target.open; }, true);
@@ -253,6 +304,7 @@
     var el = e.target, k = el.getAttribute('data-k'); if (!k) return;
     var v = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) : el.value), s = st.sel;
     s[k] = v;
+    if (key() === 'cty') { if (k === 'y') s.lv = ''; if (k === 'gx') { s.ga = ''; s.gb = ''; } if (k === 'ga' && s.gb === v) s.gb = ''; if (k === 'gb' && s.ga === v) s.ga = ''; renderAll(); return; }
     if (k === 'z') { var zz = st.ds.byK[v]; s.zm = zz ? zDefaultMode(zz) : 'cat'; if (v) s.zopen = true; }
     if (k === 'v') { var fa = factorOf(st.ds.byK[v]); s.lv = fa.levels[0]; }
     if (k === 'x' && key() === 't') { var fl = factorOf(st.ds.byK[v]).levels; s.l1 = fl[0]; s.l2 = fl[1]; }
@@ -382,13 +434,16 @@
   var V_YES = 'Se rechaza H₀: hay asociación', V_NO = 'No se rechaza H₀: sin evidencia de asociación';
   function planning(eff, p, xl, yl) { // redacción de la slide 132
     xl = xl.toLowerCase();
-    if (st.meta.id !== 'ess11_es') return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
+    if (!st.meta.ess) return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
     if (p >= .05) return ' <strong>Para el planificador</strong>: ' + xl + ' no informa sobre este rasgo; segmentar por ella no ayuda a llegar a quien lo tiene.';
     if (eff === 'despreciable' || eff === 'pequeño') return ' <strong>Para el planificador</strong>: la diferencia es real (generalizable) pero ' + (eff === 'despreciable' ? 'muy pequeña' : 'pequeña') + ': ' + xl + ' es un <em>proxy</em> débil; combínela con datos psicográficos o de afinidad.';
     return ' <strong>Para el planificador</strong>: ' + xl + ' es un <em>proxy</em> útil de este rasgo: permite orientar soportes y mensajes a partir de lo que sí se observa.';
   }
   function dupes(cols) { var idx = []; for (var i = 0; i < cols[0].length; i++) { var ok = true; for (var j = 0; j < cols.length; j++) if (cols[j][i] === null || cols[j][i] === undefined) { ok = false; break; } if (ok) idx.push(i); } return idx; }
-  function head() { var path = st.meta.csv || ('data/' + st.meta.name); return 'datos <- read.csv(' + rs(path) + ', stringsAsFactors = FALSE)\n'; }
+  function head() {
+    var path = st.meta.csv || ('data/' + st.meta.name), one = st.full && st.full.byK.cntry && st.cty !== '*';
+    return 'datos <- read.csv(' + rs(path) + ', stringsAsFactors = FALSE, na.strings = c("", "NA"))\n' + (one ? 'datos <- subset(datos, cntry == ' + rs(st.cty) + ')   # ' + CNAME(st.cty) + '\n' : '');
+  }
 
   // ------------------------------------------------------------------ cálculos por pestaña
   var calc = {};
@@ -522,7 +577,7 @@
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
     o.verdict = vd(a.p, V_YES, V_NO); o.tree = 'anova'; o.eff = eff;
     o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' explica el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Bonferroni compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
-    window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: st.meta.id === 'ess11_es' && /^(i_|v_)/.test(cy.k) };
+    window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
     o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
       ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' explica el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
       ['Relevancia', relevance(a.p, eff, '«' + cx.l + '»')]];
@@ -584,6 +639,135 @@
       ['Relevancia', relevance(r.p, eff, 'esta relación') + ' Correlación no implica causalidad.']];
     o.post = '';
     var code = head() + 'cor.test(datos$' + rn(cx.k) + ', datos$' + rn(cy.k) + ')\nsummary(lm(' + rn(cy.k) + ' ~ ' + rn(cx.k) + ', data = datos))';
+    return finish(o, code);
+  };
+
+  // ------------------------------------------------------------------ comparación entre países con diseño muestral
+  function hasDesign() { var F = st.full; return !!(F && F.byK.cntry && F.byK.anweight && F.byK.psu && F.byK.stratum); }
+  function levelsOf(col) { // niveles presentes en el conjunto completo, en el orden del diccionario
+    var present = {}; col.v.forEach(function (x) { if (x !== null) present[x] = 1; });
+    var lv = (col.dicLevels || []).filter(function (l) { return present[l]; });
+    Object.keys(present).sort(function (a, b) { return a.localeCompare(b, 'en'); }).forEach(function (l) { if (lv.indexOf(l) < 0) lv.push(l); });
+    return lv;
+  }
+  function ctyYCols() { return st.full.cols.filter(function (c) { return !c.hidden && c.k !== 'cntry' && c.nuniq >= 2; }); }
+  function ctyGCols() { return st.full.cols.filter(function (c) { return !c.hidden && c.k !== 'cntry' && c.type === 'cat' && c.nuniq >= 2 && c.nuniq <= 30; }); }
+  function ctyIndex() { // filas de cada país (se calcula una vez por conjunto)
+    if (st.ctyIdx) return st.ctyIdx;
+    var cn = st.full.byK.cntry.v, m = {}; cn.forEach(function (c, i) { if (c !== null) (m[c] || (m[c] = [])).push(i); });
+    return (st.ctyIdx = m);
+  }
+  function isCatY(col) { return col.type === 'cat'; }
+  function ctyControls(s) {
+    var Y = ctyYCols(), G = ctyGCols(), cy = st.full.byK[s.y], h = '', groups = [], gh = '';
+    Y.forEach(function (c) { var g = c.g || 'Variables'; if (groups.indexOf(g) < 0) groups.push(g); });
+    groups.forEach(function (g) { gh += '<optgroup label="' + esc(g) + '">' + Y.filter(function (c) { return (c.g || 'Variables') === g; }).map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === s.y ? ' selected' : '') + '>' + esc(c.l) + '</option>'; }).join('') + '</optgroup>'; });
+    h += '<div class="ctl"><span><em>01</em>Variable que se compara (Y)</span><select data-k="y">' + gh + '</select></div>';
+    if (cy && isCatY(cy)) h += levelSelect('lv', 'Proporción de la categoría', '02', levelsOf(cy), s.lv);
+    h += '<div class="ctl"><span><em>' + (cy && isCatY(cy) ? '03' : '02') + '</em>Brecha entre dos grupos (opcional)</span><select data-k="gx"><option value="">— ninguna: ' + (cy && isCatY(cy) ? 'proporción' : 'media') + ' por país —</option>' + G.filter(function (c) { return c.k !== s.y; }).map(function (c) { return '<option value="' + esc(c.k) + '"' + (c.k === s.gx ? ' selected' : '') + '>' + esc(c.l) + '</option>'; }).join('') + '</select></div>';
+    if (s.gx && st.full.byK[s.gx]) { var gl = levelsOf(st.full.byK[s.gx]); h += levelSelect('ga', 'Grupo A', 'A', gl, s.ga) + levelSelect('gb', 'Grupo B (brecha = A − B)', 'B', gl, s.gb); }
+    var cs = Object.keys(ctyIndex()).sort(function (a, b) { return CNAME(a).localeCompare(CNAME(b), 'es'); });
+    h += '<div class="ctl"><span><em>RF</em>País de referencia</span><select data-k="ref">' + cs.map(function (c) { return '<option value="' + esc(c) + '"' + (c === s.ref ? ' selected' : '') + '>' + esc(CNAME(c)) + ' (' + c + ')</option>'; }).join('') + '</select></div>';
+    var pr = st.meta.ctyPresets || [];
+    if (pr.length) h += '<div class="ctl"><span>Ejemplos rápidos</span><div class="chips">' + pr.map(function (q, i) { return '<button type="button" data-cpreset="' + i + '">' + esc(q[0]) + '</button>'; }).join('') + '</div></div>';
+    h += '<p class="hint">Estimaciones ponderadas con <code>anweight</code> y errores típicos de diseño (linealización de Taylor con <code>psu</code> y <code>stratum</code>), como <code>survey::svydesign()</code>. Usa los 30 países a la vez, con independencia del filtro de país de los contrastes 01–06.</p>';
+    return h;
+  }
+  function chartCountries(list, ref, eu, o) {
+    var L = 150, R = 70, T = 30, B = 34, rowH = 19, pw = W - L - R, hh = T + rowH * list.length + B, lo = Infinity, hi = -Infinity, k = o.pct ? 100 : 1; curH = hh;
+    list.forEach(function (q) { lo = Math.min(lo, q.e.ci[0]); hi = Math.max(hi, q.e.ci[1]); });
+    if (o.gap) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    lo = Math.min(lo, eu.m); hi = Math.max(hi, eu.m);
+    var pad = (hi - lo) * .06 || .5; lo -= pad; hi += pad;
+    var X0 = function (v) { return L + (v - lo) / (hi - lo) * pw; }, yEnd = T + rowH * list.length, s = '';
+    ticks(lo * k, hi * k, 6).forEach(function (v) { v = v === 0 ? 0 : v; var x = X0(v / k); s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + yEnd + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(x, yEnd + 14, tf(v, (hi - lo) * k) + (o.pct ? ' %' : ''), { a: 'middle', s: 10, op: .6 }); });
+    if (o.gap) { var x0 = X0(0); s += '<line x1="' + x0.toFixed(1) + '" y1="' + T + '" x2="' + x0.toFixed(1) + '" y2="' + yEnd + '" stroke="' + DARK + '" stroke-width="1.5"/>'; }
+    var xe = X0(eu.m); s += '<line x1="' + xe.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xe.toFixed(1) + '" y2="' + yEnd + '" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="5 4"/>' + txt(xe, T - 10, 'Europa (30) ' + f(eu.m * k, 2) + (o.pct ? ' %' : ''), { a: 'middle', s: 9.5, w: 800, c: DARK });
+    list.forEach(function (q, i) {
+      var y = T + rowH * (i + .5), isRef = q.c === ref, col = isRef ? RED : (q.sig ? DARK : '#7A8B99');
+      if (isRef) s += '<rect x="0" y="' + (y - rowH / 2).toFixed(1) + '" width="' + W + '" height="' + rowH + '" fill="' + RED + '" fill-opacity=".08"/>';
+      else if (i % 2 === 0) s += '<rect x="0" y="' + (y - rowH / 2).toFixed(1) + '" width="' + W + '" height="' + rowH + '" fill="#F5F0E8" fill-opacity=".55"/>';
+      var nm = CNAME(q.c); nm = nm.length > 20 ? nm.slice(0, 19) + '…' : nm;
+      s += txt(L - 10, y + 3.8, nm + ' · ' + q.c, { a: 'end', s: 10.5, w: isRef ? 800 : 600, c: isRef ? RED : DARK });
+      s += '<line x1="' + X0(q.e.ci[0]).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + X0(q.e.ci[1]).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + col + '" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".6"/>';
+      s += '<circle cx="' + X0(q.e.m).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isRef ? 5.5 : 4.2) + '" fill="' + (q.sig || isRef ? col : '#fff') + '" stroke="' + col + '" stroke-width="1.6"/>';
+      s += txt(W - R + 8, y + 3.8, f(q.e.m * k, Math.abs(q.e.m * k) >= 100 ? 0 : 2) + (o.pct ? ' %' : ''), { s: 10.5, w: 800, c: col });
+    });
+    return s + txt(8, hh - 8, (o.gap ? 'Brecha (A − B) ponderada' : (o.pct ? 'Proporción' : 'Media') + ' ponderada') + ' e IC 95 % de diseño · relleno: difiere de ' + CNAME(ref) + ' (Bonferroni) · línea dorada: Europa', { s: 9.5, op: .65, w: 700 });
+  }
+  calc.cty = function (s) {
+    if (!hasDesign()) return err('Este modo necesita las columnas cntry, anweight, psu y stratum.');
+    var F = st.full, cy = F.byK[s.y]; if (!cy) return err('Elija la variable que se compara.');
+    var cat = isCatY(cy), lvls = cat ? levelsOf(cy) : null;
+    if (cat && lvls.indexOf(s.lv) < 0) s.lv = lvls[lvls.length - 1];
+    var y = cat ? cy.v.map(function (x) { return x === null ? null : (x === s.lv ? 1 : 0); }) : cy.v;
+    var gap = !!(s.gx && F.byK[s.gx]), gcol = gap ? F.byK[s.gx] : null;
+    if (gap) { var gl = levelsOf(gcol); if (gl.indexOf(s.ga) < 0) s.ga = gl[0]; if (gl.indexOf(s.gb) < 0 || s.gb === s.ga) s.gb = gl[gl[0] === s.ga ? 1 : 0]; if (s.ga === s.gb) return err('Elija dos grupos distintos.'); }
+    var g = gap ? gcol.v.map(function (x) { return x === s.ga ? 0 : x === s.gb ? 1 : null; }) : null;
+    var w = F.byK.anweight.v, hs = F.byK.stratum.v, cs = F.byK.psu.v, IX = ctyIndex(), list = [], skipped = [];
+    function est(ix) {
+      var pk = function (a) { return ix ? ix.map(function (i) { return a[i]; }) : a; };
+      return gap ? S.svyGap(pk(y), pk(w), pk(hs), pk(cs), pk(g)) : S.svyMean(pk(y), pk(w), pk(hs), pk(cs));
+    }
+    Object.keys(IX).forEach(function (c) { var e = est(IX[c]); if (e && e.se > 0) list.push({ c: c, e: e }); else skipped.push(c); });
+    if (list.length < 2) return err('No hay al menos dos países con datos suficientes.');
+    var eu = est(null), ref = list.some(function (q) { return q.c === s.ref; }) ? s.ref : (list.some(function (q) { return q.c === 'ES'; }) ? 'ES' : list[0].c); s.ref = ref;
+    var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }));
+    list.forEach(function (q) { if (q.c === ref) return; q.cmp = S.diffIndep(q.e, R0.e); q.pb = Math.min(1, q.cmp.p * (K - 1)); q.sig = q.pb < .05; });
+    list.sort(function (a, b) { return b.e.m - a.e.m; });
+    var rank = list.map(function (q) { return q.c; }).indexOf(ref) + 1, up = list.filter(function (q) { return q.sig && q.e.m > R0.e.m; }).length, dn = list.filter(function (q) { return q.sig && q.e.m < R0.e.m; }).length;
+    var pct = cat && !gap, kk = cat ? 100 : 1, unit = cat ? ' p.p.' : (cy.unit ? ' ' + cy.unit : ''), fm = function (v) { return f(v * kk, Math.abs(v * kk) >= 100 ? 0 : 2) + (pct ? ' %' : (cat ? ' p.p.' : '')); };
+    var yl = cat ? '«' + cy.l + '» = ' + s.lv : cy.l, what = gap ? 'Brecha en ' + yl.toLowerCase() + ': ' + s.ga + ' − ' + s.gb : (cat ? '% ' + yl : yl);
+    var deffs = list.map(function (q) { return q.e.deff; }).filter(isFinite).sort(function (a, b) { return a - b; }), dmed = deffs.length ? deffs[Math.floor(deffs.length / 2)] : NaN;
+    var o = { tree: null, n: list.reduce(function (z, q) { return z + q.e.n; }, 0), p: wd.p };
+    o.test = gap ? 'Brecha entre grupos por país · diseño muestral' : (cat ? 'Proporción' : 'Media') + ' por país · diseño muestral';
+    o.why = 'Ponderación anweight · errores típicos de Taylor (psu, stratum) · ' + K + ' países';
+    o.cap = what + ' · ' + K + ' países';
+    var spread = list[0].e.m - list[K - 1].e.m;
+    if (gap) {
+      var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
+      o.stats = [['Brecha en Europa', fm(eu.m)], ['Países con brecha ≠ 0', sig0 + ' / ' + K], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
+      o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
+      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), puesto ' + rank + ' de ' + K + '. En Europa la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la capacidad de «' + gcol.l.toLowerCase() + '» para anticipar este rasgo cambia de un país a otro; no traslade a otros mercados la segmentación que funciona en ' + CNAME(ref) + ' sin comprobarla allí.' : 'la brecha es compatible con un valor común: la segmentación por «' + gcol.l.toLowerCase() + '» puede trasladarse entre países con cautela.');
+      o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
+        ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Bonferroni).'],
+        ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
+        ['Diseño', 'Las estimaciones ponderan con anweight y sus errores típicos incorporan estratos y conglomerados. Los contrastes 01–06 de la consola suponen muestreo aleatorio simple sin ponderar y son más optimistas.']];
+    } else {
+      var tv = 0, tw = 0; for (var i = 0; i < y.length; i++) if (y[i] !== null && w[i] > 0) { tw += w[i]; tv += w[i] * (y[i] - eu.m) * (y[i] - eu.m); }
+      var bv = 0, bw = 0; list.forEach(function (q) { bw += q.e.sumW; bv += q.e.sumW * (q.e.m - eu.m) * (q.e.m - eu.m); });
+      var eta2 = tv > 0 ? (bv / bw) / (tv / tw) : NaN, eff = S.magnitude(eta2, [.01, .06, .14]);
+      o.eff = eff;
+      o.stats = [['Europa (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
+      o.verdict = vd(wd.p, 'Se rechaza H₀: los países difieren', 'No se rechaza H₀: compatible con un mismo valor en todos los países');
+      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), puesto ' + rank + ' de ' + K + '; Europa: ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); el país explica el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'las diferencias entre países son reales pero pequeñas frente a las diferencias entre personas: el país es un <em>proxy</em> débil y una misma estrategia puede servir en varios mercados.' : 'el país marca diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': conviene planificar por mercado y no extrapolar el perfil de ' + CNAME(ref) + '.');
+      o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
+        ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
+        ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
+        ['Diseño', 'Efecto de diseño mediano ' + f(dmed, 2) + ': la varianza real es ' + f(dmed, 1) + ' veces la de una muestra aleatoria simple del mismo tamaño (n efectiva ≈ n / deff). Los contrastes 01–06 no lo incorporan.']];
+    }
+    o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
+    o.svg = chartCountries(list, ref, eu, { pct: pct, gap: gap });
+    var th = '<tr><th>País</th><th>n</th><th>' + (gap ? 'Brecha' : 'Estimación') + '</th><th>IC 95 %</th><th>EE</th>' + (gap ? '<th>p (≠ 0)</th>' : '<th>deff</th>') + '<th>Δ frente a ' + esc(ref) + '</th><th>p Bonf.</th></tr>';
+    var rows = list.map(function (q) {
+      var isR = q.c === ref, st_ = isR ? ' style="font-weight:800;color:' + RED + '"' : '';
+      return '<tr' + st_ + '><td>' + esc(CNAME(q.c)) + ' · ' + q.c + '</td><td>' + f(q.e.n, 0) + '</td><td>' + fm(q.e.m) + '</td><td>' + fm(q.e.ci[0]) + ' a ' + fm(q.e.ci[1]) + '</td><td>' + f(q.e.se * kk, 3) + '</td><td>' + (gap ? fp(q.e.p) : f(q.e.deff, 2)) + '</td><td>' + (isR ? 'referencia' : (q.cmp.d > 0 ? '+' : '−') + f(Math.abs(q.cmp.d) * kk, 2)) + '</td><td' + (q.sig ? ' style="color:' + RED + ';font-weight:800"' : '') + '>' + (isR ? '—' : fp(q.pb)) + '</td></tr>';
+    }).join('');
+    rows += '<tr style="font-weight:800"><td>Europa (30 países)</td><td>' + f(eu.n, 0) + '</td><td>' + fm(eu.m) + '</td><td>' + fm(eu.ci[0]) + ' a ' + fm(eu.ci[1]) + '</td><td>' + f(eu.se * kk, 3) + '</td><td>' + (gap ? fp(eu.p) : f(eu.deff, 2)) + '</td><td>—</td><td>—</td></tr>';
+    o.post = '<b class="post-h">Estimaciones por país</b><div class="datawrap" style="max-height:300px"><table><thead>' + th + '</thead><tbody>' + rows + '</tbody></table></div>' + (skipped.length ? '<p class="hint">Sin datos suficientes: ' + skipped.map(CNAME).join(', ') + '.</p>' : '') + '<p class="hint" style="margin-top:6px">Δ y p: diferencia con ' + esc(CNAME(ref)) + ' (z de dos muestras independientes; p × ' + (K - 1) + ', Bonferroni).' + (gap ? '' : ' deff = varianza de diseño / varianza de muestreo aleatorio simple (<code>deff = "replace"</code>).') + '</p>';
+    // código R equivalente
+    var yR = cat ? 'as.numeric(datos$' + rn(cy.k) + ' == ' + rs(s.lv) + ')' : 'datos$' + rn(cy.k);
+    var code = 'library(survey)\noptions(survey.lonely.psu = "remove")\ndatos <- read.csv(' + rs(st.meta.csv) + ', stringsAsFactors = FALSE, na.strings = c("", "NA"))\n';
+    code += 'datos$y <- ' + yR + (cat ? '   # 1 = «' + s.lv + '», 0 = otra categoría' : '') + '\n';
+    if (gap) code += 'datos$g <- factor(datos$' + rn(gcol.k) + ', levels = ' + rv([s.ga, s.gb]) + ')   # brecha = A − B\n';
+    code += 'des <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n';
+    if (gap) code += 'est <- function(d) {\n  b <- svyby(~y, ~g, subset(d, !is.na(g)), svymean, na.rm = TRUE, covmat = TRUE)\n  k <- svycontrast(b, c(1, -1))\n  c(est = unname(coef(k)), ee = unname(SE(k)), gl = degf(d))\n}\n';
+    else code += 'est <- function(d) {\n  e <- svymean(~y, d, na.rm = TRUE, deff = "replace")\n  c(est = unname(coef(e)), ee = unname(SE(e)), deff = unname(deff(e)), gl = degf(d))\n}\n';
+    code += 'est(des)                                   # Europa (30 países)\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
+    code += 'q <- qt(0.975, tab[, "gl"])\ntab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n';
+    if (gap) code += 'tab <- cbind(tab, p = 2 * pt(-abs(tab[, "est"] / tab[, "ee"]), tab[, "gl"]))   # brecha ≠ 0\n';
+    code += 'round(tab[order(-tab[, "est"]), ], 4)\n# Wald de igualdad entre países (muestras independientes: estratos disjuntos)\nw <- 1 / tab[, "ee"]^2; mb <- sum(w * tab[, "est"]) / sum(w)\nX2 <- sum(w * (tab[, "est"] - mb)^2)\nc(X2 = X2, gl = nrow(tab) - 1, p = pchisq(X2, nrow(tab) - 1, lower.tail = FALSE))\n';
+    code += '# ' + CNAME(ref) + ' frente a cada país (z, Bonferroni)\nr <- ' + rs(ref) + '; dif <- tab[, "est"] - tab[r, "est"]; ee <- sqrt(tab[, "ee"]^2 + tab[r, "ee"]^2)\nround(cbind(dif, p.bonf = pmin(1, 2 * pnorm(-abs(dif / ee)) * (nrow(tab) - 1)))[rownames(tab) != r, ], 4)';
     return finish(o, code);
   };
 
@@ -783,15 +967,16 @@
       ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; return;
     }
     if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
-    if (st.sel.z && key() !== 'bin' && key() !== 'two') {
+    if (st.sel.z && key() !== 'bin' && key() !== 'two' && key() !== 'cty') {
       var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
       else { o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
     }
-    var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : st.tab;
-    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode === 'auto'; });
-    document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); });
-    $('modehint').textContent = st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
+    var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : st.mode === 'cty' ? null : st.tab;
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });
+    document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); if (b.getAttribute('data-m') === 'cty') b.disabled = !hasDesign(); });
+    $('modehint').textContent = st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : st.mode === 'cty' ? 'Compara los 30 países con la ponderación y el diseño muestral del ESS (anweight, psu, stratum); las pestañas 01–06 no se usan en este modo.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
+    if (st.mode !== 'cty' && st.full && st.full.byK.cntry && st.cty === '*') $('msg').innerHTML += '<div class="err">Muestra conjunta de ' + factorOf(st.ds.byK.cntry).levels.length + ' países sin ponderar: cada país pesa por su tamaño muestral y no por su población, y el contraste ignora el diseño. Úselo para explorar; para comparar países use «Países · con diseño muestral».</div>';
     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     $('test').textContent = o.test; $('why').textContent = o.why;
     $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + '<div class="p"><span>Valor p</span><b>' + fp(o.p) + '</b></div>';
@@ -837,7 +1022,7 @@
   function closeBonf() { MB.classList.remove('open'); MB.setAttribute('aria-hidden', 'true'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function openCredits() {
     openModal('mediaESS · créditos', 'Créditos', '<p><strong>Desarrollo técnico:</strong> Manuel J. Sánchez Franco (con asistencia de la inteligencia artificial generativa en labores de programación).</p>' +
-      '<p><strong>Datos:</strong> European Social Survey ERIC (2025), <em>ESS round 11 – 2023</em>, España (DOI 10.21338/ess11-2023); subconjunto recodificado y sin ponderar, «Adapted from ESS Round 11». Licencia CC BY-NC-SA 4.0. El ESS ERIC y Sikt no son responsables del análisis ni de su interpretación.</p>' +
+      '<p><strong>Datos:</strong> European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, doi:10.21338/ess11e04_2; 30 países y 50.116 personas, variables recodificadas según el codebook, con pesos y diseño muestral («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0; documentación CC BY-SA 4.0. El ESS ERIC y Sikt no son responsables del análisis ni de su interpretación.</p>' +
       '<p><strong>Método:</strong> contrastes del capítulo 6 de Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer. Motor estadístico propio, validado frente a R, SciPy y statsmodels.</p>' +
       '<p><strong>Licencias:</strong> código bajo MIT; datos bajo las condiciones de su fuente. Todos los cálculos se ejecutan en su navegador; ningún dato sale de su equipo.</p>', true);
   }
