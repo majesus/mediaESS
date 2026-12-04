@@ -1,0 +1,384 @@
+/* mediaESS · análisis multivariante: clusterización (k-means, Ward, HDBSCAN), PCA y regresiones (MCO, logística, Poisson, ordinal).
+ * Sin dependencias salvo window.Stats / require('./stats.js'). Funciona en el navegador (window.ML) y en Node (module.exports).
+ * Validado frente a scikit-learn, SciPy y statsmodels en tests/ml.test.js. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./stats.js'));
+  else root.ML = factory(root.Stats);
+})(typeof self !== 'undefined' ? self : this, function (S) {
+  'use strict';
+
+  // ------------------------------------------------------------ utilidades
+  function rng(seed) { // mulberry32
+    var a = (seed >>> 0) || 1;
+    return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function sampleIdx(n, m, seed) { // m índices distintos de 0..n-1, orden creciente (determinista)
+    if (m >= n) { var all = []; for (var i = 0; i < n; i++) all.push(i); return all; }
+    var r = rng(seed), a = [], j; for (j = 0; j < n; j++) a.push(j);
+    for (j = 0; j < m; j++) { var q = j + Math.floor(r() * (n - j)), t = a[j]; a[j] = a[q]; a[q] = t; }
+    return a.slice(0, m).sort(function (u, v) { return u - v; });
+  }
+  function inv(A) { // Gauss-Jordan con pivote parcial; devuelve null si es singular
+    var k = A.length, M = A.map(function (r, a) { var e = []; for (var c = 0; c < k; c++) e.push(a === c ? 1 : 0); return r.concat(e); }), i, j, l;
+    for (j = 0; j < k; j++) {
+      var piv = j; for (i = j + 1; i < k; i++) if (Math.abs(M[i][j]) > Math.abs(M[piv][j])) piv = i;
+      if (Math.abs(M[piv][j]) < 1e-12) return null;
+      var t = M[j]; M[j] = M[piv]; M[piv] = t;
+      var d = M[j][j]; for (l = 0; l < 2 * k; l++) M[j][l] /= d;
+      for (i = 0; i < k; i++) if (i !== j) { var q = M[i][j]; if (q !== 0) for (l = 0; l < 2 * k; l++) M[i][l] -= q * M[j][l]; }
+    }
+    return M.map(function (r) { return r.slice(k); });
+  }
+  function matvec(A, v) { return A.map(function (r) { var s = 0; for (var j = 0; j < r.length; j++) s += r[j] * v[j]; return s; }); }
+
+  // ------------------------------------------------------------ limpieza de valores perdidos y tipificación
+  /** cols: [{k, v:[número|null]}]. opts: {na: 'listwise'|'mean'|'median', maxNA: fracción máxima de NA por variable (0–1), rows: filas candidatas}
+   * Devuelve la matriz limpia y un informe de lo que se hizo para que el analista lo pueda auditar. */
+  function prepare(cols, opts) {
+    opts = opts || {};
+    var na = opts.na || 'listwise', maxNA = opts.maxNA === undefined ? 1 : opts.maxNA;
+    var n0 = cols.length ? cols[0].v.length : 0, rows = opts.rows || (function () { var a = []; for (var i = 0; i < n0; i++) a.push(i); return a; })(), N = rows.length;
+    var per = cols.map(function (c) { var m = 0; rows.forEach(function (i) { var x = c.v[i]; if (x === null || x === undefined || !isFinite(x)) m++; }); return { k: c.k, na: m, pct: N ? m / N : 0 }; });
+    var keep = [], dropped = [];
+    cols.forEach(function (c, j) {
+      if (per[j].pct > maxNA) { dropped.push({ k: c.k, pct: per[j].pct, why: 'más de ' + Math.round(maxNA * 100) + ' % de valores perdidos' }); return; }
+      keep.push(j);
+    });
+    var fill = {};
+    if (na !== 'listwise') keep.forEach(function (j) {
+      var a = []; rows.forEach(function (i) { var x = cols[j].v[i]; if (x !== null && x !== undefined && isFinite(x)) a.push(x); });
+      if (!a.length) { fill[j] = NaN; return; }
+      if (na === 'mean') fill[j] = S.mean(a); else { a.sort(function (u, v) { return u - v; }); fill[j] = S.quantile(a, .5); }
+    });
+    var idx = [], X = [], imputed = 0;
+    rows.forEach(function (i) {
+      var r = [], ok = true;
+      for (var q = 0; q < keep.length; q++) {
+        var j = keep[q], x = cols[j].v[i];
+        if (x === null || x === undefined || !isFinite(x)) { if (na === 'listwise') { ok = false; break; } x = fill[j]; imputed++; if (!isFinite(x)) { ok = false; break; } }
+        r.push(x);
+      }
+      if (ok) { idx.push(i); X.push(r); }
+    });
+    // constantes: no aportan información y anulan la tipificación
+    var constant = [], useCols = [];
+    keep.forEach(function (j, q) { var lo = Infinity, hi = -Infinity; X.forEach(function (r) { if (r[q] < lo) lo = r[q]; if (r[q] > hi) hi = r[q]; }); if (X.length && hi - lo > 0) useCols.push(q); else constant.push(cols[j].k); });
+    if (constant.length) { constant.forEach(function (k) { dropped.push({ k: k, pct: 0, why: 'constante tras la limpieza' }); }); X = X.map(function (r) { return useCols.map(function (q) { return r[q]; }); }); }
+    var vars = (constant.length ? useCols : keep.map(function (_, q) { return q; })).map(function (q) { return cols[keep[q]].k; });
+    return { X: X, idx: idx, vars: vars, dropped: dropped, per: per, report: { n0: N, n: idx.length, lost: N - idx.length, method: na, imputed: imputed, maxNA: maxNA, p0: cols.length, p: vars.length } };
+  }
+  function zscore(X) {
+    var n = X.length, p = n ? X[0].length : 0, mu = [], sd = [], j, i;
+    for (j = 0; j < p; j++) { var s = 0; for (i = 0; i < n; i++) s += X[i][j]; mu[j] = s / n; var q = 0; for (i = 0; i < n; i++) q += (X[i][j] - mu[j]) * (X[i][j] - mu[j]); sd[j] = Math.sqrt(q / (n - 1)) || 1; }
+    return { Z: X.map(function (r) { return r.map(function (x, j) { return (x - mu[j]) / sd[j]; }); }), mu: mu, sd: sd };
+  }
+  function d2(a, b) { var s = 0; for (var j = 0; j < a.length; j++) { var t = a[j] - b[j]; s += t * t; } return s; }
+
+  // ------------------------------------------------------------ k-means (k-means++ con reinicios, algoritmo de Lloyd)
+  function kmeansOnce(Z, k, r, maxIter) {
+    var n = Z.length, p = Z[0].length, i, j, c;
+    var cen = [Z[Math.floor(r() * n)].slice()], dm = new Array(n).fill(Infinity);
+    while (cen.length < k) { // k-means++
+      var last = cen[cen.length - 1], tot = 0; for (i = 0; i < n; i++) { var dd = d2(Z[i], last); if (dd < dm[i]) dm[i] = dd; tot += dm[i]; }
+      var u = r() * tot, acc = 0, pick = n - 1; for (i = 0; i < n; i++) { acc += dm[i]; if (acc >= u) { pick = i; break; } }
+      cen.push(Z[pick].slice());
+    }
+    var lab = new Array(n).fill(-1), it = 0, changed = true;
+    while (changed && it < maxIter) {
+      changed = false; it++;
+      for (i = 0; i < n; i++) { var best = 0, bd = Infinity; for (c = 0; c < k; c++) { var dc = d2(Z[i], cen[c]); if (dc < bd) { bd = dc; best = c; } } if (lab[i] !== best) { lab[i] = best; changed = true; } }
+      var sums = [], cnt = new Array(k).fill(0); for (c = 0; c < k; c++) sums.push(new Array(p).fill(0));
+      for (i = 0; i < n; i++) { cnt[lab[i]]++; for (j = 0; j < p; j++) sums[lab[i]][j] += Z[i][j]; }
+      for (c = 0; c < k; c++) { if (cnt[c]) for (j = 0; j < p; j++) cen[c][j] = sums[c][j] / cnt[c]; else cen[c] = Z[Math.floor(r() * n)].slice(); }
+    }
+    var wss = 0; for (i = 0; i < n; i++) wss += d2(Z[i], cen[lab[i]]);
+    return { labels: lab, centers: cen, wss: wss, iter: it };
+  }
+  function kmeans(Z, k, o) {
+    o = o || {}; var r = rng(o.seed || 1), best = null, ns = o.nstart || 10;
+    for (var s = 0; s < ns; s++) { var q = kmeansOnce(Z, k, r, o.maxIter || 100); if (!best || q.wss < best.wss) best = q; }
+    var sizes = new Array(k).fill(0); best.labels.forEach(function (l) { sizes[l]++; }); best.sizes = sizes;
+    var mu = new Array(Z[0].length).fill(0); Z.forEach(function (z) { z.forEach(function (x, j) { mu[j] += x / Z.length; }); });
+    var tss = 0; Z.forEach(function (z) { tss += d2(z, mu); }); best.tss = tss; best.bss = tss - best.wss;
+    return best;
+  }
+
+  // ------------------------------------------------------------ índices de validez interna
+  function silhouette(Z, lab, o) {
+    o = o || {}; var n = Z.length, idx = sampleIdx(n, o.max || 1500, o.seed || 7), m = idx.length, ks = {}, i, j;
+    idx.forEach(function (q) { if (lab[q] >= 0) ks[lab[q]] = 1; }); var K = Object.keys(ks).map(Number);
+    if (K.length < 2) return { mean: NaN, byCluster: {}, n: m };
+    var sum = 0, cnt = 0, byC = {}, byN = {};
+    for (i = 0; i < m; i++) {
+      var li = lab[idx[i]]; if (li < 0) continue;
+      var dsum = {}, dn = {}; K.forEach(function (c) { dsum[c] = 0; dn[c] = 0; });
+      for (j = 0; j < m; j++) { if (i === j || lab[idx[j]] < 0) continue; dsum[lab[idx[j]]] += Math.sqrt(d2(Z[idx[i]], Z[idx[j]])); dn[lab[idx[j]]]++; }
+      if (!dn[li]) continue;
+      var a = dsum[li] / dn[li], b = Infinity; K.forEach(function (c) { if (c !== li && dn[c]) b = Math.min(b, dsum[c] / dn[c]); });
+      var sv = isFinite(b) ? (b - a) / Math.max(a, b) : 0; sum += sv; cnt++; byC[li] = (byC[li] || 0) + sv; byN[li] = (byN[li] || 0) + 1;
+    }
+    Object.keys(byC).forEach(function (c) { byC[c] /= byN[c]; });
+    return { mean: cnt ? sum / cnt : NaN, byCluster: byC, n: m };
+  }
+  function calinskiHarabasz(Z, lab, k) {
+    var n = Z.length, p = Z[0].length, mu = new Array(p).fill(0), c, j, i; Z.forEach(function (z) { for (j = 0; j < p; j++) mu[j] += z[j] / n; });
+    var cen = [], cnt = new Array(k).fill(0); for (c = 0; c < k; c++) cen.push(new Array(p).fill(0));
+    for (i = 0; i < n; i++) { cnt[lab[i]]++; for (j = 0; j < p; j++) cen[lab[i]][j] += Z[i][j]; }
+    for (c = 0; c < k; c++) for (j = 0; j < p; j++) cen[c][j] /= (cnt[c] || 1);
+    var b = 0, w = 0; for (c = 0; c < k; c++) b += cnt[c] * d2(cen[c], mu); for (i = 0; i < n; i++) w += d2(Z[i], cen[lab[i]]);
+    return (b / (k - 1)) / (w / (n - k));
+  }
+  function daviesBouldin(Z, lab, k) {
+    var p = Z[0].length, cen = [], cnt = new Array(k).fill(0), c, j, i, sc = new Array(k).fill(0);
+    for (c = 0; c < k; c++) cen.push(new Array(p).fill(0));
+    for (i = 0; i < Z.length; i++) { cnt[lab[i]]++; for (j = 0; j < p; j++) cen[lab[i]][j] += Z[i][j]; }
+    for (c = 0; c < k; c++) for (j = 0; j < p; j++) cen[c][j] /= (cnt[c] || 1);
+    for (i = 0; i < Z.length; i++) sc[lab[i]] += Math.sqrt(d2(Z[i], cen[lab[i]]));
+    for (c = 0; c < k; c++) sc[c] /= (cnt[c] || 1);
+    var tot = 0; for (c = 0; c < k; c++) { var mx = 0; for (j = 0; j < k; j++) if (j !== c) { var dd = Math.sqrt(d2(cen[c], cen[j])); if (dd > 0) mx = Math.max(mx, (sc[c] + sc[j]) / dd); } tot += mx; }
+    return tot / k;
+  }
+  /** Barrido de k: inercia, silueta, Calinski-Harabasz y Davies-Bouldin (sobre una submuestra si n > o.sample) */
+  function sweepK(Z, kmax, o) {
+    o = o || {}; var idx = sampleIdx(Z.length, o.sample || 8000, o.seed || 3), Zs = idx.map(function (i) { return Z[i]; }), out = [];
+    for (var k = 2; k <= Math.min(kmax, Zs.length - 1); k++) {
+      var km = kmeans(Zs, k, { nstart: o.nstart || 5, seed: (o.seed || 3) + k, maxIter: 60 }), sil = silhouette(Zs, km.labels, { max: 1200 });
+      out.push({ k: k, wss: km.wss, sil: sil.mean, ch: calinskiHarabasz(Zs, km.labels, k), db: daviesBouldin(Zs, km.labels, k) });
+    }
+    return { rows: out, n: Zs.length };
+  }
+
+  // ------------------------------------------------------------ PCA (autovalores de la matriz de correlación por Jacobi)
+  function jacobiEigen(A) {
+    var n = A.length, V = [], i, j, k; A = A.map(function (r) { return r.slice(); });
+    for (i = 0; i < n; i++) { V.push(new Array(n).fill(0)); V[i][i] = 1; }
+    for (var sweep = 0; sweep < 80; sweep++) {
+      var off = 0; for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) off += A[i][j] * A[i][j];
+      if (off < 1e-22) break;
+      for (var p = 0; p < n - 1; p++) for (var q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-18) continue;
+        var th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (k = 0; k < n; k++) { var akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (k = 0; k < n; k++) { var apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (k = 0; k < n; k++) { var vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    var ev = []; for (i = 0; i < n; i++) ev.push({ val: A[i][i], vec: V.map(function (r) { return r[i]; }) });
+    ev.sort(function (a, b) { return b.val - a.val; });
+    ev.forEach(function (e) { var mi = 0; e.vec.forEach(function (x, q) { if (Math.abs(x) > Math.abs(e.vec[mi])) mi = q; }); if (e.vec[mi] < 0) e.vec = e.vec.map(function (x) { return -x; }); }); // signo estable
+    return ev;
+  }
+  function pca(Z, nc) {
+    var n = Z.length, p = Z[0].length, C = [], i, j, k; nc = Math.min(nc || 2, p);
+    for (i = 0; i < p; i++) { C.push(new Array(p).fill(0)); }
+    for (k = 0; k < n; k++) for (i = 0; i < p; i++) for (j = i; j < p; j++) C[i][j] += Z[k][i] * Z[k][j];
+    for (i = 0; i < p; i++) for (j = i; j < p; j++) { C[i][j] /= (n - 1); C[j][i] = C[i][j]; }
+    var ev = jacobiEigen(C), tot = 0; ev.forEach(function (e) { tot += e.val; });
+    var comps = ev.slice(0, nc);
+    return { explained: ev.map(function (e) { return e.val / tot; }), loadings: comps.map(function (e) { return e.vec; }), scores: Z.map(function (z) { return comps.map(function (e) { var s = 0; for (var q = 0; q < p; q++) s += z[q] * e.vec[q]; return s; }); }), eigen: ev.map(function (e) { return e.val; }) };
+  }
+
+  // ------------------------------------------------------------ Ward (Lance-Williams sobre distancias euclídeas al cuadrado)
+  function ward(Z) {
+    var n = Z.length, D = [], size = [], active = [], i, j, merges = [], id = [];
+    for (i = 0; i < n; i++) { D.push(new Array(n).fill(0)); size.push(1); active.push(true); id.push(i); }
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { D[i][j] = D[j][i] = d2(Z[i], Z[j]); }
+    for (var step = 0; step < n - 1; step++) {
+      var bi = -1, bj = -1, bd = Infinity;
+      for (i = 0; i < n; i++) if (active[i]) for (j = i + 1; j < n; j++) if (active[j] && D[i][j] < bd) { bd = D[i][j]; bi = i; bj = j; }
+      merges.push({ a: id[bi], b: id[bj], h: Math.sqrt(2 * bd), size: size[bi] + size[bj] });
+      for (var k = 0; k < n; k++) if (active[k] && k !== bi && k !== bj) {
+        var v = ((size[bi] + size[k]) * D[bi][k] + (size[bj] + size[k]) * D[bj][k] - size[k] * D[bi][bj]) / (size[bi] + size[bj] + size[k]);
+        D[bi][k] = D[k][bi] = v;
+      }
+      size[bi] += size[bj]; active[bj] = false; id[bi] = n + step;
+    }
+    return { merges: merges, n: n };
+  }
+  function cutree(tree, k) {
+    var n = tree.n, parent = []; for (var i = 0; i < 2 * n - 1; i++) parent.push(i);
+    function find(x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+    for (var s = 0; s < n - k; s++) { var m = tree.merges[s]; parent[find(m.a)] = n + s; parent[find(m.b)] = n + s; }
+    var map = {}, lab = [], nc = 0; for (i = 0; i < n; i++) { var r = find(i); if (map[r] === undefined) map[r] = nc++; lab.push(map[r]); }
+    return lab;
+  }
+
+  // ------------------------------------------------------------ HDBSCAN (Campello, Moulavi y Sander; selección «excess of mass»)
+  function hdbscan(Z, o) {
+    o = o || {}; var n = Z.length, mcs = o.minClusterSize || 5, ms = o.minSamples || mcs, i, j;
+    if (n < Math.max(mcs, 3)) return { labels: new Array(n).fill(-1), k: 0, noise: n };
+    var D = []; for (i = 0; i < n; i++) D.push(new Float64Array(n));
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { var d = Math.sqrt(d2(Z[i], Z[j])); D[i][j] = D[j][i] = d; }
+    var core = new Float64Array(n); // distancia al ms-ésimo vecino contando el propio punto
+    for (i = 0; i < n; i++) { var row = Array.prototype.slice.call(D[i]).sort(function (a, b) { return a - b; }); core[i] = row[Math.min(ms - 1, n - 1)]; }
+    function mr(a, b) { return Math.max(core[a], core[b], D[a][b]); }
+    // árbol generador mínimo (Prim) sobre la distancia de alcanzabilidad mutua
+    var inT = new Uint8Array(n), best = new Float64Array(n).fill(Infinity), from = new Int32Array(n).fill(-1), edges = [];
+    best[0] = 0; for (var it = 0; it < n; it++) {
+      var u = -1, bu = Infinity; for (i = 0; i < n; i++) if (!inT[i] && best[i] < bu) { bu = best[i]; u = i; }
+      inT[u] = 1; if (from[u] >= 0) edges.push([from[u], u, bu]);
+      for (i = 0; i < n; i++) if (!inT[i]) { var w = mr(u, i); if (w < best[i]) { best[i] = w; from[i] = u; } }
+    }
+    edges.sort(function (a, b) { return a[2] - b[2]; });
+    // dendrograma de enlace simple
+    var par = new Int32Array(2 * n), sz = new Int32Array(2 * n).fill(1), left = new Int32Array(2 * n).fill(-1), right = new Int32Array(2 * n).fill(-1), dist = new Float64Array(2 * n);
+    for (i = 0; i < 2 * n; i++) par[i] = i;
+    function find(x) { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+    var nid = n; edges.forEach(function (e) { var a = find(e[0]), b = find(e[1]); left[nid] = a; right[nid] = b; dist[nid] = e[2]; sz[nid] = sz[a] + sz[b]; par[a] = nid; par[b] = nid; nid++; });
+    var root = nid - 1;
+    function leavesOf(node) { var out = [], st = [node]; while (st.length) { var x = st.pop(); if (x < n) out.push(x); else { st.push(left[x]); st.push(right[x]); } } return out; }
+    // árbol condensado
+    var rows = [], relabel = {}, next = n + 1, ignore = {}; relabel[root] = n;
+    var queue = [root];
+    while (queue.length) {
+      var node = queue.shift(); if (node < n || ignore[node]) continue;
+      var L = left[node], R = right[node], lam = dist[node] > 0 ? 1 / dist[node] : Infinity, lc = sz[L], rc = sz[R];
+      if (lc >= mcs && rc >= mcs) { relabel[L] = next++; rows.push([relabel[node], relabel[L], lam, lc]); relabel[R] = next++; rows.push([relabel[node], relabel[R], lam, rc]); queue.push(L, R); }
+      else if (lc < mcs && rc < mcs) { leavesOf(L).concat(leavesOf(R)).forEach(function (p) { rows.push([relabel[node], p, lam, 1]); }); ignore[L] = ignore[R] = true; }
+      else if (lc < mcs) { relabel[R] = relabel[node]; leavesOf(L).forEach(function (p) { rows.push([relabel[node], p, lam, 1]); }); ignore[L] = true; queue.push(R); }
+      else { relabel[L] = relabel[node]; leavesOf(R).forEach(function (p) { rows.push([relabel[node], p, lam, 1]); }); ignore[R] = true; queue.push(L); }
+    }
+    // estabilidad
+    var birth = {}; birth[n] = 0; rows.forEach(function (r) { if (r[1] >= n) birth[r[1]] = r[2]; });
+    var stab = {}; rows.forEach(function (r) { var lam = isFinite(r[2]) ? r[2] : 1e12; stab[r[0]] = (stab[r[0]] || 0) + (lam - (birth[r[0]] || 0)) * r[3]; });
+    Object.keys(birth).forEach(function (c) { if (stab[c] === undefined) stab[c] = 0; });
+    // selección EOM (sin permitir un único cluster: la raíz queda excluida)
+    var kids = {}, parentOf = {}; rows.forEach(function (r) { if (r[1] >= n) { (kids[r[0]] = kids[r[0]] || []).push(r[1]); parentOf[r[1]] = r[0]; } });
+    var nodes = Object.keys(stab).map(Number).sort(function (a, b) { return b - a; }).filter(function (c) { return c !== n; }), isCl = {}; nodes.forEach(function (c) { isCl[c] = true; });
+    nodes.forEach(function (c) {
+      var ch = kids[c] || [], sub = 0; ch.forEach(function (q) { sub += stab[q]; });
+      if (ch.length && sub > stab[c]) { isCl[c] = false; stab[c] = sub; }
+      else { var st = ch.slice(); while (st.length) { var q = st.pop(); if (isCl[q]) isCl[q] = false; (kids[q] || []).forEach(function (z) { st.push(z); }); } }
+    });
+    // las raíces de la selección: un nodo «cluster» por encima de sí mismo no puede serlo a la vez
+    var chosen = nodes.filter(function (c) { return isCl[c]; }).sort(function (a, b) { return a - b; }), labOf = {}; chosen.forEach(function (c, q) { labOf[c] = q; });
+    var labels = new Array(n).fill(-1);
+    rows.forEach(function (r) { if (r[1] < n) { var c = r[0]; while (c !== undefined && c !== n && labOf[c] === undefined) c = parentOf[c]; if (c !== undefined && labOf[c] !== undefined) labels[r[1]] = labOf[c]; } });
+    var noise = labels.filter(function (l) { return l < 0; }).length;
+    return { labels: labels, k: chosen.length, noise: noise, minClusterSize: mcs, minSamples: ms };
+  }
+
+  // ------------------------------------------------------------ modelos lineales generalizados (MCO, logística, Poisson)
+  function xtwx(X, wt) { var p = X[0].length, A = [], i, j, l; for (j = 0; j < p; j++) A.push(new Array(p).fill(0)); for (i = 0; i < X.length; i++) for (j = 0; j < p; j++) { var v = wt[i] * X[i][j]; if (v !== 0) for (l = j; l < p; l++) A[j][l] += v * X[i][l]; } for (j = 0; j < p; j++) for (l = 0; l < j; l++) A[j][l] = A[l][j]; return A; }
+  var FAM = {
+    gaussian: { link: function (m) { return m; }, linkinv: function (e) { return e; }, mu_eta: function () { return 1; }, vr: function () { return 1; }, dev: function (y, m, w) { return w * (y - m) * (y - m); } },
+    binomial: { link: function (m) { return Math.log(m / (1 - m)); }, linkinv: function (e) { return e > 35 ? 1 - 1e-15 : e < -35 ? 1e-15 : 1 / (1 + Math.exp(-e)); }, mu_eta: function (e) { var m = 1 / (1 + Math.exp(-Math.max(-35, Math.min(35, e)))); return Math.max(m * (1 - m), 1e-15); }, vr: function (m) { return m * (1 - m); }, dev: function (y, m, w) { var a = y > 0 ? y * Math.log(y / m) : 0, b = y < 1 ? (1 - y) * Math.log((1 - y) / (1 - m)) : 0; return 2 * w * (a + b); } },
+    poisson: { link: function (m) { return Math.log(m); }, linkinv: function (e) { return Math.max(Math.exp(Math.min(e, 700)), 1e-15); }, mu_eta: function (e) { return Math.max(Math.exp(Math.min(e, 700)), 1e-15); }, vr: function (m) { return m; }, dev: function (y, m, w) { return 2 * w * ((y > 0 ? y * Math.log(y / m) : 0) - (y - m)); } }
+  };
+  /** y: [n]; X: [n][p] con la constante en la columna 0; o: {family, w (pesos de muestreo), strata, psu (diseño), quasi}
+   * Sin diseño: errores típicos del modelo (σ² estimada en gaussiana y cuasi-Poisson; φ = 1 en binomial y Poisson).
+   * Con diseño: sándwich de linealización de último conglomerado (survey::svyglm con survey.lonely.psu = "remove"). */
+  function glm(y, X, o) {
+    o = o || {}; var fam = FAM[o.family || 'gaussian'], n = y.length, p = X[0].length, w = o.w || new Array(n).fill(1), i, j, it;
+    var mu = [], eta = [];
+    for (i = 0; i < n; i++) { var m0 = o.family === 'binomial' ? (y[i] + .5) / 2 : o.family === 'poisson' ? y[i] + .1 : y[i]; mu.push(m0); eta.push(fam.link(m0)); }
+    var beta = new Array(p).fill(0), dev = Infinity, conv = false, A, Ainv;
+    for (it = 0; it < 60; it++) {
+      var wt = [], zv = [];
+      for (i = 0; i < n; i++) { var me = fam.mu_eta(eta[i]); wt.push(w[i] * me * me / fam.vr(mu[i])); zv.push(eta[i] + (y[i] - mu[i]) / me); }
+      A = xtwx(X, wt); Ainv = inv(A); if (!Ainv) return { error: 'La matriz de diseño es singular: hay predictores redundantes (colinealidad perfecta).' };
+      var b = new Array(p).fill(0); for (i = 0; i < n; i++) { var q = wt[i] * zv[i]; for (j = 0; j < p; j++) b[j] += q * X[i][j]; }
+      beta = matvec(Ainv, b);
+      var nd = 0; for (i = 0; i < n; i++) { var e = 0; for (j = 0; j < p; j++) e += X[i][j] * beta[j]; eta[i] = e; mu[i] = fam.linkinv(e); nd += fam.dev(y[i], mu[i], w[i]); }
+      if (Math.abs(nd - dev) / (Math.abs(nd) + .1) < 1e-10) { dev = nd; conv = true; break; } dev = nd;
+    }
+    // elementos finales
+    var wt2 = []; for (i = 0; i < n; i++) { var me2 = fam.mu_eta(eta[i]); wt2.push(w[i] * me2 * me2 / fam.vr(mu[i])); }
+    A = xtwx(X, wt2); Ainv = inv(A); if (!Ainv) return { error: 'La matriz de diseño es singular.' };
+    var sw = 0, swy = 0; for (i = 0; i < n; i++) { sw += w[i]; swy += w[i] * y[i]; } var ybar = swy / sw;
+    var nullDev = 0; for (i = 0; i < n; i++) nullDev += fam.dev(y[i], o.family === 'gaussian' ? ybar : ybar, w[i]);
+    var pearson = 0; for (i = 0; i < n; i++) pearson += w[i] * (y[i] - mu[i]) * (y[i] - mu[i]) / fam.vr(mu[i]);
+    var dfRes = n - p, phi = (o.family === 'gaussian' || (o.family === 'poisson' && o.quasi)) ? pearson / dfRes : 1;
+    var V, df, design = !!(o.strata && o.psu), dinfo = null;
+    if (design) {
+      var U = {}; // puntuaciones por conglomerado dentro de estrato
+      var strata = {}; for (i = 0; i < n; i++) { var hs = o.strata[i], cs = o.psu[i], st = strata[hs] || (strata[hs] = {}), u = st[cs] || (st[cs] = new Array(p).fill(0)), r = w[i] * (y[i] - mu[i]); for (j = 0; j < p; j++) u[j] += r * X[i][j]; }
+      var Bm = []; for (j = 0; j < p; j++) Bm.push(new Array(p).fill(0));
+      var nPsu = 0, nStr = 0, nStrAll = 0, lonely = 0;
+      Object.keys(strata).forEach(function (h) {
+        var us = Object.keys(strata[h]).map(function (c) { return strata[h][c]; }), m = us.length; nStrAll++;
+        if (m < 2) { lonely++; return; } nPsu += m; nStr++;
+        var ub = new Array(p).fill(0); us.forEach(function (u) { for (var a = 0; a < p; a++) ub[a] += u[a] / m; });
+        us.forEach(function (u) { for (var a = 0; a < p; a++) for (var c = 0; c < p; c++) Bm[a][c] += m / (m - 1) * (u[a] - ub[a]) * (u[c] - ub[c]); });
+      });
+      var T = []; for (j = 0; j < p; j++) { T.push(new Array(p).fill(0)); for (var a = 0; a < p; a++) { var s = 0; for (var c = 0; c < p; c++) s += Ainv[j][c] * Bm[c][a]; T[j][a] = s; } }
+      V = []; for (j = 0; j < p; j++) { V.push(new Array(p).fill(0)); for (var a2 = 0; a2 < p; a2++) { var s2 = 0; for (var c2 = 0; c2 < p; c2++) s2 += T[j][c2] * Ainv[c2][a2]; V[j][a2] = s2; } }
+      df = nPsu - nStr - p + 1; dinfo = { nPsu: nPsu, nStrata: nStr, lonely: lonely, df: df }; if (df < 1) df = Infinity;
+    } else { V = Ainv.map(function (r) { return r.map(function (x) { return x * phi; }); }); df = (o.family === 'gaussian' || (o.family === 'poisson' && o.quasi)) ? dfRes : Infinity; }
+    var useT = isFinite(df), tq = useT ? S.qt(.975, df) : 1.959963984540054;
+    var coef = beta.map(function (b0, j2) {
+      var se = Math.sqrt(V[j2][j2]), t = b0 / se, pv = useT ? S.pT2(t, df) : 2 * (1 - S.pnorm(Math.abs(t)));
+      return { b: b0, se: se, t: t, p: pv, lo: b0 - tq * se, hi: b0 + tq * se };
+    });
+    var res = { coef: coef, n: n, p: p, df: df, dfRes: dfRes, deviance: dev, nullDeviance: nullDev, phi: phi, converged: conv, iter: it + 1, family: o.family || 'gaussian', design: design, dinfo: dinfo, fitted: mu, quasi: !!o.quasi, pearsonDisp: pearson / dfRes, V: V };
+    var weighted = !!o.w;
+    if (res.family === 'gaussian') { var tss = 0; for (i = 0; i < n; i++) tss += w[i] * (y[i] - ybar) * (y[i] - ybar); res.r2 = 1 - dev / tss; res.r2adj = 1 - (1 - res.r2) * (n - 1) / dfRes; res.sigma = Math.sqrt(dev / dfRes); }
+    else res.mcfadden = 1 - dev / nullDev;
+    if (!weighted && !design) {
+      var ll = 0; for (i = 0; i < n; i++) { if (res.family === 'gaussian') ll += 0; else if (res.family === 'binomial') ll += y[i] * Math.log(mu[i]) + (1 - y[i]) * Math.log(1 - mu[i]); else ll += y[i] * Math.log(mu[i]) - mu[i] - S.lgamma(y[i] + 1); }
+      if (res.family === 'gaussian') ll = -n / 2 * (Math.log(2 * Math.PI * dev / n) + 1);
+      res.loglik = ll; res.aic = -2 * ll + 2 * (p + (res.family === 'gaussian' ? 1 : 0));
+    }
+    if (res.family === 'binomial') { res.auc = auc(y, mu); var ok = 0; for (i = 0; i < n; i++) if ((mu[i] >= .5 ? 1 : 0) === y[i]) ok++; res.accuracy = ok / n; var base = 0; for (i = 0; i < n; i++) base += y[i]; res.prevalence = base / n; }
+    // factores de inflación de la varianza (sobre las columnas sin constante)
+    if (p > 2) { var R = corMat(X.map(function (r) { return r.slice(1); })), Ri = R ? inv(R) : null; if (Ri) res.vif = Ri.map(function (r, a3) { return r[a3]; }); }
+    return res;
+  }
+  function corMat(Xs) {
+    var n = Xs.length, p = Xs[0].length, mu = new Array(p).fill(0), i, j, l; Xs.forEach(function (r) { for (j = 0; j < p; j++) mu[j] += r[j] / n; });
+    var C = []; for (j = 0; j < p; j++) C.push(new Array(p).fill(0));
+    for (i = 0; i < n; i++) for (j = 0; j < p; j++) for (l = j; l < p; l++) C[j][l] += (Xs[i][j] - mu[j]) * (Xs[i][l] - mu[l]);
+    var R = []; for (j = 0; j < p; j++) { R.push(new Array(p).fill(0)); for (l = 0; l < p; l++) { var a = j <= l ? C[j][l] : C[l][j]; R[j][l] = a / Math.sqrt((j <= l ? C[j][j] : C[j][j]) * C[l][l]); } }
+    return R.every(function (r) { return r.every(isFinite); }) ? R : null;
+  }
+  function auc(y, s) { // área bajo la curva ROC por el estadístico de Mann-Whitney
+    var idx = y.map(function (_, i) { return i; }).sort(function (a, b) { return s[a] - s[b]; }), rank = new Array(y.length), i = 0;
+    while (i < idx.length) { var j = i; while (j + 1 < idx.length && s[idx[j + 1]] === s[idx[i]]) j++; var r = (i + j) / 2 + 1; for (var q = i; q <= j; q++) rank[idx[q]] = r; i = j + 1; }
+    var n1 = 0, sr = 0; y.forEach(function (v, k) { if (v === 1) { n1++; sr += rank[k]; } }); var n0 = y.length - n1;
+    return n1 && n0 ? (sr - n1 * (n1 + 1) / 2) / (n1 * n0) : NaN;
+  }
+
+  // ------------------------------------------------------------ regresión ordinal (odds proporcionales, enlace logit)
+  /** y: enteros 0..K−1; X: [n][p] SIN constante. Newton con gradiente y hessiano analíticos. */
+  function polr(y, X, K) {
+    var n = y.length, p = X[0] ? X[0].length : 0, d = K - 1 + p, i, j, a, b;
+    var F = function (x) { return 1 / (1 + Math.exp(-x)); };
+    // valores iniciales: logit de las proporciones acumuladas
+    var cnt = new Array(K).fill(0); y.forEach(function (v) { cnt[v]++; }); var cum = 0, par = new Array(d).fill(0);
+    for (j = 0; j < K - 1; j++) { cum += cnt[j] / n; par[j] = Math.log(cum / (1 - cum)); }
+    function evalAt(par2, wantH) {
+      var ll = 0, g = new Array(d).fill(0), H = null; if (wantH) { H = []; for (a = 0; a < d; a++) H.push(new Array(d).fill(0)); }
+      for (i = 0; i < n; i++) {
+        var eta = 0; for (j = 0; j < p; j++) eta += X[i][j] * par2[K - 1 + j];
+        var k = y[i], up = k < K - 1, lo = k > 0, A1 = up ? par2[k] - eta : Infinity, B1 = lo ? par2[k - 1] - eta : -Infinity;
+        var Fa = up ? F(A1) : 1, Fb = lo ? F(B1) : 0, fa = up ? Fa * (1 - Fa) : 0, fb = lo ? Fb * (1 - Fb) : 0, pr = Fa - Fb; if (pr < 1e-300) return null;
+        ll += Math.log(pr);
+        // gradiente de a y b respecto de los parámetros
+        var ga = new Array(d).fill(0), gb = new Array(d).fill(0); if (up) ga[k] = 1; if (lo) gb[k - 1] = 1; for (j = 0; j < p; j++) { ga[K - 1 + j] = -X[i][j]; gb[K - 1 + j] = -X[i][j]; }
+        for (a = 0; a < d; a++) g[a] += (fa * ga[a] - fb * gb[a]) / pr;
+        if (wantH) {
+          var fpa = up ? fa * (1 - 2 * Fa) : 0, fpb = lo ? fb * (1 - 2 * Fb) : 0;
+          for (a = 0; a < d; a++) { var ta = fa * ga[a] - fb * gb[a]; if (ta === 0 && ga[a] === 0 && gb[a] === 0) continue; for (b = a; b < d; b++) { var tb = fa * ga[b] - fb * gb[b], h2 = (fpa * ga[a] * ga[b] - fpb * gb[a] * gb[b]) / pr - ta * tb / (pr * pr); H[a][b] += h2; } }
+        }
+      }
+      if (H) for (a = 0; a < d; a++) for (b = 0; b < a; b++) H[a][b] = H[b][a];
+      return { ll: ll, g: g, H: H };
+    }
+    var cur = evalAt(par, true), conv = false, iter;
+    for (iter = 0; iter < 60 && cur; iter++) {
+      var negH = cur.H.map(function (r) { return r.map(function (x) { return -x; }); }), Hi = inv(negH); if (!Hi) return { error: 'No se pudo invertir el hessiano (¿predictores redundantes?).' };
+      var step = matvec(Hi, cur.g), t = 1, nxt = null, np;
+      for (var ls = 0; ls < 30; ls++) { np = par.map(function (v, q) { return v + t * step[q]; }); var ord = true; for (j = 1; j < K - 1; j++) if (!(np[j] > np[j - 1])) ord = false; if (ord) { nxt = evalAt(np, false); if (nxt && nxt.ll >= cur.ll - 1e-12) break; } nxt = null; t /= 2; }
+      if (!nxt) break;
+      var gain = nxt.ll - cur.ll; par = np; cur = evalAt(par, true);
+      if (Math.abs(gain) < 1e-10) { conv = true; break; }
+    }
+    if (!cur) return { error: 'La verosimilitud no pudo evaluarse.' };
+    var Hi2 = inv(cur.H.map(function (r) { return r.map(function (x) { return -x; }); })); if (!Hi2) return { error: 'Hessiano singular.' };
+    var coef = par.map(function (b0, q) { var se = Math.sqrt(Hi2[q][q]), z = b0 / se; return { b: b0, se: se, t: z, p: 2 * (1 - S.pnorm(Math.abs(z))), lo: b0 - 1.959963984540054 * se, hi: b0 + 1.959963984540054 * se }; });
+    var ll0 = 0, cc = 0; for (j = 0; j < K; j++) if (cnt[j]) ll0 += cnt[j] * Math.log(cnt[j] / n);
+    return { thresholds: coef.slice(0, K - 1), coef: coef.slice(K - 1), n: n, K: K, loglik: cur.ll, null_loglik: ll0, mcfadden: 1 - cur.ll / ll0, aic: -2 * cur.ll + 2 * d, converged: conv, iter: iter };
+  }
+
+  return { rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc };
+});

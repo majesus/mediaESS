@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>mediaESS · Consola de contrastes</title>
+<title>mediaESS · Datos frente a bulos y consola de análisis</title>
 <meta name="description" content="Consola interactiva para calcular en el navegador chi-cuadrado, binomial, t, ANOVA, dos factores y correlación sobre un CSV, con control por una tercera variable e interacción (European Social Survey, ronda 11, 30 países, con comparación entre países ponderada y con diseño muestral, o un archivo propio).">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -15,18 +15,25 @@
   <div class="brand-mark">PM.</div>
   <div class="masthead-stack"><div class="masthead-text">Planificación de medios · Comunicación · Material docente</div><div class="masthead-text">Consola mediaESS · cálculo en el navegador</div></div>
 </header>
-<div class="eyebrow">Laboratorio / Contrastes</div>
+<section class="portada" aria-labelledby="pt-h">
+  <div class="eyebrow">Datos frente a bulos · European Social Survey, ronda 11</div>
+  <h2 class="pt-h" id="pt-h">¿Qué dicen realmente los datos?</h2>
+  <p class="pt-sub">Nueve afirmaciones habituales en el debate público, contrastadas con las 50.116 entrevistas de 30 países del ESS y su ponderación oficial. Cada tarjeta calcula una cifra comprobable y abre el análisis completo en la consola, con su ficha técnica, la imagen lista para publicar y el código de R que lo reproduce.</p>
+  <div class="cards" id="cards"><p class="hint">Calculando las tarjetas…</p></div>
+  <p class="pt-note">Son actitudes declaradas en 2023-24: describen asociaciones y no causas, y las diferencias pequeñas pueden ser significativas con muestras grandes. El tamaño del efecto importa tanto como el valor p.</p>
+</section>
+<div class="eyebrow" id="lab">Laboratorio / Contrastes</div>
 <h1>Del perfil observable al perfil profundo</h1>
 <p class="sub">Si solo podemos <strong>observar</strong> sexo, edad o estudios, ¿qué rasgos <strong>psicográficos</strong>, actitudinales y de consumo de medios podemos inferir? Elija dos variables: el laboratorio aplica el contraste que corresponde a su tipo, como en Estadística, <strong>lo calcula en su navegador</strong> (sin servidor) y lo traduce a una decisión de planificación, con el código de <strong>R</strong> equivalente para comprobarlo.</p>
 
 <div class="modebar"><span class="mb-l">Selección del contraste</span>
-  <div class="seg" id="modeseg" role="group" aria-label="Modo de selección del contraste"><button type="button" data-m="auto" class="on">Automática · la elige el asistente</button><button type="button" data-m="manual">Manual · la elijo yo</button><button type="button" data-m="cty">Países · con diseño muestral</button></div>
+  <div class="seg" id="modeseg" role="group" aria-label="Modo de selección del contraste"><button type="button" data-m="auto" class="on">Automática · la elige el asistente</button><button type="button" data-m="manual">Manual · la elijo yo</button><button type="button" data-m="cty">Países · con diseño muestral</button><button type="button" data-m="clu">Clusterización · agrupar</button><button type="button" data-m="reg">Regresión · modelos</button></div>
   <span class="hint" id="modehint"></span></div>
 <nav class="tabs" id="tabs" aria-label="Contraste ejecutado"></nav>
 
 <div class="toolbar">
   <div class="ctl" style="flex:1;min-width:220px"><span><em>00</em>Conjunto de datos</span><select id="ds"></select></div>
-  <div class="ctl" id="ctybox" style="flex:1;min-width:220px"><span><em>00</em>País (contrastes 01–06)</span><select id="cty" aria-label="País"></select></div>
+  <div class="ctl" id="ctybox" style="flex:1;min-width:220px"><span><em>00</em>Países · marque los que le interesan</span><div id="ctyhost"></div></div>
   <div class="row"><label class="btn" for="file" style="cursor:pointer">Subir mi CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn" id="dl" href="#" download>Descargar CSV</a></div>
   <div class="dsinfo" id="dsinfo">—</div>
 </div>
@@ -37,7 +44,13 @@
   </aside>
 
   <section class="mid">
-    <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg></figure>
+    <figure class="chart"><div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
+      <div class="figx" id="figx">
+        <div class="fx-col"><b class="fx-h">Principales resultados</b><ol class="fx-res" id="fxres"></ol></div>
+        <div class="fx-col"><b class="fx-h">Ficha técnica</b><dl class="fx-fic" id="fxfic"></dl></div>
+      </div>
+      <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><span class="hint" id="fxhint">Imagen 1600 × 900 px (16:9) con el gráfico, los resultados y la ficha técnica, lista para publicar.</span></div>
+    </figure>
     <details class="panel d" id="codebox"><summary>Código de R equivalente</summary>
       <div class="code-h" style="margin-top:9px"><p class="hint" style="flex:1">Pegue el código en R/RStudio tras <code>read.csv()</code> del mismo archivo; los resultados deben coincidir con los de la consola.</p><button class="btn red" id="copy" type="button">Copiar</button></div>
       <pre class="code" id="rcode" style="margin-top:9px">—</pre>
@@ -65,6 +78,10 @@
 </div>
 <script src="assets/js/stats.js"></script>
 <script src="assets/js/prompts.js"></script>
+<script src="assets/js/ml.js"></script>
 <script src="assets/js/consola.js"></script>
+<script src="assets/js/analisis.js"></script>
+<script src="assets/js/figura.js"></script>
+<script src="assets/js/portada.js"></script>
 </body>
 </html>
