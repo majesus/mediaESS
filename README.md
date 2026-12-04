@@ -4,6 +4,8 @@
 
 **Inferencia avanzada:** Rao–Scott F, Pearson ponderado con IC delta, Wald para diferencias entre grupos, comparaciones Holm y Bonferroni, rangos simultáneos de países, media de países con peso igual, brechas estandarizadas, medias ajustadas y verificación de hipótesis numéricas. Para datos de varias rondas, consulte [el protocolo de armonización](docs/armonizacion.md).
 
+**Schwartz PVQ-21:** módulo de importación local de CSV, cálculo en navegador de diez valores e índices superiores, puntuaciones brutas y centradas, perfiles por país, ronda, sexo y edad. Véase [fuentes y uso](docs/schwartz.md).
+
 Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para calcular los contrastes del **capítulo 6 de Chapman y Feit (2019)** —chi-cuadrado, binomial exacta, *t* de Student, ANOVA, ANOVA de dos factores y correlación— sobre un CSV y para **comparar los 30 países de la European Social Survey (ronda 11)** con la ponderación y el diseño muestral de la encuesta. Su diseño y su comportamiento reproducen la slide 132 (paneles de variables, gráfico y «Contraste aplicado», árbol de decisión, ejemplos rápidos y modal de comparaciones por pares de Bonferroni) de *Planificación de medios* (laboratorio ESS «Del perfil observable al perfil profundo»).
 
 **Sitio publicado:** <https://majesus.github.io/mediaESS/>
