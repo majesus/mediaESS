@@ -1096,7 +1096,10 @@
     if (!st.ds) return;
     renderControls();
     curH = H;
-    var o; try { o = calc[key()](st.sel); } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
+    var o; try {
+      if (st.full.byK.essround && st.full.byK.essround.nuniq > 1) o = err('Archivo con varias rondas: utilice Inferencia avanzada → Evolución. Las pruebas de esta zona no mezclan rondas.');
+      else o = calc[key()](st.sel);
+    } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
     $('msg').innerHTML = '';
     if (o.error) {
       window.__mediaESS = null;

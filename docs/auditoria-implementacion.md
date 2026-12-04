@@ -12,18 +12,26 @@
 - Se evita presentar una ausencia de significación como equivalencia. Las posiciones nacionales son puntuales.
 - Exportación de ficha JSON con configuración, fuente, resultados, código R e historial de configuraciones de la sesión. El historial no corrige automáticamente decisiones adaptativas.
 
-## Límites aún abiertos y requisitos para completar la hoja de ruta
+## Entrega 2: inferencia avanzada
+
+- Módulo específico de diseño complejo: Rao–Scott F de segundo orden, correlación ponderada con incertidumbre delta/Fisher, medias por grupo y Wald, pares con p Holm e IC Bonferroni.
+- Comparación de promedio de personas y promedio de países, rangos conservadores de posiciones simultáneas, brecha bruta y brecha estandarizada con países igualmente ponderados.
+- Medias ajustadas por una covariable numérica con interacción y efectos fijos de país, estandarizadas sobre la distribución observada fija.
+- Odds proporcionales ponderadas con un predictor numérico y contraste de igualdad de pendientes acumulativas mediante covarianza conjunta de PSU. Validación predictiva interna por PSU e índice de estabilidad exploratoria de k-means ponderado de dos variables.
+- Verificador de hipótesis sobre una media respecto de un umbral/margen y equivalencia TOST. No sustituye una comprobación independiente de una afirmación periodística.
+- Armonización local mediante manifiesto explícito, preservación de códigos originales, puntuación centrada completa de los 21 ítems PVQ, y análisis de evolución para CSV armonizado con países comunes y diseño por país-ronda.
+- Política estricta de estratos solitarios en el nuevo módulo y pruebas independientes en R survey en CI, además de prueba de interfaz en Chromium.
+
+## Límites aún abiertos
 
 Las siguientes tareas no se consideran completadas por esta entrega. Requieren una implementación y validación específica:
 
-1. Sustituir los contrastes clásicos por Rao-Scott, correlación de encuesta, modelos de encuesta para múltiples grupos e interacciones; mantener el modo docente.
-2. Incorporar estimandos alternativos para conjuntos de países, brechas estandarizadas, rangos simultáneos de posiciones y pruebas de equivalencia; validar incertidumbre de proporciones raras y estratos solitarios.
-3. Obtener los ítems originales de los 21 valores de Schwartz para calcular puntuaciones centradas; no es posible reconstruirlos a partir de los índices brutos y los nueve ítems disponibles. Preservar códigos originales de no respuesta, armonizar metadatos y comprobar invariancia.
-4. Incorporar diagnósticos y estimación ordinal con diseño, predicciones marginales, validación predictiva externa, estabilidad y sensibilidad de agrupaciones.
-5. Añadir rondas armonizadas, fechas de campo, comparabilidad por país y modo de recogida. No inferir tendencias a partir de la sola ronda 11.
-6. Desarrollar un verificador formal de afirmaciones con hipótesis, criterios de relevancia y confirmación independiente; mejorar la transparencia de comparaciones múltiples.
-7. Ejecutar validaciones en R survey y contrastar el código generado. Los resultados de JS no quedan certificados por los tests actuales.
-8. Aclarar con ESS ERIC la redistribución y el uso de resultados en medios comerciales. La licencia de los datos es CC BY-NC-SA 4.0; la aplicación no concede permisos ajenos a dicha licencia.
+1. Los contrastes clásicos permanecen docentes. La inferencia avanzada cubre las pruebas indicadas, pero no todas las combinaciones posibles de modelos factoriales, interacciones, resultados ordinales y proporciones raras.
+2. Obtener los archivos originales ESS10/11 y revisar sus codebooks, fechas, modos y equivalencia. No es posible reconstruir los 21 ítems a partir de los índices brutos y los nueve ítems disponibles. El armonizador se ha probado con datos sintéticos, no con los originales ausentes.
+3. Ampliar el módulo ordinal a modelos multivariantes; realizar validación predictiva realmente externa en otra ronda/país, estabilidad de agrupaciones multivariantes y evaluación de invariancia de medida. Las medias ajustadas actuales tratan la distribución de referencia como fija.
+4. El verificador prueba hipótesis numéricas; no certifica afirmaciones causales, comparabilidad ni confirmación fuera de muestra.
+5. Las pruebas contra R son referencias específicas: no certifican todo el motor o todos los resultados generados.
+6. La licencia y redistribución comercial requieren aclaración del titular ESS ERIC. La aplicación no concede permisos ajenos.
 
 ## Fuentes
 

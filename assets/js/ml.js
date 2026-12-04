@@ -349,25 +349,25 @@
 
   // ------------------------------------------------------------ regresión ordinal (odds proporcionales, enlace logit)
   /** y: enteros 0..K−1; X: [n][p] SIN constante. Newton con gradiente y hessiano analíticos. */
-  function polr(y, X, K) {
-    var n = y.length, p = X[0] ? X[0].length : 0, d = K - 1 + p, i, j, a, b;
+  function polr(y, X, K, o) {
+    var n = y.length, p = X[0] ? X[0].length : 0, d = K - 1 + p, i, j, a, b, weights = o && o.w ? o.w : new Array(n).fill(1), total = S.sum(weights);
     var F = function (x) { return 1 / (1 + Math.exp(-x)); };
     // valores iniciales: logit de las proporciones acumuladas
-    var cnt = new Array(K).fill(0); y.forEach(function (v) { cnt[v]++; }); var cum = 0, par = new Array(d).fill(0);
-    for (j = 0; j < K - 1; j++) { cum += cnt[j] / n; par[j] = Math.log(cum / (1 - cum)); }
+    var cnt = new Array(K).fill(0); y.forEach(function (v,i) { cnt[v]+=weights[i]; }); var cum = 0, par = new Array(d).fill(0);
+    for (j = 0; j < K - 1; j++) { cum += cnt[j] / total; par[j] = Math.log(cum / (1 - cum)); }
     function evalAt(par2, wantH) {
       var ll = 0, g = new Array(d).fill(0), H = null; if (wantH) { H = []; for (a = 0; a < d; a++) H.push(new Array(d).fill(0)); }
       for (i = 0; i < n; i++) {
         var eta = 0; for (j = 0; j < p; j++) eta += X[i][j] * par2[K - 1 + j];
         var k = y[i], up = k < K - 1, lo = k > 0, A1 = up ? par2[k] - eta : Infinity, B1 = lo ? par2[k - 1] - eta : -Infinity;
         var Fa = up ? F(A1) : 1, Fb = lo ? F(B1) : 0, fa = up ? Fa * (1 - Fa) : 0, fb = lo ? Fb * (1 - Fb) : 0, pr = Fa - Fb; if (pr < 1e-300) return null;
-        ll += Math.log(pr);
+        ll += weights[i] * Math.log(pr);
         // gradiente de a y b respecto de los parámetros
         var ga = new Array(d).fill(0), gb = new Array(d).fill(0); if (up) ga[k] = 1; if (lo) gb[k - 1] = 1; for (j = 0; j < p; j++) { ga[K - 1 + j] = -X[i][j]; gb[K - 1 + j] = -X[i][j]; }
-        for (a = 0; a < d; a++) g[a] += (fa * ga[a] - fb * gb[a]) / pr;
+        for (a = 0; a < d; a++) g[a] += weights[i] * (fa * ga[a] - fb * gb[a]) / pr;
         if (wantH) {
           var fpa = up ? fa * (1 - 2 * Fa) : 0, fpb = lo ? fb * (1 - 2 * Fb) : 0;
-          for (a = 0; a < d; a++) { var ta = fa * ga[a] - fb * gb[a]; if (ta === 0 && ga[a] === 0 && gb[a] === 0) continue; for (b = a; b < d; b++) { var tb = fa * ga[b] - fb * gb[b], h2 = (fpa * ga[a] * ga[b] - fpb * gb[a] * gb[b]) / pr - ta * tb / (pr * pr); H[a][b] += h2; } }
+          for (a = 0; a < d; a++) { var ta = fa * ga[a] - fb * gb[a]; if (ta === 0 && ga[a] === 0 && gb[a] === 0) continue; for (b = a; b < d; b++) { var tb = fa * ga[b] - fb * gb[b], h2 = (fpa * ga[a] * ga[b] - fpb * gb[a] * gb[b]) / pr - ta * tb / (pr * pr); H[a][b] += weights[i] * h2; } }
         }
       }
       if (H) for (a = 0; a < d; a++) for (b = 0; b < a; b++) H[a][b] = H[b][a];
@@ -385,7 +385,7 @@
     if (!cur) return { error: 'La verosimilitud no pudo evaluarse.' };
     var Hi2 = inv(cur.H.map(function (r) { return r.map(function (x) { return -x; }); })); if (!Hi2) return { error: 'Hessiano singular.' };
     var coef = par.map(function (b0, q) { var se = Math.sqrt(Hi2[q][q]), z = b0 / se; return { b: b0, se: se, t: z, p: 2 * (1 - S.pnorm(Math.abs(z))), lo: b0 - 1.959963984540054 * se, hi: b0 + 1.959963984540054 * se }; });
-    var ll0 = 0, cc = 0; for (j = 0; j < K; j++) if (cnt[j]) ll0 += cnt[j] * Math.log(cnt[j] / n);
+    var ll0 = 0, cc = 0; for (j = 0; j < K; j++) if (cnt[j]) ll0 += cnt[j] * Math.log(cnt[j] / total);
     return { thresholds: coef.slice(0, K - 1), coef: coef.slice(K - 1), V: Hi2.slice(K - 1).map(function (r) { return r.slice(K - 1); }), Vfull: Hi2, n: n, K: K, loglik: cur.ll, null_loglik: ll0, mcfadden: 1 - cur.ll / ll0, aic: -2 * cur.ll + 2 * d, converged: conv, iter: iter };
   }
 

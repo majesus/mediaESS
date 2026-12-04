@@ -19,6 +19,7 @@
 <h1>Actitudes y valores en Europa</h1>
 <p class="sub">Microdatos de <strong>50.116 entrevistas en 30 países</strong> (ESS11, 2023-24) con su ponderación y diseño muestral oficiales. Elija un análisis propuesto o construya el suyo: la consola <strong>calcula en su navegador</strong>, redacta el titular, dibuja un gráfico con ficha técnica y población indicada, listo para citar, y entrega el código en <strong>R</strong> para reproducirlo.</p>
 <nav class="tabs tabs10" id="mtabs" aria-label="Módulo de análisis"></nav>
+<p class="hint"><a class="btn outline" href="#survey2">Inferencia avanzada · encuestas complejas ↓</a></p>
 <div id="legacy" hidden>
   <div id="modeseg"><button type="button" data-m="auto" class="on"></button><button type="button" data-m="manual"></button><button type="button" data-m="cty"></button><button type="button" data-m="clu"></button><button type="button" data-m="reg"></button></div>
   <nav id="tabs"></nav>
@@ -78,6 +79,15 @@
   </aside>
 </main>
 
+<section class="panel d" id="survey2" style="margin-top:24px;padding:20px">
+  <div class="overline">Investigación y periodismo · diseño ESS</div>
+  <h2>Inferencia avanzada</h2>
+  <p class="hint">Utiliza la selección de países superior, los pesos, estratos y PSU. Seleccione el método y las variables; los análisis son exploratorios salvo protocolo previo e independencia de la confirmación.</p>
+  <div id="sv2-controls" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end"></div>
+  <div id="sv2-result" aria-live="polite"></div>
+  <details><summary>Guía y límites</summary><p>Rao–Scott F para dos variables categóricas; Pearson ponderado con IC delta en escala Fisher; medias y contrastes de Wald con ajuste Holm de los valores p e IC simultáneos de Bonferroni; posiciones nacionales mediante diferencias simultáneas; comparación de brechas brutas y estandarizadas por país. El promedio de países asigna igual masa a cada país; el promedio de personas usa anweight. No se estiman estratos solitarios.</p><p>Los intervalos describen incertidumbre muestral, no errores de medición, no respuesta ni comparabilidad de escalas. Consulte la pregunta original, el universo y la licencia antes de publicar.</p></details>
+</section>
+
 <div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
 
 <p class="src" id="src"></p>
@@ -91,5 +101,7 @@
 <script src="assets/js/figura.js"></script>
 <script src="assets/js/portada.js"></script>
 <script src="assets/js/shell.js"></script>
+<script src="assets/js/survey2.js"></script>
+<script src="assets/js/survey2-ui.js"></script>
 </body>
 </html>

@@ -1,0 +1,263 @@
+/* Survey inference for ESS: fixed weights and ultimate-cluster Taylor covariance.
+ * The reference implementation is R survey. No inference without design IDs. */
+(function(root,factory){
+  if(typeof module==='object'&&module.exports) module.exports=factory(require('./stats.js'),require('./ml.js'));
+  else root.Survey2=factory(root.Stats,root.ML);
+})(typeof self!=='undefined'?self:this,function(S,ML){
+  'use strict';
+  const sum=a=>a.reduce((s,v)=>s+v,0), valid=v=>v!==null&&v!==undefined&&v!=='', num=v=>typeof v==='number'&&Number.isFinite(v);
+  const fail=message=>{throw new Error(message);};
+  function design(w, strata, psu, country) {
+    let n=w.length, groups=new Map();
+    if(!n||[strata,psu,country].some(a=>!a||a.length!==n)) fail('Diseño incompleto.');
+    for(let i=0;i<n;i++){
+      if(!num(w[i])||w[i]<=0||![strata[i],psu[i],country[i]].every(valid)) fail('Pesos o identificadores de diseño inválidos.');
+      let h=JSON.stringify([country[i],strata[i]]), c=String(psu[i]);
+      if(!groups.has(h)) groups.set(h,new Map());
+      let m=groups.get(h); if(!m.has(c))m.set(c,[]);m.get(c).push(i);
+    }
+    let lonely=0,df=0; for(const m of groups.values()){if(m.size<2)lonely++;else df+=m.size-1;}
+    if(lonely)fail('Hay '+lonely+' estratos con una única PSU. Se requiere decisión metodológica explícita.');
+    if(df<1)fail('Sin grados de libertad de diseño.');
+    return {w,n,groups,df,country};
+  }
+  function covariance(d,z){
+    const k=z[0].length,V=Array.from({length:k},()=>Array(k).fill(0));
+    for(const group of d.groups.values()){
+      const m=group.size, t=[];
+      for(const rows of group.values()){
+        const a=Array(k).fill(0);for(const i of rows)for(let j=0;j<k;j++)a[j]+=z[i][j];t.push(a);
+      }
+      const avg=Array.from({length:k},(_,j)=>sum(t.map(a=>a[j]))/m);
+      for(const a of t)for(let j=0;j<k;j++)for(let l=0;l<=j;l++)V[j][l]+=m/(m-1)*(a[j]-avg[j])*(a[l]-avg[l]);
+    }
+    for(let j=0;j<k;j++)for(let l=0;l<j;l++)V[l][j]=V[j][l];
+    return V;
+  }
+  function means(d,values,domains){
+    let k=values.length,n=Array(k).fill(0),sw=Array(k).fill(0),ss=Array(k).fill(0),sw2=Array(k).fill(0);
+    for(let j=0;j<k;j++) for(let i=0;i<d.n;i++) if(num(values[j][i])&&(!domains||domains[j][i])){
+      n[j]++;sw[j]+=d.w[i];sw2[j]+=d.w[i]**2;ss[j]+=d.w[i]*values[j][i];
+    }
+    if(n.some(x=>x<2))fail('Algún dominio tiene menos de dos respuestas válidas.');
+    const m=ss.map((s,j)=>s/sw[j]), z=Array.from({length:d.n},(_,i)=>m.map((v,j)=>num(values[j][i])&&(!domains||domains[j][i])?d.w[i]*(values[j][i]-v)/sw[j]:0));
+    return {m,V:covariance(d,z),n,kish:sw.map((s,j)=>s*s/sw2[j]),sw,df:d.df};
+  }
+  function estimate(m,se,df,alpha=.05){
+    if(!num(m)||!num(se)||se<=0||df<1)fail('Incertidumbre no estimable.');
+    let q=S.qt(1-alpha/2,df);return {m,se,df,lo:m-q*se,hi:m+q*se,p:S.pT2(m/se,df)};
+  }
+  function contrast(r,a,alpha=.05){
+    const m=sum(a.map((v,i)=>v*r.m[i])),v=sum(a.map((v,i)=>v*sum(a.map((u,j)=>u*r.V[i][j]))));
+    return estimate(m,Math.sqrt(v),r.df,alpha);
+  }
+  function correlation(d,x,y){
+    const ok=x.map((v,i)=>num(v)&&num(y[i])), r=means(d,[x,y], [ok,ok]), mx=r.m[0],my=r.m[1];
+    let xx=x.map((v,i)=>ok[i]?(v-mx)**2:null),yy=y.map((v,i)=>ok[i]?(v-my)**2:null), xy=x.map((v,i)=>ok[i]?(v-mx)*(y[i]-my):null);
+    const m=means(d,[xx,yy,xy]), a=m.m[0],b=m.m[1],c=m.m[2];
+    if(!(a>0&&b>0))fail('Variable constante.');
+    let rho=c/Math.sqrt(a*b);if(Math.abs(rho)>=1-1e-12)fail('Correlación perfecta: intervalo no estimable.');
+    const grad=[-rho/(2*a),-rho/(2*b),1/Math.sqrt(a*b)], v=sum(grad.map((g,i)=>g*sum(grad.map((h,j)=>h*m.V[i][j])))), se=Math.sqrt(v);
+    const e=estimate(rho,se,d.df),z=Math.atanh(rho), q=S.qt(.975,d.df)*se/(1-rho*rho);
+    return {...e,lo:Math.tanh(z-q),hi:Math.tanh(z+q),n:m.n[0],kish:m.kish[0]};
+  }
+  function holm(p){
+    const s=p.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v),out=Array(p.length),m=p.length;let prev=0;
+    s.forEach((v,i)=>{prev=Math.max(prev,Math.min(1,(m-i)*v.v));out[v.i]=prev;});return out;
+  }
+  function groups(d,y,g){
+    const levels=[...new Set(g.filter((v,i)=>valid(v)&&num(y[i])))].sort();
+    if(levels.length<2||levels.length>12)fail('Seleccione una variable con entre 2 y 12 grupos válidos.');
+    const r=means(d,levels.map(()=>y),levels.map(v=>g.map(x=>x===v))), k=levels.length;
+    const rows=levels.map((label,i)=>({...estimate(r.m[i],Math.sqrt(r.V[i][i]),d.df),label,n:r.n[i],kish:r.kish[i]}));
+    const b=r.m.slice(1).map(v=>v-r.m[0]),V=r.V.slice(1).map((row,i)=>row.slice(1).map((v,j)=>v-r.V[i+1][0]-r.V[0][j+1]+r.V[0][0]));
+    if(d.df<k-1)fail('Grados de libertad insuficientes para el contraste conjunto.');
+    const test=ML.wald(b,V,b.map((_,i)=>i),d.df);
+    if(test.error||!num(test.p))fail('Covarianza singular o contraste no estimable.');
+    let pairs=[];for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){let a=Array(k).fill(0);a[i]=1;a[j]=-1;pairs.push({...contrast(r,a,.05/(k*(k-1)/2)),a:levels[i],b:levels[j]});}
+    holm(pairs.map(p=>p.p)).forEach((p,i)=>pairs[i].pHolm=p);
+    return {rows,pairs,test,n:sum(r.n),df:d.df};
+  }
+  // Second-order Rao–Scott. Interaction contrasts span the complement of the additive log-cell model.
+  function cross(d,x,y){
+    const ok=x.map((v,i)=>valid(v)&&valid(y[i])), a=[...new Set(x.filter((v,i)=>ok[i]))].sort(),b=[...new Set(y.filter((v,i)=>ok[i]))].sort();
+    const nr=a.length,nc=b.length,k=nr*nc,q=(nr-1)*(nc-1);
+    if(nr<2||nc<2||k>64||d.df<q)fail('Tabla demasiado grande o grados de libertad insuficientes.');
+    let vals=[],labels=[];a.forEach(u=>b.forEach(v=>{vals.push(x.map((s,i)=>ok[i]?Number(s===u&&y[i]===v):null));labels.push([u,v]);}));
+    const r=means(d,vals),p=r.m,n=r.n[0], observed=vals.map(v=>v.reduce((s,x)=>s+(x===1),0));
+    if(observed.some(v=>v<5)||p.some(v=>!(v>0)))fail('Hay celdas con menos de cinco observaciones. Agrupe categorías justificadamente.');
+    const rm=a.map((_,i)=>sum(p.slice(i*nc,(i+1)*nc))),cm=b.map((_,j)=>sum(a.map((_,i)=>p[i*nc+j])));
+    let chisq=0;for(let i=0;i<nr;i++)for(let j=0;j<nc;j++){let e=rm[i]*cm[j];chisq+=n*(p[i*nc+j]-e)**2/e;}
+    let C=[];for(let i=1;i<nr;i++)for(let j=1;j<nc;j++){let c=Array(k).fill(0);c[0]=1;c[i*nc]=-1;c[j]=-1;c[i*nc+j]=1;C.push(c);}
+    let B=C.map(c=>c.map((v,i)=>v/p[i])), D=C.map(c=>C.map(f=>sum(c.map((v,i)=>v*f[i]/p[i]))/n));
+    let U=B.map(c=>B.map(f=>sum(c.map((v,i)=>v*sum(f.map((u,j)=>u*r.V[i][j]))))));
+    let Di=ML.inv(D);if(!Di)fail('Corrección de diseño singular.');
+    let delta=Di.map(row=>U[0].map((_,j)=>sum(row.map((v,i)=>v*U[i][j])))), tr=sum(delta.map((row,i)=>row[i])),tr2=sum(delta.map((row,i)=>sum(row.map((v,j)=>v*delta[j][i]))));
+    if(!(tr>0&&tr2>0))fail('Corrección Rao–Scott no estimable.');
+    let df1=tr*tr/tr2,df2=df1*d.df,F=chisq/tr;
+    return {F,df1,df2,p:S.pF(F,df1,df2),n,df:d.df,v:Math.sqrt(chisq/(n*Math.min(nr-1,nc-1))),cells:labels.map((l,i)=>({x:l[0],y:l[1],n:observed[i],prop:p[i],rowProp:p[i]/rm[Math.floor(i/nc)]}))};
+  }
+  function countries(d,y){
+    const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;
+    const dfs=labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
+    const rows=labels.map((label,i)=>({...estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),label,n:r.n[i],best:1,worst:k}));
+    const m=k*(k-1)/2;
+    for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+      let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=contrast({...r,df:Math.min(dfs[i],dfs[j])},a,.05/m);
+      if(e.lo>0){rows[i].worst--;rows[j].best++;}else if(e.hi<0){rows[j].worst--;rows[i].best++;}
+    }
+    const pop=means(d,[y]);
+    return {rows:rows.sort((a,b)=>b.m-a.m),equal:contrast(r,Array(k).fill(1/k)),population:contrast(pop,[1]),n:sum(r.n),df:d.df};
+  }
+  function standardizedGap(d,y,g,a,b){
+    if(a===b||!valid(a)||!valid(b))fail('Seleccione dos grupos distintos.');
+    const countries=[...new Set(d.country)].sort();
+    const values=countries.flatMap(()=>[y,y]), domains=countries.flatMap(c=>[a,b].map(v=>g.map((x,i)=>x===v&&d.country[i]===c)));
+    let r=means(d,values,domains),k=countries.length;
+    const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;return {...contrast(r,a),label,nA:r.n[2*j],nB:r.n[2*j+1]};});
+    const equal=contrast(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k));
+    const raw=means(d,[y,y],[g.map(x=>x===a),g.map(x=>x===b)]);
+    return {rows,equal,raw:contrast(raw,[1,-1]),n:sum(raw.n),df:d.df};
+  }
+  // Post-estimation standardization for an additive country-fixed-effects model
+  // with group-by-numeric-covariate interaction. Covariate distribution treated fixed.
+  function adjustedMeans(w,h,p,c,y,g,a,b,z){
+    if(a===b||!valid(a)||!valid(b))fail('Seleccione dos grupos distintos.');
+    const d=design(w,h,p,c),ix=y.map((v,i)=>num(v)&&num(z[i])&&(g[i]===a||g[i]===b)?i:-1).filter(i=>i>=0);
+    if(ix.length<30||[a,b].some(v=>ix.filter(i=>g[i]===v).length<10))fail('Base insuficiente para el modelo ajustado.');
+    const countries=[...new Set(ix.map(i=>c[i]))].sort();
+    if(countries.some(v=>[a,b].some(group=>!ix.some(i=>c[i]===v&&g[i]===group))))fail('Algún país carece de uno de los grupos.');
+    const sw=sum(ix.map(i=>w[i])),mu=sum(ix.map(i=>w[i]*z[i]))/sw;
+    const row=(i,group)=>[1,Number(group===a),z[i]-mu,Number(group===a)*(z[i]-mu),...countries.slice(1).map(v=>Number(c[i]===v))];
+    const X=ix.map(i=>row(i,g[i])), sh=h.map((v,i)=>JSON.stringify([c[i],v]));
+    const fit=ML.glm(ix.map(i=>y[i]),X,{family:'gaussian',w:ix.map(i=>w[i]),strata:ix.map(i=>sh[i]),psu:ix.map(i=>p[i]),fullStrata:sh,fullPsu:p});
+    if(fit.error||!fit.converged||!Number.isFinite(fit.df))fail(fit.error||'Modelo ajustado no convergente.');
+    const average=group=>X[0].map((_,j)=>sum(ix.map(i=>w[i]*row(i,group)[j]))/sw);
+    const r={m:fit.coef.map(q=>q.b),V:fit.V,df:fit.df},u=average(a),v=average(b);
+    const A=contrast(r,u),B=contrast(r,v),gap=contrast(r,u.map((q,j)=>q-v[j]));
+    return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,conditionalReference:true};
+  }
+  // Weighted proportional odds with a single explicitly numeric predictor.
+  // Scores are linearized across the original PSU/strata, including zero scores for out-of-domain rows.
+  function ordinal(d,y,x){
+    const ix=y.map((v,i)=>num(v)&&num(x[i])?i:-1).filter(i=>i>=0),levels=[...new Set(ix.map(i=>y[i]))].sort((a,b)=>a-b),k=levels.length;
+    if(k<3||k>11||ix.length<30||levels.some(v=>ix.filter(i=>y[i]===v).length<10)||d.df<k)fail('Se necesitan 3–11 categorías ordenadas, al menos 10 casos por categoría y grados de libertad suficientes.');
+    const sw=sum(ix.map(i=>d.w[i])),mu=sum(ix.map(i=>d.w[i]*x[i]))/sw,sd=Math.sqrt(sum(ix.map(i=>d.w[i]*(x[i]-mu)**2))/sw);
+    if(!(sd>0))fail('Predictor constante.');
+    const w=ix.map(i=>d.w[i]*ix.length/sw),X=ix.map(i=>[(x[i]-mu)/sd]),Y=ix.map(i=>levels.indexOf(y[i]));
+    const fit=ML.polr(Y,X,k,{w});if(fit.error||!fit.converged)fail('Modelo ordinal no convergente.');
+    const th=fit.thresholds.map(t=>t.b),beta=fit.coef[0].b,logistic=v=>1/(1+Math.exp(-v)),bread=fit.Vfull;
+    const z=Array.from({length:d.n},()=>Array(k).fill(0));
+    ix.forEach((i,j)=>{
+      let a=Y[j],eta=beta*X[j][0],u=a<k-1?logistic(th[a]-eta):1,l=a>0?logistic(th[a-1]-eta):0,pr=u-l;
+      if(!(pr>1e-14))fail('Probabilidad ordinal extrema, modelo inestable.');
+      let gu=u*(1-u),gl=l*(1-l),s=Array(k).fill(0);
+      if(a<k-1)s[a]+=gu;if(a>0)s[a-1]-=gl;s[k-1]=(gl-gu)*X[j][0];
+      s=s.map(v=>w[j]*v/pr);z[i]=bread.map(row=>sum(row.map((v,a)=>v*s[a])));
+    });
+    const V=covariance(d,z),df=d.df-k+1,e=estimate(beta,Math.sqrt(V[k-1][k-1]),df);
+    // Test equality of slopes across cumulative binary models using joint PSU influence.
+    let b=[], Z=Array.from({length:d.n},()=>Array(k-1).fill(0));
+    for(let cut=0;cut<k-1;cut++){
+      const bin=Y.map(v=>Number(v>cut)), xx=X.map(v=>[1,v[0]]), f=ML.glm(bin,xx,{family:'binomial',w});
+      if(f.error||!f.converged||f.coef.some(q=>!num(q.b)||Math.abs(q.b)>20))fail('Diagnóstico de odds proporcionales no estimable (separación).');
+      const W=f.fitted.map((v,j)=>w[j]*v*(1-v)), B=ML.inv([[sum(W),sum(W.map((v,j)=>v*X[j][0]))],[sum(W.map((v,j)=>v*X[j][0])),sum(W.map((v,j)=>v*X[j][0]**2))]]);
+      if(!B)fail('Diagnóstico ordinal singular.');
+      b.push(f.coef[1].b);
+      ix.forEach((i,j)=>{Z[i][cut]=w[j]*(bin[j]-f.fitted[j])*(B[1][0]+B[1][1]*X[j][0]);});
+    }
+    const C=covariance(d,Z),bd=b.slice(1).map(v=>v-b[0]),Cd=C.slice(1).map((r,i)=>r.slice(1).map((v,j)=>v-C[i+1][0]-C[0][j+1]+C[0][0]));
+    const diagnostic=ML.wald(bd,Cd,bd.map((_,i)=>i),df);
+    if(diagnostic.error||!num(diagnostic.p))fail('Diagnóstico ordinal no estimable.');
+    return {...e,oddsRatio:Math.exp(e.m),orLo:Math.exp(e.lo),orHi:Math.exp(e.hi),levels,n:ix.length,sd,diagnostic,thresholdSlopes:b};
+  }
+  function splitPSU(d,seed=20261204){
+    const rng=ML.rng(seed), train=[],test=[], trainPSU=[];
+    for(const group of d.groups.values()){
+      const units=[...group.values()].map(rows=>({rows,key:rng()})).sort((a,b)=>a.key-b.key);
+      const nt=Math.max(1,Math.min(units.length-1,Math.round(units.length*.25)));
+      units.forEach((unit,i)=>{if(i<nt)test.push(...unit.rows);else train.push(...unit.rows);});
+      trainPSU.push(units.slice(nt).map(u=>u.rows));
+    }
+    return {train,test,trainPSU};
+  }
+  function holdout(d,y,x){
+    const split=splitPSU(d), validRows=rs=>rs.filter(i=>num(x[i])&&num(y[i])),tr=validRows(split.train),te=validRows(split.test);
+    if(tr.length<30||te.length<30)fail('Bases de entrenamiento y prueba insuficientes.');
+    const w=tr.map(i=>d.w[i]), fit=ML.glm(tr.map(i=>y[i]),tr.map(i=>[1,x[i]]),{family:'gaussian',w});
+    if(fit.error||!fit.converged)fail('Modelo no convergente.');
+    const sw=sum(w),base=sum(tr.map(i=>d.w[i]*y[i]))/sw,tw=sum(te.map(i=>d.w[i])), b=fit.coef.map(q=>q.b);
+    const pred=te.map(i=>b[0]+b[1]*x[i]),mse=sum(te.map((i,j)=>d.w[i]*(y[i]-pred[j])**2))/tw,baseMSE=sum(te.map(i=>d.w[i]*(y[i]-base)**2))/tw;
+    return {train:tr.length,test:te.length,n:tr.length+te.length,rmse:Math.sqrt(mse),baselineRMSE:Math.sqrt(baseMSE),relativeRMSE:baseMSE>0?Math.sqrt(mse/baseMSE):null,seed:20261204,df:d.df};
+  }
+  function ari(a,b){
+    let rows=new Map(),cols=new Map(),cells=new Map();const c2=n=>n*(n-1)/2;
+    a.forEach((v,i)=>{rows.set(v,(rows.get(v)||0)+1);cols.set(b[i],(cols.get(b[i])||0)+1);let k=v+':'+b[i];cells.set(k,(cells.get(k)||0)+1);});
+    const s=sum([...cells.values()].map(c2)),r=sum([...rows.values()].map(c2)),c=sum([...cols.values()].map(c2)),n=c2(a.length),e=r*c/n,den=(r+c)/2-e;
+    return den>0?(s-e)/den:NaN;
+  }
+  function clusterStability(d,x,y,k=3){
+    if(!Number.isInteger(k)||k<2||k>6)fail('k debe estar entre 2 y 6.');
+    const split=splitPSU(d),ok=i=>num(x[i])&&num(y[i]),tr=split.train.filter(ok),te=split.test.filter(ok);
+    if(tr.length<50||te.length<30)fail('Bases insuficientes de entrenamiento y prueba.');
+    const wsum=sum(tr.map(i=>d.w[i])),cols=[x,y],mu=cols.map(v=>sum(tr.map(i=>d.w[i]*v[i]))/wsum),sd=cols.map((v,j)=>Math.sqrt(sum(tr.map(i=>d.w[i]*(v[i]-mu[j])**2))/wsum));
+    if(sd.some(v=>!(v>0)))fail('Variable constante.');
+    const row=i=>[(x[i]-mu[0])/sd[0],(y[i]-mu[1])/sd[1]],dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
+    const fit=(ix,seed)=>{
+      const rng=ML.rng(seed),points=ix.map(row),w=ix.map(i=>d.w[i]);let best=null;
+      for(let restart=0;restart<4;restart++){
+        let cen=Array.from({length:k},()=>points[Math.floor(rng()*points.length)].slice()),assignment=[];
+        for(let it=0;it<50;it++){
+          let s=Array.from({length:k},()=>[0,0]),mass=Array(k).fill(0),labels=[];
+          for(let j=0;j<points.length;j++){let v=points[j],a=0;for(let t=1;t<k;t++)if(dist(v,cen[t])<dist(v,cen[a]))a=t;
+            labels.push(a);mass[a]+=w[j];s[a][0]+=w[j]*v[0];s[a][1]+=w[j]*v[1];}
+          let next=s.map((v,j)=>mass[j]>0?v.map(a=>a/mass[j]):points[Math.floor(rng()*points.length)].slice());
+          let stable=labels.every((a,j)=>a===assignment[j]);assignment=labels;cen=next;if(stable)break;
+        }
+        if(new Set(assignment).size!==k)continue;
+        let loss=sum(points.map((v,j)=>w[j]*dist(v,cen[assignment[j]])));
+        if(!best||loss<best.loss)best={cen,loss};
+      }
+      if(!best)fail('No se pudieron identificar k grupos distintos.');
+      return best.cen;
+    };
+    const labels=cen=>te.map(i=>{let v=row(i),a=0;for(let t=1;t<k;t++)if(dist(v,cen[t])<dist(v,cen[a]))a=t;return a;});
+    const base=labels(fit(tr,20261204)),rng=ML.rng(917),scores=[];
+    for(let b=0;b<12;b++){
+      let sample=[];for(const units of split.trainPSU)for(let j=0;j<units.length;j++)sample.push(...units[Math.floor(rng()*units.length)].filter(ok));
+      const r=ari(base,labels(fit(sample,917+b)));if(num(r))scores.push(r);
+    }
+    if(!scores.length)fail('Estabilidad no estimable.');
+    scores.sort((a,b)=>a-b);
+    return {k,train:tr.length,test:te.length,n:tr.length+te.length,median:(scores[Math.floor((scores.length-1)/2)]+scores[Math.ceil((scores.length-1)/2)])/2,min:scores[0],max:scores.at(-1),scores,replicates:scores.length,df:d.df};
+  }
+  function claim(e,threshold,margin,direction){
+    if(!num(threshold)||!num(margin)||margin<0)fail('Introduzca umbral y margen válidos.');
+    const q=S.qt(.95,e.df),l=e.m-q*e.se,u=e.m+q*e.se;
+    if(direction==='equiv'){
+      if(!(margin>0))fail('La equivalencia exige un margen positivo fijado por adelantado.');
+      return {verdict:l>threshold-margin&&u<threshold+margin?'Equivalencia respaldada (TOST)':'Equivalencia no demostrada',lo:l,hi:u,level:90};
+    }
+    let lo=e.lo,hi=e.hi,edge=threshold+(direction==='gt'?margin:-margin);
+    return {verdict:direction==='gt'?(lo>edge?'Respaldada':hi<edge?'Contradicha':'No concluyente'):(hi<edge?'Respaldada':lo>edge?'Contradicha':'No concluyente'),lo,hi,level:95};
+  }
+  function trend(w,h,p,c,round,y){
+    if(round.some(r=>!valid(r)||!Number.isInteger(Number(r))))fail('Ronda ausente o inválida.');
+    const rounds=[...new Set(round.map(Number))].sort((a,b)=>a-b), countries=[...new Set(c)].sort();
+    if(rounds.length<2||rounds.length>10)fail('Se necesitan entre dos y diez rondas armonizadas.');
+    const common=countries.filter(a=>rounds.every(r=>c.some((v,i)=>v===a&&Number(round[i])===r&&num(y[i]))));
+    if(!common.length)fail('No hay países comunes con respuestas válidas en todas las rondas.');
+    const d=design(w,h,p,c.map((v,i)=>JSON.stringify([v,round[i]])));
+    const keys=common.flatMap(a=>rounds.map(r=>[a,r]));
+    if(keys.length>60)fail('Seleccione menos países o rondas (máximo 60 dominios país-ronda por cálculo).');
+    const r=means(d,keys.map(()=>y),keys.map(([a,b])=>c.map((v,i)=>v===a&&Number(round[i])===b)));
+    const rows=keys.map(([country,round],i)=>({...contrast(r,keys.map((_,j)=>Number(j===i))),country,round,n:r.n[i]}));
+    let pairs=[];
+    for(let i=0;i<keys.length;i+=rounds.length)for(let j=1;j<rounds.length;j++){
+      let a=keys.map((_,k)=>k===i+j?1:k===i?-1:0);pairs.push({...contrast(r,a,.05/(common.length*(rounds.length-1))),country:keys[i][0],from:rounds[0],to:rounds[j]});
+    }
+    holm(pairs.map(e=>e.p)).forEach((p,i)=>pairs[i].pHolm=p);
+    return {rows,pairs,rounds,common,excluded:countries.filter(c=>!common.includes(c)),n:sum(r.n),df:d.df};
+  }
+  return {design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,trend};
+});

@@ -64,7 +64,10 @@
   function pT2(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }
   /** cuantil de la t (bisección) */
   function qt(p, df) {
-    var lo = -1e3, hi = 1e3;
+    if (!(p > 0 && p < 1 && df > 0)) return p === 0 ? -Infinity : p === 1 ? Infinity : NaN;
+    var hi = 1;
+    while (ptLower(hi, df) < Math.max(p, 1-p) && hi < 1e15) hi *= 2;
+    var lo = -hi;
     for (var i = 0; i < 200; i++) { var mid = (lo + hi) / 2; if (ptLower(mid, df) < p) lo = mid; else hi = mid; }
     return (lo + hi) / 2;
   }

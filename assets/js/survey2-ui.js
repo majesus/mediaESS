@@ -1,0 +1,107 @@
+(function(){
+  'use strict';
+  const A=window.__ess, M=window.Survey2, st=A.st, esc=A.esc, f=A.f, $=id=>document.getElementById(id);
+  const ctl=$('sv2-controls'),out=$('sv2-result');
+  let signature='',last=null;
+  const methods=[['cross','Asociación categórica · Rao–Scott'],['corr','Correlación ponderada'],['groups','Medias por grupos · Wald y pares'],['countries','Países · promedio y rangos'],['gap','Brecha bruta y estandarizada'],['adjusted','Medias ajustadas · interacción'],['ordinal','Regresión ordinal · diagnóstico'],['holdout','Predicción · validación por PSU'],['cluster','Estabilidad de segmentos · remuestreo'],['claim','Comprobar afirmación sobre una media']];
+  const opt=(items,current)=>items.map(([v,l])=>'<option value="'+esc(String(v))+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(String(l))+'</option>').join('');
+  const sel=(id,label,items,current)=>'<div class="ctl"><span>'+esc(label)+'</span><select id="'+id+'">'+opt(items,current)+'</select></div>';
+  const inp=(id,label,v)=>'<div class="ctl"><span>'+esc(label)+'</span><input id="'+id+'" type="number" step="any" value="'+v+'"></div>';
+  const val=(id,fallback)=>$(id)?$(id).value:fallback;
+  const reserved=c=>['id','idno','anweight','stratum','psu','essround','cntry','mode','fieldwork'].includes(c.k)||c.k.endsWith('_raw');
+  const numeric=()=>st.ds.cols.filter(c=>!c.hidden&&c.type==='num'&&c.nuniq>1&&!reserved(c));
+  const categorical=()=>st.ds.cols.filter(c=>!c.hidden&&c.type==='cat'&&c.nuniq>1&&c.nuniq<=12&&!reserved(c));
+  const multiRound=()=>st.full&&st.full.byK.essround&&st.full.byK.essround.nuniq>1;
+  const vars=cs=>cs.map(c=>[c.k,c.l||c.k]);
+  function draw(){
+    if(!st.ds||!A.hasDesign()){ctl.innerHTML='<p class="hint">Se necesitan país, anweight, stratum y psu válidos.</p>';out.textContent='';last=null;return;}
+    let m=val('sv2-method','cross'),x=val('sv2-x','sexo'),y=val('sv2-y','fuma'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','edad');
+    let t=val('sv2-threshold','5'),margin=val('sv2-margin','0'),dir=val('sv2-dir','gt');
+    const continuous=['corr','ordinal','holdout','cluster'];
+    let X=continuous.includes(m)?numeric():categorical(),Y=m==='cross'?categorical():m==='ordinal'?numeric().filter(c=>c.nuniq>=3&&c.nuniq<=11):numeric();
+    if(!X.some(c=>c.k===x))x=X[0]?.k||'';
+    if(!Y.some(c=>c.k===y)||(['cross',...continuous].includes(m)&&x===y))y=Y.find(c=>c.k!==x)?.k||'';
+    if(multiRound()){m='trend';Y=numeric();if(!Y.some(c=>c.k===y))y=Y[0]?.k||'';}
+    else if(m==='trend')m='cross';
+    let h=sel('sv2-method','Método',multiRound()?[['trend','Evolución por país y ronda']]:methods,m);
+    if(!['countries','claim','trend'].includes(m))h+=sel('sv2-x',continuous.includes(m)?'Variable X':'Grupo / variable X',vars(X),x);
+    h+=sel('sv2-y','Variable resultado Y',vars(Y.filter(c=>!['cross',...continuous].includes(m)||c.k!==x)),y);
+    if(m==='cluster')h+=sel('sv2-k','Grupos k (preespecificado)',[2,3,4,5,6].map(k=>[k,k]),val('sv2-k','3'));
+    if(m==='gap'||m==='adjusted'){
+      const levels=[...new Set((st.ds.byK[x]?.v||[]).filter(v=>v!=null))].sort().map(v=>[v,v]);
+      if(!levels.some(l=>l[0]===a))a=levels[0]?.[0]||'';
+      if(!levels.some(l=>l[0]===b)||a===b)b=levels.find(l=>l[0]!==a)?.[0]||'';
+      h+=sel('sv2-a','Grupo A',levels,a)+sel('sv2-b','Grupo B',levels.filter(l=>l[0]!==a),b);
+    }
+    if(m==='adjusted'){const Z=numeric().filter(c=>c.k!==y);if(!Z.some(c=>c.k===z))z=Z[0]?.k||'';h+=sel('sv2-z','Covariable numérica',vars(Z),z);}
+    if(m==='claim')h+=sel('sv2-dir','Afirmación', [['gt','Media mayor que umbral + margen'],['lt','Media menor que umbral − margen'],['equiv','Equivalencia con margen (TOST)']],dir)+inp('sv2-threshold','Umbral',Number(t)||0)+inp('sv2-margin','Margen sustantivo',Number(margin)||0);
+    if(m==='trend')h+='<label><input id="sv2-comparable" type="checkbox"> He verificado comparabilidad de pregunta, escala, universo, fechas y modo con los codebooks.</label>';
+    ctl.innerHTML=h+'<button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button>';
+  }
+  const table=(headers,rows)=>'<div class="datawrap"><table class="res"><thead><tr>'+headers.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const ci=r=>f(r.lo,3)+' a '+f(r.hi,3),eRow=(name,e)=>[name,f(e.m,3),f(e.se,3),ci(e)];
+  function refR(method,x,y,a,b,z){
+    const header=['library(survey)','options(survey.lonely.psu="fail")','# Cargue la misma tabla CSV y ajuste los países aquí.','datos <- read.csv("data/ess11_europa.csv", na.strings=c("", "NA"))','datos <- subset(datos, cntry %in% '+A.rv(st.ctys)+')','datos$h <- interaction(datos$cntry, datos$stratum, drop=TRUE)','des <- svydesign(ids=~psu, strata=~h, weights=~anweight, nest=TRUE, data=datos)'];
+    // Code uses synthetic column names, never interpolates untrusted identifiers as R code.
+    const X='datos[['+A.rs(x)+']]',Y='datos[['+A.rs(y)+']]';
+    header.splice(4,0,'# Si se importó otro CSV, sustituya la ruta anterior.');
+    header.splice(header.length-1,0,'datos$Y <- '+Y,...(x?['datos$X <- '+X]:[]));
+    if(method==='cross')header.push('svychisq(~X+Y, des, statistic="F")');
+    if(method==='corr')header.push('des <- update(des, XX=X^2, YY=Y^2, XY=X*Y)','m <- svymean(~X+Y+XX+YY+XY, des, na.rm=TRUE)','svycontrast(m, quote((XY-X*Y)/sqrt((XX-X^2)*(YY-Y^2))))');
+    if(method==='groups')header.push('des <- update(des, G=factor(X))','fit <- svyglm(Y~G, des)','regTermTest(fit, ~G, df=degf(des))','# Medias por dominio y covarianza:','svyby(~Y, ~G, des, svymean, na.rm=TRUE, covmat=TRUE)');
+    if(method==='countries')header.push('by <- svyby(~Y, ~cntry, des, svymean, na.rm=TRUE, covmat=TRUE)','svycontrast(by, rep(1/length(coef(by)), length(coef(by))))','svymean(~Y, des, na.rm=TRUE)','# Compare todos los pares con IC Bonferroni al 95% familiar.');
+    if(method==='gap')header.push('des <- update(des, G=factor(X, levels=c('+A.rs(a)+','+A.rs(b)+')))','sub <- subset(des, !is.na(G))','by <- svyby(~Y, ~cntry+G, sub, svymean, na.rm=TRUE, covmat=TRUE)','# Contraste de las medias por país: asigne +1/K al grupo A y -1/K al B.','print(by)','vcov(by)');
+    if(method==='claim')header.push('e <- svymean(~Y, des, na.rm=TRUE)','confint(e, df=degf(des))','# Para equivalencia (TOST), compare el IC 90% con los márgenes preespecificados.','confint(e, level=.90, df=degf(des))');
+    if(method==='trend'){header[header.findIndex(s=>s.startsWith('datos$h'))]='datos$h <- interaction(datos$essround, datos$cntry, datos$stratum, drop=TRUE)';header.push('# Rondas independientes. Conserve solo países comunes con Y válida en todas las rondas.','svyby(~Y, ~cntry+essround, des, svymean, na.rm=TRUE, covmat=TRUE)');}
+    if(method==='adjusted')header.push('des <- update(des, G=factor(X, levels=c('+A.rs(b)+','+A.rs(a)+')), Z=datos[['+A.rs(z)+']])','sub <- subset(des, !is.na(G) & !is.na(Y) & !is.na(Z))','fit <- svyglm(Y~G*Z'+(st.ctys.length>1?'+factor(cntry)':'')+', sub)','summary(fit)','# Promedie las predicciones bajo A y B con los pesos del mismo conjunto de casos completos.');
+    if(method==='ordinal')header.push('sub <- subset(des, !is.na(X) & !is.na(Y))','x <- sub$variables$X; w <- weights(sub); mu <- weighted.mean(x,w); sd <- sqrt(weighted.mean((x-mu)^2,w))','sub <- update(sub, Yo=ordered(Y), Xz=(X-mu)/sd)','fit <- svyolr(Yo~Xz, sub)','summary(fit)','# El diagnóstico implementado contrasta pendientes de logits acumulativos con covarianza conjunta por PSU.');
+    if(method==='holdout'||method==='cluster')return '# Reproducción exacta: motor JavaScript Survey2 con semilla fija; la referencia R de este procedimiento no se ha implementado.';
+    return header.join('\n');
+  }
+  function calculate(){
+    last=null;out.textContent='';
+    try{
+      let method=val('sv2-method'),x=val('sv2-x',''),y=val('sv2-y'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','');
+      const col=k=>st.ds.byK[k]?.v,d=method==='trend'?{n:st.ds.n}:M.design(col('anweight'),col('stratum'),col('psu'),col('cntry'));
+      let r,h='';
+      if(method==='cross'){
+        r=M.cross(d,col(x),col(y));h='<h3>Rao–Scott F de segundo orden</h3><p>F = '+f(r.F,3)+' · gl = '+f(r.df1,2)+', '+f(r.df2,2)+' · p '+A.fp(r.p)+' · V de Cramér ponderada (descriptiva) = '+f(r.v,3)+'</p>'+table(['X','Y','n','% total','% dentro de X'],r.cells.map(c=>[c.x,c.y,c.n,f(c.prop*100,1),f(c.rowProp*100,1)]));
+      }else if(method==='corr'){
+        r=M.correlation(d,col(x),col(y));h='<h3>Correlación Pearson ponderada</h3>'+table(['r','EE','IC 95%','p','n Kish'],[[f(r.m,3),f(r.se,3),ci(r),A.fp(r.p),f(r.kish,0)]])+'<p class="hint">IC delta en escala Fisher; solo es interpretable si la aproximación métrica y la relación lineal son razonables.</p>';
+      }else if(method==='groups'){
+        r=M.groups(d,col(y),col(x));h='<h3>Medias y contrastes de diseño</h3><p>Wald F = '+f(r.test.stat,3)+' · p '+A.fp(r.test.p)+'</p>'+table(['Grupo','Media','EE','IC 95%','n'],r.rows.map(e=>[...eRow(e.label,e),e.n]))+table(['Diferencia A − B','Estimación','EE','IC simultáneo Bonferroni','p Holm'],r.pairs.map(e=>[...eRow(e.a+' − '+e.b,e),A.fp(e.pHolm)]));
+      }else if(method==='countries'){
+        r=M.countries(d,col(y));h='<h3>Dos estimandos distintos</h3>'+table(['Estimando','Media','EE','IC 95%'],[eRow('Personas ponderadas',r.population),eRow('Países con peso igual',r.equal)])+table(['País','Media','EE','IC 95%','Posición posible (95% familiar)','n'],r.rows.map(e=>[...eRow(A.CNAME(e.label),e),e.best+'–'+e.worst,e.n]))+'<p class="hint">Rangos conservadores de posiciones: se cuentan diferencias simultáneas en todos los pares (Bonferroni). No son un ranking exacto.</p>';
+      }else if(method==='gap'){
+        r=M.standardizedGap(d,col(y),col(x),a,b);h='<h3>Brecha '+esc(a)+' − '+esc(b)+'</h3>'+table(['Estimando','Diferencia','EE','IC 95%'],[eRow('Bruta, poblacional',r.raw),eRow('Intra-país, países con peso igual',r.equal)])+table(['País','Brecha','EE','IC 95%','n A/B'],r.rows.map(e=>[...eRow(A.CNAME(e.label),e),e.nA+'/'+e.nB]))+'<p class="hint">La estandarización iguala la composición por país de los dos grupos; no controla otras covariables ni identifica causalidad.</p>';
+      }else if(method==='adjusted'){
+        r=M.adjustedMeans(col('anweight'),col('stratum'),col('psu'),col('cntry'),col(y),col(x),a,b,col(z));
+        h='<h3>Medias ajustadas · interacción grupo × covariable</h3>'+table(['Estimando','Media o diferencia','EE','IC 95%'],[eRow(a,r.A),eRow(b,r.B),eRow(a+' − '+b,r.gap)])+'<p class="hint">Modelo lineal con interacción y efectos fijos de país. Predicciones estandarizadas a la distribución observada ponderada de covariable y país en casos completos, tratada como fija. Asociación condicionada; no causal. No verifica la forma funcional ni incorpora la incertidumbre de la distribución de referencia.</p>';
+      }else if(method==='ordinal'){
+        r=M.ordinal(d,col(y),col(x));h='<h3>Modelo de odds proporcionales con diseño</h3><p><b>'+esc(r.diagnostic.p<.05?'El diagnóstico rechaza pendientes iguales: no interprete la OR común.':'El diagnóstico no rechaza pendientes iguales; no demuestra el supuesto.')+'</b></p>'+table(['OR por una DE de X','IC 95%','p del diagnóstico'],[[f(r.oddsRatio,3),f(r.orLo,3)+' a '+f(r.orHi,3),A.fp(r.diagnostic.p)]])+table(['Umbral Y >','Pendiente logística'],r.thresholdSlopes.map((b,i)=>[r.levels[i],f(b,3)]))+'<p class="hint">Ajuste ponderado, errores de Taylor y diagnóstico de igualdad de pendientes mediante covarianza conjunta por PSU. La codificación numérica debe respetar el orden de las categorías. Modelo univariable, no causal.</p>';
+      }else if(method==='holdout'){
+        r=M.holdout(d,col(y),col(x));h='<h3>Validación predictiva interna por conglomerados</h3>'+table(['Entrenamiento','Prueba','RMSE prueba ponderado','RMSE baseline','RMSE relativo'],[[r.train,r.test,f(r.rmse,3),f(r.baselineRMSE,3),f(r.relativeRMSE,3)]])+'<p class="hint">Se retienen PSU completas de cada estrato (aprox. 25%); modelo lineal y baseline entrenados exclusivamente en el resto. No utilice esta misma prueba para elegir predictores. No equivale a validación externa temporal o geográfica.</p>';
+      }else if(method==='cluster'){
+        r=M.clusterStability(d,col(x),col(y),Number(val('sv2-k')));h='<h3>Estabilidad exploratoria de segmentos</h3>'+table(['k','Entrenamiento','Prueba','ARI mediana','Rango ARI','Réplicas válidas'],[[r.k,r.train,r.test,f(r.median,3),f(r.min,3)+' a '+f(r.max,3),r.replicates]])+'<p class="hint">K-means ponderado en dos variables tipificadas con entrenamiento, 12 remuestreos de PSU dentro de estrato y comparación de particiones en PSU de prueba mediante índice de Rand ajustado (descriptivo, no ponderado). No demuestra tipos sociales reales.</p>';
+      }else if(method==='trend'){
+        if(!$('sv2-comparable').checked)throw Error('Documente la comparabilidad antes de interpretar una evolución.');
+        r=M.trend(col('anweight'),col('stratum'),col('psu'),col('cntry'),col('essround'),col(y));d.df=r.df;
+        h='<h3>Evolución en muestras independientes</h3>'+table(['País','Ronda','Media','EE','IC 95%','n'],r.rows.map(e=>[A.CNAME(e.country),e.round,f(e.m,3),f(e.se,3),ci(e),e.n]))+table(['País','Rondas','Cambio','EE','IC simultáneo Bonferroni','p Holm'],r.pairs.map(e=>[A.CNAME(e.country),e.from+' → '+e.to,f(e.m,3),f(e.se,3),ci(e),A.fp(e.pHolm)]))+'<p class="hint">Países excluidos por falta de datos comunes: '+esc(r.excluded.join(', ')||'ninguno')+'. La ronda no equivale al año exacto de entrevista; no es seguimiento longitudinal.</p>';
+      }else{
+        let m=M.means(d,[col(y)]),e=M.contrast(m,[1]),threshold=Number(val('sv2-threshold')),margin=Number(val('sv2-margin')),direction=val('sv2-dir');r={...M.claim(e,threshold,margin,direction),estimate:e,n:m.n[0],threshold,margin,direction};
+        h='<h3>'+esc(r.verdict)+'</h3>'+table(['Media estimada','IC '+r.level+'%','Umbral','Margen'],[[f(e.m,3),ci(r),f(threshold,3),f(margin,3)]])+'<p class="hint">Evalúa una hipótesis numérica explícita, no la veracidad general de un titular. Los resultados son preliminares si los márgenes se eligieron después de explorar los datos.</p>';
+      }
+      let code=refR(method,x,y,a,b,z);
+      last={method,x,y,a,b,z,countries:st.ctys.slice(),dataset:st.meta.id,source:st.meta.name,result:r,scope:'respuestas válidas, no causal',referenceR:code,design:{df:d.df,weights:'anweight',lonelyPSU:'fail',variance:'Taylor'},exploratory:true};
+      out.innerHTML=h+'<p><b>Base válida:</b> '+f(r.n,0)+' de '+f(d.n,0)+' · gl de diseño '+d.df+' · '+esc(A.ctyLabel())+'.</p><p class="hint">Inferencia de muestra compleja con pesos fijos. Ronda y tabla seleccionadas; no se generaliza a no participantes. Revise las bases, comparabilidad y multiplicidad antes de citar.</p><details><summary>Referencia R (reproducibilidad)</summary><pre class="code">'+esc(code)+'</pre></details>';
+      $('sv2-export').disabled=false;
+    }catch(e){out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
+  }
+  ctl.addEventListener('change',e=>{last=null;out.textContent='';if(e.target.id!=='sv2-comparable')draw();});
+  ctl.addEventListener('click',e=>{
+    if(e.target.id==='sv2-run')calculate();
+    if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+  });
+  function update(){let s=JSON.stringify([st.meta&&st.meta.id,st.ctys,st.full&&st.full.n]);if(s!==signature){signature=s;last=null;out.textContent='';draw();}}
+  A.EXT.after.push(update);A.EXT.onData.push(()=>{signature='';update();});A.EXT.reset.push(update);update();
+})();

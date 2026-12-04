@@ -1,0 +1,48 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'), M=require('../assets/js/survey2.js');
+const S=require('../assets/js/stats.js');
+assert(S.qt(.99995,1)>1000);
+const near=(a,b,t=1e-8)=>assert(Math.abs(a-b)<t, a+' != '+b);
+let rows=[];
+for(let c=0;c<2;c++)for(let h=0;h<3;h++)for(let p=0;p<8;p++)for(let i=0;i<4;i++){
+  const x=(p+i)%3, g=['A','B'][i%2], y=2+x+c+.1*h+.2*p+.4*(g==='B')+Math.sin(p+i*h)*.3;
+  rows.push({c:'C'+c,h,p,x,g,y,w:1+c+((p+i)%3)*.2});
+}
+const v=k=>rows.map(r=>r[k]), d=M.design(v('w'),v('h'),v('p'),v('c'));
+assert.equal(d.df,42);
+const cor=M.correlation(d,v('x'),v('y')), cross=M.cross(d,v('x'),v('g')), gr=M.groups(d,v('y'),v('x')), c=M.countries(d,v('y')), g=M.standardizedGap(d,v('y'),v('g'),'A','B');
+assert(cor.m>0&&cor.lo<cor.m&&cor.hi>cor.m);
+assert(cross.p>=0&&cross.p<=1&&cross.cells.length===6);
+assert.equal(gr.pairs.length,3); assert(gr.pairs.every(p=>p.pHolm>=p.p));
+near(c.equal.m,c.rows.reduce((s,r)=>s+r.m,0)/2);
+near(g.equal.m,g.rows.reduce((s,r)=>s+r.m,0)/2);
+assert(c.rows.every(r=>r.best>=1&&r.worst<=2&&r.best<=r.worst));
+assert.deepEqual(M.holm([.01,.04,.03]),[.03,.06,.06]);
+const d2=M.design(v('w').map(w=>10*w),v('h'),v('p'),v('c'));
+near(M.cross(d2,v('x'),v('g')).F,cross.F);near(M.correlation(d2,v('x'),v('y')).se,cor.se);
+assert.throws(()=>M.design([1,1],[1,1],[1,1],['A','A']),/única PSU/);
+assert.throws(()=>M.cross(d,v('g'),v('g')),/celdas/);
+assert(M.claim({m:0,se:.1,df:40,lo:-.2,hi:.2},0,.3,'equiv').verdict.includes('respaldada'));
+assert(M.claim({m:0,se:.1,df:40,lo:-.2,hi:.2},0,.05,'equiv').verdict.includes('no demostrada'));
+const tr=M.trend(v('w').concat(v('w')),v('h').concat(v('h')),v('p').concat(v('p')),v('c').concat(v('c')),rows.map(()=>10).concat(rows.map(()=>11)),v('y').concat(v('y').map(x=>x+1)));
+assert.equal(tr.df,84);assert.equal(tr.pairs.length,2);tr.pairs.forEach(e=>near(e.m,1));
+const adj=M.adjustedMeans(v('w'),v('h'),v('p'),v('c'),v('y'),v('g'),'A','B',v('x'));
+near(adj.gap.m,adj.A.m-adj.B.m);
+assert(adj.gap.se>0&&adj.n===rows.length);
+const pred=M.holdout(d,v('y'),v('x'));assert(pred.rmse<pred.baselineRMSE&&pred.test>30);
+const cluster=M.clusterStability(d,v('x'),v('y'),3);assert(cluster.replicates===12&&cluster.median<=1&&cluster.median>=-1);
+// Verify real ESS using a small independent fixture in addition to deterministic synthetic cases.
+const csv=fs.readFileSync(require('node:path').join(__dirname,'../data/ess11_europa.csv'),'utf8').trim().split(/\r?\n/);
+const header=csv.shift().split(','), es=csv.filter(l=>l.startsWith('ES,')).map(l=>Object.fromEntries(l.split(',').map((x,i)=>[header[i],x===''?null:x])));
+const cv=k=>es.map(r=>r[k]), nv=k=>cv(k).map(x=>x===null?null:Number(x));
+const dd=M.design(nv('anweight'),cv('stratum'),cv('psu'),cv('cntry'));
+const rr=M.correlation(dd,nv('edad'),nv('ppltrst'));
+assert(rr.n>1000&&Number.isFinite(rr.se)&&rr.se>0);
+const ct=M.cross(dd,cv('sexo'),cv('fuma'));assert(Number.isFinite(ct.F)&&ct.n>1000);
+const ordinal=M.ordinal(dd,nv('polintr'),nv('edad'));
+assert(ordinal.n>1000&&ordinal.se>0&&ordinal.diagnostic.p>=0&&ordinal.diagnostic.p<=1);
+if(process.argv[2]==='--dump') {
+  const text=['c,h,p,x,g,y,w',...rows.map(r=>[r.c,r.h,r.p,r.x,r.g,r.y,r.w].join(','))].join('\n');
+  fs.writeFileSync(process.argv[3],text);
+  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal}));
+}
+console.log('Inferencia avanzada: comprobaciones superadas');
