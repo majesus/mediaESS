@@ -74,6 +74,9 @@
         P('reg', 'Regresión lineal', '¿Qué se asocia con valorar la inmigración?', 'MCO con sexo, edad, estudios e ingresos como predictores; coeficientes con IC 95 %.', { y: 'imwbcnt', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'] }),
         P('reg', 'Regresión lineal', 'Satisfacción con la vida', 'MCO con ingresos, estudios, edad, sexo y salud percibida.', { y: 'stflife', model: 'lm', xs: ['ingresos', 'estudios', 'edad', 'sexo', 'health'] }),
         P('reg', 'Regresión logística', '¿Quién fuma?', 'Odds ratio de fumar actualmente según sexo, edad, estudios e ingresos.', { y: 'fuma', model: 'logit', lv: 'Sí', xs: ['sexo', 'edad', 'estudios', 'ingresos'] }),
+        P('reg', 'Curva flexible', '¿Es lineal la relación entre la edad y valorar la inmigración?', 'Spline cúbico restringido de la edad con el resto de predictores en su media; contraste de no linealidad.', { y: 'imwbcnt', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'], focal: 'edad', form: 'rcs', knots: '4' }),
+        P('reg', 'Interacción', '¿Cambia la satisfacción con la vida con la edad de forma distinta según el sexo?', 'Una curva por sexo (polinomio de grado 2) y contraste de la interacción.', { y: 'stflife', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'], focal: 'edad', form: 'poly2', mod: 'sexo' }),
+        P('reg', 'Logística con curva', '¿Cómo varía fumar con la edad en hombres y mujeres?', 'Probabilidad prevista de fumar según la edad (spline) para cada sexo, con banda de confianza.', { y: 'fuma', model: 'logit', lv: 'Sí', xs: ['sexo', 'edad', 'estudios', 'ingresos'], focal: 'edad', form: 'rcs', knots: '4', mod: 'sexo' }),
         P('reg', 'Odds proporcionales', 'Religiosidad (0–10)', 'Modelo ordinal de religiosidad según edad, sexo y estudios.', { y: 'rlgdgr', model: 'ord', xs: ['edad', 'sexo', 'estudios'] })]
     };
     D.cty = CARDS.map(function (c, i) {
