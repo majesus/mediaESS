@@ -44,6 +44,17 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.check('#sv2-comparable');
     await page.click('#sv2-run');
     assert((await page.locator('#sv2-result').textContent()).includes('Evolución en muestras independientes'), await page.locator('#sv2-result').textContent());
+    const items=await page.evaluate(()=>window.Schwartz.items);
+    const pvq=[['essround','edition','cntry','anweight','stratum','psu','gndr','agea',...items].join(',')];
+    for(let p=1;p<=8;p++)for(let i=0;i<4;i++)pvq.push([11,'2.0','ES',1,1,p,1+i%2,25,...items.map((_,j)=>1+(p+i+j)%6)].join(','));
+    await page.locator('#pvq-file').setInputFiles({name:'PVQ.csv',mimeType:'text/csv',buffer:Buffer.from(pvq.join('\n'))});
+    await page.waitForSelector('#pvq-run');
+    await page.click('#pvq-run');
+    assert((await page.locator('#pvq-result').textContent()).includes('Perfil centrado'));
+    assert((await page.locator('#pvq-result').textContent()).includes('Taylor'));
+    await page.selectOption('#pvq-metric','raw');
+    await page.click('#pvq-run');
+    assert((await page.locator('#pvq-result').textContent()).includes('Perfil bruto'));
     assert.deepEqual(errors,[]);
     console.log('Interfaz real: correlación, Rao-Scott y ámbito nacional comprobados.');
   }finally{await b.close();}
