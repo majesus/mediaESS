@@ -29,6 +29,20 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.selectOption('#sv2-y','ppltrst');
     await page.click('#sv2-run');
     assert((await page.locator('#sv2-result').innerText()).includes('Dos estimandos'));
+    await page.selectOption('#sv2-method','ordinal');
+    await page.selectOption('#sv2-x','edad');
+    await page.selectOption('#sv2-y','polintr');
+    await page.click('#sv2-run');
+    assert((await page.locator('#sv2-result').innerText()).includes('Modelo de odds proporcionales'));
+    const data=['cntry,essround,anweight,stratum,psu,actitud'];
+    for(let r=10;r<=11;r++)for(let p=1;p<=8;p++)for(let i=0;i<4;i++)data.push(['ES',r,1,1,p,2+(r-10)+p/10+i/5].join(','));
+    await page.locator('#file').setInputFiles({name:'rondas.csv',mimeType:'text/csv',buffer:Buffer.from(data.join('\n'))});
+    await page.waitForFunction(()=>document.querySelector('#sv2-method')?.value==='trend');
+    assert((await page.locator('#msg').innerText()).includes('varias rondas'));
+    await page.selectOption('#sv2-y','actitud');
+    await page.check('#sv2-comparable');
+    await page.click('#sv2-run');
+    assert((await page.locator('#sv2-result').innerText()).includes('Evolución en muestras independientes'));
     assert.deepEqual(errors,[]);
     console.log('Interfaz real: correlación, Rao-Scott y ámbito nacional comprobados.');
   }finally{await b.close();}

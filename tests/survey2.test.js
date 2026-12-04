@@ -1,4 +1,6 @@
 const assert=require('node:assert/strict'), fs=require('node:fs'), M=require('../assets/js/survey2.js');
+const S=require('../assets/js/stats.js');
+assert(S.qt(.99995,1)>1000);
 const near=(a,b,t=1e-8)=>assert(Math.abs(a-b)<t, a+' != '+b);
 let rows=[];
 for(let c=0;c<2;c++)for(let h=0;h<3;h++)for(let p=0;p<8;p++)for(let i=0;i<4;i++){

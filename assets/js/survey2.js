@@ -99,10 +99,11 @@
   }
   function countries(d,y){
     const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;
-    const rows=labels.map((label,i)=>({...estimate(r.m[i],Math.sqrt(r.V[i][i]),d.df),label,n:r.n[i],best:1,worst:k}));
+    const dfs=labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
+    const rows=labels.map((label,i)=>({...estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),label,n:r.n[i],best:1,worst:k}));
     const m=k*(k-1)/2;
     for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
-      let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=contrast(r,a,.05/m);
+      let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=contrast({...r,df:Math.min(dfs[i],dfs[j])},a,.05/m);
       if(e.lo>0){rows[i].worst--;rows[j].best++;}else if(e.hi<0){rows[j].worst--;rows[i].best++;}
     }
     const pop=means(d,[y]);
