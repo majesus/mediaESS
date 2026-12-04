@@ -26,6 +26,8 @@ assert.equal(tr.df,84);assert.equal(tr.pairs.length,2);tr.pairs.forEach(e=>near(
 const adj=M.adjustedMeans(v('w'),v('h'),v('p'),v('c'),v('y'),v('g'),'A','B',v('x'));
 near(adj.gap.m,adj.A.m-adj.B.m);
 assert(adj.gap.se>0&&adj.n===rows.length);
+const pred=M.holdout(d,v('y'),v('x'));assert(pred.rmse<pred.baselineRMSE&&pred.test>30);
+const cluster=M.clusterStability(d,v('x'),v('y'),3);assert(cluster.replicates===12&&cluster.median<=1&&cluster.median>=-1);
 // Verify real ESS using a small independent fixture in addition to deterministic synthetic cases.
 const csv=fs.readFileSync(require('node:path').join(__dirname,'../data/ess11_europa.csv'),'utf8').trim().split(/\r?\n/);
 const header=csv.shift().split(','), es=csv.filter(l=>l.startsWith('ES,')).map(l=>Object.fromEntries(l.split(',').map((x,i)=>[header[i],x===''?null:x])));
@@ -34,9 +36,11 @@ const dd=M.design(nv('anweight'),cv('stratum'),cv('psu'),cv('cntry'));
 const rr=M.correlation(dd,nv('edad'),nv('ppltrst'));
 assert(rr.n>1000&&Number.isFinite(rr.se)&&rr.se>0);
 const ct=M.cross(dd,cv('sexo'),cv('fuma'));assert(Number.isFinite(ct.F)&&ct.n>1000);
+const ordinal=M.ordinal(dd,nv('polintr'),nv('edad'));
+assert(ordinal.n>1000&&ordinal.se>0&&ordinal.diagnostic.p>=0&&ordinal.diagnostic.p<=1);
 if(process.argv[2]==='--dump') {
   const text=['c,h,p,x,g,y,w',...rows.map(r=>[r.c,r.h,r.p,r.x,r.g,r.y,r.w].join(','))].join('\n');
   fs.writeFileSync(process.argv[3],text);
-  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g}));
+  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal}));
 }
 console.log('Inferencia avanzada: comprobaciones superadas');
