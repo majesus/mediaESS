@@ -6,7 +6,7 @@ Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para 
 
 ## Novedades: portada, selección de países, clusterización y regresión
 
-- **Portada «Datos frente a bulos»:** nueve tarjetas con afirmaciones habituales (inmigración, dinero, religiosidad, clima, confianza, género, medios). Cada una calcula una cifra ponderada del ESS (con `anweight` y errores de diseño) y abre el análisis completo en la consola.
+- **Preguntas con datos:** nueve tarjetas con preguntas neutras sobre temas del debate público (inmigración, dinero, religiosidad, clima, confianza, género, medios). Cada una calcula la cifra con la ponderación del ESS y la deja que confirme o refute la idea; abre el análisis completo con su ficha técnica y su código de R.
 - **Selección de países:** desplegable con casillas, buscador y agrupaciones de referencia (nórdicos, bálticos, mediterráneos, continental, anglosajones, centro-este, Balcanes, UE). Los contrastes 01–06 usan la muestra conjunta (sin ponderar) y el modo con diseño compara solo los países elegidos.
 - **Modo «Clusterización»:** k-means (k-means++, 25 reinicios), Ward y HDBSCAN sobre países (medias ponderadas) o personas, con tipificación, limpieza de NA explicada (eliminación por lista o imputación, umbral de NA por variable), elección de k por silueta, perfil de cada grupo y botón para usar un grupo de países como selección.
 - **Modo «Regresión»:** MCO, logística binaria, Poisson (cuasi-Poisson) y ordinal de odds proporcionales; predictores numéricos y categóricos, efectos fijos de país y, opcionalmente, errores de linealización con `psu` y `stratum` (como `survey::svyglm`).

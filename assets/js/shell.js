@@ -22,7 +22,7 @@
       if (st.mode !== 'manual') document.querySelector('#modeseg [data-m=manual]').click();
       if (st.tab !== t.t) { var tb = document.querySelector('#tabs [data-t=' + t.t + ']'); if (tb) tb.click(); }
     }
-    sync();
+    sync(); if (window.__essCards) window.__essCards.enter();
   });
   EXT.after.push(sync); EXT.reset.push(sync); sync();
 

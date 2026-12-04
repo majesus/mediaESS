@@ -4,15 +4,15 @@
   var A = window.__ess, st = A.st, S = A.S, f = A.f, esc = A.esc, EXT = A.EXT, $ = function (id) { return document.getElementById(id); };
   // y: variable; gx/ga/gb: brecha entre dos grupos (A − B); mid: punto medio de la escala; open: configuración con la que se abre la consola
   var CARDS = [
-    { tag: 'Inmigración', claim: '«La inmigración empeora el país»', q: 'Media (0 = peor lugar, 10 = mejor lugar para vivir)', y: 'imwbcnt', mid: 5, txt: function (r) { return 'Media europea ' + f(r.eu.m, 2) + '. En ' + r.above + ' de ' + r.K + ' países la media supera el punto medio (5) y en ' + (r.K - r.above) + ' queda por debajo.'; } },
-    { tag: 'Inmigración', claim: '«Es cosa de universitarios»', q: 'Brecha en la opinión: estudios superiores − básicos', y: 'imwbcnt', gx: 'estudios', ga: 'Superiores', gb: 'Básicos', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos; es significativa (Bonferroni) en ' + r.sigB + ' de ' + r.K + ' países. Vea si la educación o el país pesan más.'; } },
-    { tag: 'Dinero', claim: '«Los jóvenes solo piensan en el dinero»', q: 'Importancia de ser rico (1–6): 15-29 − 60-74 años', y: 'i_ric', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos (' + (r.eu.m > 0 ? 'más' : 'menos') + ' importancia entre los jóvenes); distinta de cero en ' + r.sigB + ' de ' + r.K + ' países.'; } },
-    { tag: 'Dinero', claim: '«El dinero no da la felicidad»', q: 'Satisfacción con la vida (0–10): ingresos altos − bajos', y: 'stflife', gx: 'ingresos', ga: 'Altos', gb: 'Bajos', txt: function (r) { return 'Quien está en el tramo alto de ingresos puntúa ' + sg(r.eu.m) + ' puntos respecto del bajo; significativa en ' + r.sigB + ' de ' + r.K + ' países. Es una asociación, no una causa.'; } },
-    { tag: 'Religiosidad', claim: '«Europa sigue siendo religiosa»', q: 'Religiosidad (0–10): 15-29 − 60-74 años', y: 'rlgdgr', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Los jóvenes se declaran ' + (r.eu.m < 0 ? 'menos' : 'más') + ' religiosos que los mayores en ' + f(Math.abs(r.eu.m), 2) + ' puntos (Europa); la brecha es significativa en ' + r.sigB + ' de ' + r.K + ' países.'; } },
-    { tag: 'Clima', claim: '«El clima solo le importa a los jóvenes»', q: 'Preocupación por el cambio climático (1–5): 15-29 − 60-74', y: 'wrclmch', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos; significativa en ' + r.sigB + ' de ' + r.K + ' países. La media europea de preocupación es ' + f(r.eu0, 2) + '.'; } },
-    { tag: 'Confianza', claim: '«No te puedes fiar de nadie»', q: 'Confianza en los demás (0–10), media por país', y: 'ppltrst', mid: 5, open: 'clu', txt: function (r) { return 'Media europea ' + f(r.eu.m, 2) + '; de ' + f(r.lo.m, 2) + ' (' + A.CNAME(r.lo.c) + ') a ' + f(r.hi.m, 2) + ' (' + A.CNAME(r.hi.c) + '). Abra la clusterización para ver qué países se parecen.'; } },
-    { tag: 'Género', claim: '«Hombres y mujeres votan igual»', q: 'Ideología (0 izquierda – 10 derecha): mujeres − hombres', y: 'lrscale', gx: 'sexo', ga: 'Mujer', gb: 'Hombre', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos (negativa = mujeres más a la izquierda); distinta de cero en ' + r.sigB + ' de ' + r.K + ' países.'; } },
-    { tag: 'Medios', claim: '«Los jóvenes no se informan»', q: 'Minutos diarios de noticias: 15-29 − 60-74 años', y: 'nwspol', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Los jóvenes dedican ' + f(Math.abs(r.eu.m), 0) + ' minutos ' + (r.eu.m < 0 ? 'menos' : 'más') + ' al día a las noticias que los mayores (Europa); significativa en ' + r.sigB + ' de ' + r.K + ' países.'; } }
+    { tag: 'Inmigración', claim: '¿Mejora o empeora la inmigración el país?', q: 'Media (0 = peor lugar, 10 = mejor lugar para vivir)', y: 'imwbcnt', mid: 5, txt: function (r) { return 'Media europea ' + f(r.eu.m, 2) + '. En ' + r.above + ' de ' + r.K + ' países la media supera el punto medio (5) y en ' + (r.K - r.above) + ' queda por debajo.'; } },
+    { tag: 'Inmigración', claim: '¿Valoran distinto la inmigración según los estudios?', q: 'Brecha en la opinión: estudios superiores − básicos', y: 'imwbcnt', gx: 'estudios', ga: 'Superiores', gb: 'Básicos', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos; es significativa (Bonferroni) en ' + r.sigB + ' de ' + r.K + ' países. Vea si la educación o el país pesan más.'; } },
+    { tag: 'Dinero', claim: '¿Dan los jóvenes más importancia al dinero que los mayores?', q: 'Importancia de ser rico (1–6): 15-29 − 60-74 años', y: 'i_ric', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos (' + (r.eu.m > 0 ? 'más' : 'menos') + ' importancia entre los jóvenes); distinta de cero en ' + r.sigB + ' de ' + r.K + ' países.'; } },
+    { tag: 'Dinero', claim: '¿Están más satisfechos con su vida quienes más ingresan?', q: 'Satisfacción con la vida (0–10): ingresos altos − bajos', y: 'stflife', gx: 'ingresos', ga: 'Altos', gb: 'Bajos', txt: function (r) { return 'Quien está en el tramo alto de ingresos puntúa ' + sg(r.eu.m) + ' puntos respecto del bajo; significativa en ' + r.sigB + ' de ' + r.K + ' países. Es una asociación, no una causa.'; } },
+    { tag: 'Religiosidad', claim: '¿Son los jóvenes menos religiosos que los mayores?', q: 'Religiosidad (0–10): 15-29 − 60-74 años', y: 'rlgdgr', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Los jóvenes se declaran ' + (r.eu.m < 0 ? 'menos' : 'más') + ' religiosos que los mayores en ' + f(Math.abs(r.eu.m), 2) + ' puntos (Europa); la brecha es significativa en ' + r.sigB + ' de ' + r.K + ' países.'; } },
+    { tag: 'Clima', claim: '¿Se preocupan por el clima solo los jóvenes?', q: 'Preocupación por el cambio climático (1–5): 15-29 − 60-74', y: 'wrclmch', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos; significativa en ' + r.sigB + ' de ' + r.K + ' países. La media europea de preocupación es ' + f(r.eu0, 2) + '.'; } },
+    { tag: 'Confianza', claim: '¿Cuánto confían los europeos en los demás?', q: 'Confianza en los demás (0–10), media por país', y: 'ppltrst', mid: 5, txt: function (r) { return 'Media europea ' + f(r.eu.m, 2) + '; de ' + f(r.lo.m, 2) + ' (' + A.CNAME(r.lo.c) + ') a ' + f(r.hi.m, 2) + ' (' + A.CNAME(r.hi.c) + '). Abra la clusterización para ver qué países se parecen.'; } },
+    { tag: 'Género', claim: '¿Se sitúan igual en ideología hombres y mujeres?', q: 'Ideología (0 izquierda – 10 derecha): mujeres − hombres', y: 'lrscale', gx: 'sexo', ga: 'Mujer', gb: 'Hombre', txt: function (r) { return 'Brecha europea de ' + sg(r.eu.m) + ' puntos (negativa = mujeres más a la izquierda); distinta de cero en ' + r.sigB + ' de ' + r.K + ' países.'; } },
+    { tag: 'Medios', claim: '¿Se informan menos los jóvenes que los mayores?', q: 'Minutos diarios de noticias: 15-29 − 60-74 años', y: 'nwspol', gx: 'edad_t', ga: '15-29', gb: '60-74', txt: function (r) { return 'Los jóvenes dedican ' + f(Math.abs(r.eu.m), 0) + ' minutos ' + (r.eu.m < 0 ? 'menos' : 'más') + ' al día a las noticias que los mayores (Europa); significativa en ' + r.sigB + ' de ' + r.K + ' países.'; } }
   ];
   function sg(v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v), 2); }
   function compute(c) {
@@ -27,58 +27,132 @@
     if (g) { r.eu0 = S.svyMean(y.v, w, h, ps).m; }
     return r;
   }
-  var active = -1, cache = [], booted = false;
+  var cache = [], booted = false, lastKey = null, list = [], active = -1, PROPS = {};
   function plain(h) { return String(h == null ? '' : h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
   function leadOf(c, r) { return c.gx ? sg(r.eu.m) : f(r.eu.m, Math.abs(r.eu.m) >= 100 ? 0 : 2); }
+  var MAN = ['chi', 'bin', 't', 'anova', 'two', 'cor'];
+  function curKey() { return st.mode === 'manual' ? st.tab : st.mode; }
+  // Propuestas por tipo de análisis: cada pestaña ofrece las suyas; «sel» es la configuración parcial que se superpone a los valores por defecto.
+  function P(key, tag, title, desc, sel) { return { key: key, tag: tag, title: title, desc: desc, sel: sel }; }
+  function defs() {
+    var D = {
+      auto: [
+        P('auto', 'Perfil · edad', '¿Cambian los valores con la edad?', 'Buscar diversión y placer (1–6) según el tramo de edad.', { x: 'edad_t', y: 'i_fun', mode: 'num' }),
+        P('auto', 'Perfil · estudios', '¿Se opina distinto según los estudios?', 'Valoración de la inmigración (0–10) según el nivel de estudios.', { x: 'estudios', y: 'imwbcnt', mode: 'num' }),
+        P('auto', 'Perfil · sexo', '¿Difiere el gusto por el riesgo entre sexos?', 'Gusto por el riesgo (1–6) según el sexo.', { x: 'sexo', y: 'likrisk', mode: 'num' }),
+        P('auto', 'Perfil · edad', '¿Qué porcentaje valora la tradición?', 'Seguir la tradición, en categorías y porcentajes, según el tramo de edad.', { x: 'edad_t', y: 'i_tra', mode: 'cat' })],
+      chi: [
+        P('chi', 'Asociación entre categorías', 'Sexo y consumo de tabaco', 'Tabla de contingencia sexo × fumar actualmente; residuos tipificados por celda.', { x: 'sexo', y: 'fuma' }),
+        P('chi', 'Asociación entre categorías', 'Estudios y uso diario de Internet', 'Nivel de estudios × usa Internet a diario.', { x: 'estudios', y: 'netdia' }),
+        P('chi', 'Asociación entre categorías', 'Edad y consumo de tabaco', 'Tramos de edad × fumar actualmente.', { x: 'edad_t', y: 'fuma' })],
+      bin: [
+        P('bin', 'Proporción frente a la mitad', '¿Usa Internet a diario la mayoría?', 'Contraste exacto de la proporción que usa Internet a diario frente a p₀ = 50 %.', { v: 'netdia', lv: 'Sí', p0: .5 }),
+        P('bin', 'Proporción frente a la mitad', '¿Tiene estudios superiores la mitad?', 'Proporción con estudios superiores frente a p₀ = 50 %.', { v: 'estudios', lv: 'Superiores', p0: .5 }),
+        P('bin', 'Proporción frente a la mitad', '¿Fuma la mitad?', 'Proporción de fumadores actuales frente a p₀ = 50 %.', { v: 'fuma', lv: 'Sí', p0: .5 })],
+      t: [
+        P('t', 'Dos grupos', 'Gusto por el riesgo: hombres y mujeres', 'Prueba t de Welch para la diferencia de medias entre sexos.', { y: 'likrisk', x: 'sexo', l1: 'Hombre', l2: 'Mujer' }),
+        P('t', 'Dos grupos', 'Ideología: hombres y mujeres', 'Posición izquierda–derecha (0–10) según el sexo.', { y: 'lrscale', x: 'sexo', l1: 'Hombre', l2: 'Mujer' }),
+        P('t', 'Dos grupos', 'Salud percibida: fumadores y no fumadores', 'Salud percibida (1–5) según fume o no actualmente.', { y: 'health', x: 'fuma', l1: 'No', l2: 'Sí' })],
+      anova: [
+        P('anova', 'Más de dos grupos', 'Religiosidad según la edad', 'ANOVA de religiosidad (0–10) por tramo de edad, con comparaciones por pares de Bonferroni.', { y: 'rlgdgr', x: 'edad_t' }),
+        P('anova', 'Más de dos grupos', 'Inmigración según los estudios', 'La inmigración mejora el país (0–10) por nivel de estudios.', { y: 'imwbcnt', x: 'estudios' }),
+        P('anova', 'Más de dos grupos', 'Satisfacción con la vida según los ingresos', 'Satisfacción con la vida (0–10) por decil agrupado de ingresos.', { y: 'stflife', x: 'ingresos' })],
+      two: [
+        P('two', 'Dos factores', 'Religiosidad: edad × sexo', 'ANOVA de dos factores con interacción: ¿la brecha por edad es la misma en hombres y mujeres?', { y: 'rlgdgr', a: 'edad_t', b: 'sexo', inter: true }),
+        P('two', 'Dos factores', 'Inmigración: estudios × edad', 'La valoración de la inmigración según estudios y tramo de edad, con interacción.', { y: 'imwbcnt', a: 'estudios', b: 'edad_t', inter: true }),
+        P('two', 'Dos factores', 'Satisfacción con la vida: ingresos × sexo', 'Satisfacción con la vida según ingresos y sexo, con interacción.', { y: 'stflife', a: 'ingresos', b: 'sexo', inter: true })],
+      cor: [
+        P('cor', 'Correlación', 'Edad y religiosidad', 'r de Pearson entre la edad en años y la religiosidad (0–10).', { x: 'edad', y: 'rlgdgr' }),
+        P('cor', 'Correlación', 'Edad y noticias diarias', 'r de Pearson entre la edad y los minutos diarios dedicados a noticias.', { x: 'edad', y: 'nwspol' }),
+        P('cor', 'Correlación', 'Confianza social y satisfacción con la vida', 'Confianza en los demás (0–10) y satisfacción con la vida (0–10).', { x: 'ppltrst', y: 'stflife' })],
+      clu: [
+        P('clu', 'Países · k-means', '¿Qué países se parecen en valores?', 'Agrupa los países por los cuatro índices de Schwartz; k elegido por la silueta.', { unit: 'cty', algo: 'kmeans', auto: true, vars: ['v_ape', 'v_pro', 'v_con', 'v_tra'] }),
+        P('clu', 'Países · Ward', 'Actitudes sociales y políticas', 'Agrupamiento jerárquico de países por confianza, interés político, ideología, religiosidad e inmigración.', { unit: 'cty', algo: 'ward', auto: true, vars: ['ppltrst', 'polintr', 'lrscale', 'rlgdgr', 'imwbcnt'] }),
+        P('clu', 'Países · HDBSCAN', '¿Hay países atípicos?', 'HDBSCAN deja como ruido los países que no pertenecen a ningún grupo denso.', { unit: 'cty', algo: 'hdbscan', mcs: 3, vars: ['ppltrst', 'polintr', 'lrscale', 'rlgdgr', 'imwbcnt'] }),
+        P('clu', 'Personas · k-means', 'Perfiles de bienestar y estilo de vida', 'Agrupa personas por satisfacción, felicidad, salud, vida social y deporte; k por la silueta.', { unit: 'pers', algo: 'kmeans', auto: true, vars: ['stflife', 'happy', 'health', 'sclmeet', 'dosprt'] })],
+      reg: [
+        P('reg', 'Regresión lineal', '¿Qué se asocia con valorar la inmigración?', 'MCO con sexo, edad, estudios e ingresos como predictores; coeficientes con IC 95 %.', { y: 'imwbcnt', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'] }),
+        P('reg', 'Regresión lineal', 'Satisfacción con la vida', 'MCO con ingresos, estudios, edad, sexo y salud percibida.', { y: 'stflife', model: 'lm', xs: ['ingresos', 'estudios', 'edad', 'sexo', 'health'] }),
+        P('reg', 'Regresión logística', '¿Quién fuma?', 'Odds ratio de fumar actualmente según sexo, edad, estudios e ingresos.', { y: 'fuma', model: 'logit', lv: 'Sí', xs: ['sexo', 'edad', 'estudios', 'ingresos'] }),
+        P('reg', 'Odds proporcionales', 'Religiosidad (0–10)', 'Modelo ordinal de religiosidad según edad, sexo y estudios.', { y: 'rlgdgr', model: 'ord', xs: ['edad', 'sexo', 'estudios'] })]
+    };
+    D.cty = CARDS.map(function (c, i) {
+      if (c.open === 'clu') return null;
+      return { key: 'cty', tag: c.tag, title: c.claim, desc: c.q, ci: i, sel: { y: c.y, lv: '', gx: c.gx || '', ga: c.ga || '', gb: c.gb || '' } };
+    }).filter(Boolean);
+    return D;
+  }
+  function okP(p) {
+    var F = st.full; if (!F) return false;
+    var s = p.sel, B = F.byK, good = true;
+    ['x', 'y', 'a', 'b', 'v', 'gx'].forEach(function (k) { if (s[k] && !B[s[k]]) good = false; });
+    (s.xs || []).concat(s.vars || []).forEach(function (k) { if (!B[k]) good = false; });
+    if (!good) return false;
+    function has(col, lv) { return !lv || B[col].v.indexOf(lv) >= 0; } // sin factorOf: su caché pertenece a la vista por países
+    if (p.key === 'bin' && !has(s.v, s.lv)) return false;
+    if (p.key === 't' && !(has(s.x, s.l1) && has(s.x, s.l2))) return false;
+    if (p.key === 'reg' && s.model === 'logit' && !has(s.y, s.lv)) return false;
+    if (p.key === 'cty') { if (!F.byK.anweight || !F.byK.stratum) return false; if (s.gx && !(has(s.gx, s.ga) && has(s.gx, s.gb))) return false; }
+    return true;
+  }
   function build() {
-    var host = $('cases'), sel = $('asCase'), box = $('proposals'); if (!host) return;
     cache = CARDS.map(function (c) { return st.full && st.full.byK.anweight && st.full.byK.stratum ? compute(c) : null; });
-    var ok = cache.some(Boolean); box.hidden = !ok; if (!ok) { active = -1; $('asCase').innerHTML = '<option>Análisis personalizado</option>'; $('caseWhy').textContent = ''; return; }
-    host.innerHTML = CARDS.map(function (c, i) {
-      var r = cache[i]; if (!r) return '';
-      return '<button type="button" class="case" data-i="' + i + '"><span class="tag">' + esc(c.tag) + ' · ' + ('0' + (i + 1)).slice(-2) + '</span><span class="num">' + esc(leadOf(c, r)) + '</span><b>' + esc(c.claim) + '</b><span class="d">' + esc(c.q) + '</span></button>';
+    var D = defs(); PROPS = {};
+    Object.keys(D).forEach(function (k) { PROPS[k] = D[k].filter(function (p) { return okP(p) && (p.ci === undefined || cache[p.ci]); }); });
+    lastKey = null; render();
+  }
+  function render() {
+    var host = $('cases'), sel = $('asCase'), box = $('proposals'); if (!host) return;
+    var k = curKey(); list = PROPS[k] || []; lastKey = k;
+    box.hidden = !list.length;
+    if (!list.length) { $('asCase').innerHTML = '<option value="-1">Análisis personalizado</option>'; return; }
+    host.innerHTML = list.map(function (p, i) {
+      var r = p.ci !== undefined ? cache[p.ci] : null, c = p.ci !== undefined ? CARDS[p.ci] : null;
+      return '<button type="button" class="case" data-i="' + i + '"><span class="tag">' + esc(p.tag) + ' · ' + ('0' + (i + 1)).slice(-2) + '</span>' + (r ? '<span class="num">' + esc(leadOf(c, r)) + '<small>Europa · 30 países</small></span>' : '') + '<b>' + esc(p.title) + '</b><span class="d">' + esc(p.desc) + '</span></button>';
     }).join('');
-    sel.innerHTML = '<option value="-1">Análisis personalizado</option>' + CARDS.map(function (c, i) { return cache[i] ? '<option value="' + i + '">' + esc(c.tag + ' · ' + c.claim) + '</option>' : ''; }).join('');
+    sel.innerHTML = '<option value="-1">Análisis personalizado</option>' + list.map(function (p, i) { return '<option value="' + i + '">' + esc(p.tag + ' · ' + p.title) + '</option>'; }).join('');
   }
+  var loaded = null, snap = null, lastO = null;
+  // La tarjeta solo está activa mientras toda la configuración (modo, pestaña, variables, país de referencia, países elegidos) coincide con la que cargó.
+  function state() { return JSON.stringify([st.mode, st.tab, st.sel, st.ctys, st.meta && st.meta.id]); }
   function load(i) {
-    var c = CARDS[i]; if (!c || !cache[i]) return;
-    if (c.open === 'clu') { st.mode = 'clu'; st.saved = {}; A.setDefaults(); }
-    else { st.mode = 'cty'; st.saved = {}; st.sel = { y: c.y, lv: '', gx: c.gx || '', ga: c.ga || '', gb: c.gb || '', ref: st.ctys.length === 1 ? st.ctys[0] : 'ES' }; }
-    active = i; A.renderAll();
+    var p = list[i]; if (!p) return;
+    st.saved = {};
+    if (MAN.indexOf(p.key) >= 0) { st.mode = 'manual'; st.tab = p.key; } else st.mode = p.key;
+    A.setDefaults();
+    if (p.key === 'cty') st.sel = Object.assign({}, st.sel, p.sel, { ref: st.ctys.length === 1 ? st.ctys[0] : 'ES' });
+    else st.sel = Object.assign({}, st.sel, p.sel);
+    A.renderAll(); loaded = p; snap = state(); refresh();
   }
-  function matches(c) {
-    if (c.open === 'clu') return st.mode === 'clu';
-    return st.mode === 'cty' && st.sel.y === c.y && (st.sel.gx || '') === (c.gx || '') && (st.sel.ga || '') === (c.ga || '');
-  }
+  function trunc(t, n) { t = plain(t); if (t.length <= n) return t; var c = t.slice(0, n - 1), i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c) + '…'; }
+  // El titular se deriva siempre del resultado actual: cambia con cualquier control y nombra a qué país, grupo o contraste se refiere la cifra.
   function headline(o) {
-    var h = $('headline'); if (!h) return;
-    var c = active >= 0 ? CARDS[active] : null, r = c ? cache[active] : null, kick, big, small, body, fine, chips = [];
-    if (c && r) {
-      kick = 'Datos frente a bulos · ' + c.tag; big = leadOf(c, r); small = ''; body = c.claim + ' ' + c.txt(r); fine = c.q + '. Estimación europea ponderada con anweight; el detalle por país está en el gráfico.';
-      chips = [r.K + ' países', 'n = ' + f(r.eu.n || o.n, 0) + ' personas', 'Ponderado · diseño muestral'];
-    } else {
-      var q = o.stats && o.stats[0]; kick = plain(o.test); big = q ? plain(q[1]) : ''; small = q ? plain(q[0]) : ''; body = plain(o.verdict); fine = plain(o.why);
-      chips = ['n = ' + f(o.n, 0)].concat((o.stats || []).slice(1, 3).map(function (z) { return plain(z[0]) + ': ' + plain(z[1]); }));
-      if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p));
-    }
-    h.className = 'headline' + (c ? '' : ' plain');
+    var h = $('headline'); if (!h || !o) return;
+    var hd = o.head, ST = o.stats || [], q = ST[0];
+    if (!hd) for (var pi = 0, PR = [/^proporci/i, /Δ medias/i, /^r$/, /V de Cram/i, /η²/, /pseudo|R²/i]; pi < PR.length; pi++) { var hit = ST.filter(function (z) { return PR[pi].test(plain(z[0])); })[0]; if (hit) { q = hit; break; } }
+    var kick = plain(o.test) + (o.cap ? ' · ' + trunc(o.cap, 90) : ''),
+      big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', body = plain(o.verdict), fine = trunc(o.read || o.why, 380), chips = hd ? hd.chips.slice() : [];
+    chips.unshift('n = ' + f(o.n, 0));
+    if (!hd) { ST.filter(function (z) { return z !== q; }).slice(0, 2).forEach(function (z) { chips.push(plain(z[0]) + ': ' + plain(z[1])); }); if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p)); }
+    h.className = 'headline';
     h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
     h.hidden = false;
   }
-  function sync(o) {
-    if (active >= 0 && !matches(CARDS[active])) active = -1;
+  function refresh() {
+    active = loaded && snap === state() ? list.indexOf(loaded) : -1;
     document.querySelectorAll('#cases .case').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === active); });
     var sel = $('asCase'); if (sel) sel.value = String(active);
-    var w = $('caseWhy'); if (w) w.textContent = active >= 0 && cache[active] ? CARDS[active].q + '. ' + CARDS[active].txt(cache[active]) : 'Elija una pregunta propuesta o configure el análisis con los controles de abajo.';
-    if (o) headline(o);
+    var p = active >= 0 ? list[active] : null, w = $('caseWhy');
+    if (w) w.textContent = p ? (p.ci !== undefined && cache[p.ci] ? CARDS[p.ci].q + '. ' + CARDS[p.ci].txt(cache[p.ci]) : p.desc) : list.length ? 'Configuración personalizada: ya no coincide con ninguna propuesta. Elija una pregunta propuesta para volver a una configuración de referencia.' : 'Configure el análisis con los controles de abajo.';
   }
+  function sync(o) { if (curKey() !== lastKey) render(); lastO = o; refresh(); headline(o); }
   $('cases') && $('cases').addEventListener('click', function (e) { var b = e.target.closest('.case'); if (b) load(+b.getAttribute('data-i')); });
   $('asCase') && $('asCase').addEventListener('change', function () { var i = +this.value; if (i >= 0) load(i); });
   EXT.onData.push(function () {
     build();
-    if (!booted && st.meta.ess && cache[0] && A.hasDesign()) { booted = true; load(0); }
+    if (!booted && st.meta.ess && PROPS.cty && PROPS.cty.length && A.hasDesign()) { booted = true; st.mode = 'cty'; render(); load(0); }
   });
   EXT.after.push(sync);
   EXT.reset.push(function () { var h = $('headline'); if (h) h.hidden = true; });
-  window.__essCards = { load: load, reset: function () { active = -1; } };
+  window.__essCards = { load: load, enter: function () { render(); if (list.length) load(0); }, reset: function () {}, list: function () { return list; } };
 })();
