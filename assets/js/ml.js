@@ -292,7 +292,12 @@
     var V, df, design = !!(o.strata && o.psu), dinfo = null;
     if (design) {
       var U = {}; // puntuaciones por conglomerado dentro de estrato
-      var strata = {}; for (i = 0; i < n; i++) { var hs = o.strata[i], cs = o.psu[i], st = strata[hs] || (strata[hs] = {}), u = st[cs] || (st[cs] = new Array(p).fill(0)), r = w[i] * (y[i] - mu[i]); for (j = 0; j < p; j++) u[j] += r * X[i][j]; }
+      var strata = {};
+      if (o.fullStrata && o.fullPsu) for (i = 0; i < o.fullStrata.length; i++) {
+        var ss = strata[o.fullStrata[i]] || (strata[o.fullStrata[i]] = {});
+        ss[o.fullPsu[i]] = new Array(p).fill(0);
+      }
+      for (i = 0; i < n; i++) { var hs = o.strata[i], cs = o.psu[i], st = strata[hs] || (strata[hs] = {}), u = st[cs] || (st[cs] = new Array(p).fill(0)), r = w[i] * (y[i] - mu[i]); for (j = 0; j < p; j++) u[j] += r * X[i][j]; }
       var Bm = []; for (j = 0; j < p; j++) Bm.push(new Array(p).fill(0));
       var nPsu = 0, nStr = 0, nStrAll = 0, lonely = 0;
       Object.keys(strata).forEach(function (h) {
@@ -303,7 +308,7 @@
       });
       var T = []; for (j = 0; j < p; j++) { T.push(new Array(p).fill(0)); for (var a = 0; a < p; a++) { var s = 0; for (var c = 0; c < p; c++) s += Ainv[j][c] * Bm[c][a]; T[j][a] = s; } }
       V = []; for (j = 0; j < p; j++) { V.push(new Array(p).fill(0)); for (var a2 = 0; a2 < p; a2++) { var s2 = 0; for (var c2 = 0; c2 < p; c2++) s2 += T[j][c2] * Ainv[c2][a2]; V[j][a2] = s2; } }
-      df = nPsu - nStr - p + 1; dinfo = { nPsu: nPsu, nStrata: nStr, lonely: lonely, df: df }; if (df < 1) df = Infinity;
+      df = nPsu - nStr - p + 1; dinfo = { nPsu: nPsu, nStrata: nStr, lonely: lonely, df: df }; if (df < 1) return { error: 'Grados de libertad de diseño insuficientes para la inferencia.', dinfo: dinfo };
     } else { V = Ainv.map(function (r) { return r.map(function (x) { return x * phi; }); }); df = (o.family === 'gaussian' || (o.family === 'poisson' && o.quasi)) ? dfRes : Infinity; }
     var useT = isFinite(df), tq = useT ? S.qt(.975, df) : 1.959963984540054;
     var coef = beta.map(function (b0, j2) {
@@ -317,9 +322,9 @@
     if (!weighted && !design) {
       var ll = 0; for (i = 0; i < n; i++) { if (res.family === 'gaussian') ll += 0; else if (res.family === 'binomial') ll += y[i] * Math.log(mu[i]) + (1 - y[i]) * Math.log(1 - mu[i]); else ll += y[i] * Math.log(mu[i]) - mu[i] - S.lgamma(y[i] + 1); }
       if (res.family === 'gaussian') ll = -n / 2 * (Math.log(2 * Math.PI * dev / n) + 1);
-      res.loglik = ll; res.aic = -2 * ll + 2 * (p + (res.family === 'gaussian' ? 1 : 0));
+      if (!o.quasi) { res.loglik = ll; res.aic = -2 * ll + 2 * (p + (res.family === 'gaussian' ? 1 : 0)); }
     }
-    if (res.family === 'binomial') { res.auc = auc(y, mu); var ok = 0; for (i = 0; i < n; i++) if ((mu[i] >= .5 ? 1 : 0) === y[i]) ok++; res.accuracy = ok / n; var base = 0; for (i = 0; i < n; i++) base += y[i]; res.prevalence = base / n; }
+    if (res.family === 'binomial') { res.auc = auc(y, mu, w); var ok = 0; for (i = 0; i < n; i++) if ((mu[i] >= .5 ? 1 : 0) === y[i]) ok += w[i]; res.accuracy = ok / sw; res.prevalence = ybar; }
     // factores de inflación de la varianza (sobre las columnas sin constante)
     if (p > 2) { var R = corMat(X.map(function (r) { return r.slice(1); })), Ri = R ? inv(R) : null; if (Ri) res.vif = Ri.map(function (r, a3) { return r[a3]; }); }
     return res;
@@ -331,11 +336,15 @@
     var R = []; for (j = 0; j < p; j++) { R.push(new Array(p).fill(0)); for (l = 0; l < p; l++) { var a = j <= l ? C[j][l] : C[l][j]; R[j][l] = a / Math.sqrt((j <= l ? C[j][j] : C[j][j]) * C[l][l]); } }
     return R.every(function (r) { return r.every(isFinite); }) ? R : null;
   }
-  function auc(y, s) { // área bajo la curva ROC por el estadístico de Mann-Whitney
-    var idx = y.map(function (_, i) { return i; }).sort(function (a, b) { return s[a] - s[b]; }), rank = new Array(y.length), i = 0;
-    while (i < idx.length) { var j = i; while (j + 1 < idx.length && s[idx[j + 1]] === s[idx[i]]) j++; var r = (i + j) / 2 + 1; for (var q = i; q <= j; q++) rank[idx[q]] = r; i = j + 1; }
-    var n1 = 0, sr = 0; y.forEach(function (v, k) { if (v === 1) { n1++; sr += rank[k]; } }); var n0 = y.length - n1;
-    return n1 && n0 ? (sr - n1 * (n1 + 1) / 2) / (n1 * n0) : NaN;
+  function auc(y, s, w) { // concordancia ponderada; los empates aportan 0,5
+    w = w || new Array(y.length).fill(1);
+    var idx = y.map(function (_, i) { return i; }).sort(function (a, b) { return s[a] - s[b]; }), i = 0, neg = 0, pos = 0, concord = 0;
+    while (i < idx.length) {
+      var j = i, a = 0, b = 0;
+      while (j < idx.length && s[idx[j]] === s[idx[i]]) { if (y[idx[j]] === 1) a += w[idx[j]]; else b += w[idx[j]]; j++; }
+      concord += a * (neg + b / 2); pos += a; neg += b; i = j;
+    }
+    return pos && neg ? concord / (pos * neg) : NaN;
   }
 
   // ------------------------------------------------------------ regresión ordinal (odds proporcionales, enlace logit)

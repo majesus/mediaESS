@@ -21,7 +21,7 @@
     if (c.gx) { var gc = F.byK[c.gx]; if (!gc) return null; g = gc.v.map(function (x) { return x === c.ga ? 0 : x === c.gb ? 1 : null; }); }
     function est(ix) { var pk = function (a) { return ix ? ix.map(function (i) { return a[i]; }) : a; }; return g ? S.svyGap(pk(y.v), pk(w), pk(h), pk(ps), pk(g)) : S.svyMean(pk(y.v), pk(w), pk(h), pk(ps)); }
     Object.keys(IX).forEach(function (k) { var e = est(IX[k]); if (e && e.se > 0) list.push({ c: k, m: e.m, p: e.p, e: e }); });
-    var eu = est(null); if (!eu || list.length < 2) return null;
+    var eu = est(null); if (!eu || !(eu.se > 0) || list.length !== Object.keys(IX).length || list.length < 2) return null;
     var K = list.length, sorted = list.slice().sort(function (a, b) { return a.m - b.m; });
     var r = { eu: eu, K: K, list: list, lo: sorted[0], hi: sorted[K - 1], above: list.filter(function (q) { return q.m > (c.mid || 0); }).length, sigB: list.filter(function (q) { return g && Math.min(1, q.e.p * K) < .05; }).length };
     if (g) { r.eu0 = S.svyMean(y.v, w, h, ps).m; }
@@ -146,7 +146,7 @@
     document.querySelectorAll('#cases .case').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === active); });
     var sel = $('asCase'); if (sel) sel.value = String(active);
     var p = active >= 0 ? list[active] : null, w = $('caseWhy');
-    if (w) w.textContent = p ? (p.ci !== undefined && cache[p.ci] ? CARDS[p.ci].q + '. ' + CARDS[p.ci].txt(cache[p.ci]) : p.desc) : list.length ? 'Configuración personalizada: ya no coincide con ninguna propuesta. Elija una pregunta propuesta para volver a una configuración de referencia.' : 'Configure el análisis con los controles de abajo.';
+    if (w) w.textContent = p ? p.desc + ' · El resultado central corresponde exclusivamente a los países seleccionados.' : list.length ? 'Configuración personalizada: ya no coincide con ninguna propuesta. Elija una pregunta propuesta para volver a una configuración de referencia.' : 'Configure el análisis con los controles de abajo.';
   }
   function sync(o) { if (curKey() !== lastKey) render(); lastO = o; refresh(); headline(o); }
   $('cases') && $('cases').addEventListener('click', function (e) { var b = e.target.closest('.case'); if (b) load(+b.getAttribute('data-i')); });

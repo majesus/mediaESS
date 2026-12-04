@@ -28,7 +28,7 @@
   <div class="ctl" id="ctybox" style="flex:1;min-width:220px"><span>Ámbito · marque los países</span><div id="ctyhost"></div></div>
   <div class="ctl" style="flex:1.2;min-width:220px"><span>Tabla</span><select id="ds"></select></div>
   <div class="dsinfo" id="dsinfo">—</div>
-  <div class="row"><label class="btn" for="file" style="cursor:pointer">Importar CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn primary" id="dl" href="#" download>Exportar selección ↓</a></div>
+  <div class="row"><label class="btn" for="file" style="cursor:pointer">Importar CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn primary" id="dl" href="#" download>CSV de origen ↓</a></div>
 </div>
 
 <main class="layout">
@@ -56,7 +56,7 @@
         <div class="fx-col"><b class="fx-h">Principales resultados</b><ol class="fx-res" id="fxres"></ol></div>
         <div class="fx-col"><b class="fx-h">Ficha técnica</b><dl class="fx-fic" id="fxfic"></dl></div>
       </div>
-      <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><span class="hint" id="fxhint">Imagen 1600 × 900 px (16:9) con el gráfico, los resultados, la población y la ficha técnica, lista para publicar.</span></div>
+      <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><button type="button" class="btn" id="dlrecipe">Ficha reproducible JSON</button><span class="hint" id="fxhint">Imagen con el gráfico y la ficha técnica. Compruebe los límites metodológicos y las condiciones de uso antes de publicar.</span></div>
     </figure>
     <details class="panel d" id="codebox"><summary>Código de R equivalente</summary>
       <div class="code-h" style="margin-top:9px"><p class="hint" style="flex:1">Pegue el código en R/RStudio tras <code>read.csv()</code> del mismo archivo; los resultados deben coincidir con los de la consola.</p><button class="btn red" id="copy" type="button">Copiar</button></div>

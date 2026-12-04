@@ -152,7 +152,7 @@
     var algoName = s.algo === 'kmeans' ? 'k-means' : s.algo === 'ward' ? 'jerárquico de Ward' : 'HDBSCAN';
     var cleanTxt = '';
     if (isC) {
-      var pool = st.ctys.length >= 4 ? st.ctys : A.ctyAll(), W = wmeanByCountry(pool, vars);
+      var pool = st.ctys, W = wmeanByCountry(pool, vars);
       if (W.codes.length < 4) return A.err('Con las variables elegidas quedan menos de 4 países con datos; elija otras variables o más países.');
       X = W.M; codes = W.codes; lostC = W.lost; var zs = ML.zscore(X); Z = zs.Z;
       rep = { n0: pool.length, n: codes.length, method: 'listwise', maxNA: 1 };
@@ -245,7 +245,7 @@
   EXT.defaults.reg = function () {
     var Y = regY().map(function (c) { return c.k; }), y = Y.indexOf('imwbcnt') >= 0 ? 'imwbcnt' : Y[0], xs = ['sexo', 'edad', 'estudios', 'ingresos'].filter(function (k) { return colOf(k) && k !== y; });
     if (!xs.length) xs = st.ds.cols.filter(function (c) { return !c.hidden && c.k !== y && c.k !== 'cntry' && c.nuniq >= 2; }).slice(0, 3).map(function (c) { return c.k; });
-    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: false, view: 'effect', focal: '', form: 'lin', knots: '', mod: '' };
+    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: A.hasDesign(), view: 'effect', focal: '', form: 'lin', knots: '', mod: '' };
   };
   EXT.controls.reg = function (s) {
     var Y = regY(), cy = colOf(s.y), P = st.ds.cols.filter(function (c) { return !c.hidden && c.nuniq >= 2 && c.k !== 'cntry' && (c.type === 'cat' ? c.nuniq <= 30 : true); }), h = '';
@@ -433,11 +433,12 @@
       terms = res.coef.map(function (c, q) { return { name: names[q], est: Math.exp(c.b), lo: Math.exp(c.lo), hi: Math.exp(c.hi), b: c.b, se: c.se, p: c.p }; });
     } else {
       var X1 = Xm.map(function (r) { return [1].concat(r); });
-      res = ML.glm(y, X1, { family: fam, quasi: s.model === 'pois', w: design ? idx.map(function (i) { return Wt[i]; }) : null, strata: design ? idx.map(function (i) { return Sh[i]; }) : null, psu: design ? idx.map(function (i) { return Ps[i]; }) : null });
+      res = ML.glm(y, X1, { family: fam, quasi: s.model === 'pois', w: design ? idx.map(function (i) { return Wt[i]; }) : null, strata: design ? idx.map(function (i) { return Sh[i]; }) : null, psu: design ? idx.map(function (i) { return Ps[i]; }) : null, fullStrata: Sh, fullPsu: Ps });
       if (res.error) return A.err(res.error);
       if (s.model === 'logit' && res.coef.some(function (c) { return !isFinite(c.se) || Math.abs(c.b) > 15; })) return A.err('El modelo logístico no converge de forma fiable (separación casi perfecta): quite predictores con muy pocos casos en alguna categoría.');
       terms = res.coef.slice(1).map(function (c, q) { return { name: names[q], b: c.b, se: c.se, p: c.p, est: expo ? Math.exp(c.b) : c.b, lo: expo ? Math.exp(c.lo) : c.lo, hi: expo ? Math.exp(c.hi) : c.hi, vif: res.vif ? res.vif[q] : NaN }; });
     }
+    if (!res.converged || res.coef.some(function (c) { return !isFinite(c.b) || !isFinite(c.se) || !(c.se > 0); })) return A.err('El modelo no converge o su incertidumbre no es estimable. Simplifique el modelo.');
     terms.forEach(function (t, q) { t.info = xinfo[q]; });
     // contraste conjunto por variable (Wald sobre el bloque de columnas de cada predictor): no depende de la categoría de referencia
     var bAll = res.coef.map(function (c) { return c.b; }), joint = groups.map(function (g) {
@@ -516,7 +517,7 @@
     o.test = kind; o.why = 'Y «' + cy.l + '» · ' + xs.length + ' predictores · ' + f(nU, 0) + ' casos completos de ' + f(n0, 0);
     o.p = gp;
     if (s.model === 'lm') o.stats = [['R² ajustado', f(res.r2adj, 3)], ['σ residual', f(res.sigma, 2)], ['R²', f(res.r2, 3)]];
-    else if (s.model === 'logit') o.stats = [['AUC', f(res.auc, 3)], ['Pseudo-R² (McFadden)', f(res.mcfadden, 3)], ['Éxito (Y = 1)', f(res.prevalence * 100, 1) + ' %']];
+    else if (s.model === 'logit') o.stats = [['AUC aparente (entrenamiento)', f(res.auc, 3)], ['Pseudo-R² (McFadden)', f(res.mcfadden, 3)], ['Éxito (Y = 1)', f(res.prevalence * 100, 1) + ' %']];
     else if (s.model === 'pois') o.stats = [['Pseudo-R² (deviance)', f(res.mcfadden, 3)], ['Dispersión φ', f(res.pearsonDisp, 2)], ['n', f(nU, 0)]];
     else o.stats = [['Pseudo-R² (McFadden)', f(res.mcfadden, 3)], ['Niveles de Y', String(K)], ['AIC', f(res.aic, 0)]];
     o.verdict = gp < .05 ? 'Modelo significativo en conjunto (' + pTxt(gp) + ')' : 'El modelo no mejora al modelo nulo (' + pTxt(gp) + ')';
@@ -530,13 +531,16 @@
     }
     var sentences = top.filter(function (t) { return t.p < .05; }).map(sent).filter(Boolean);
     var lead = E ? 'El gráfico muestra el valor previsto de «' + cy.l + '» según «' + F.label + '» (' + formTxt + ') con el resto de predictores en su media. ' + (testTxt ? 'Contrastes — ' + testTxt + '. ' : '') + (effSent.length ? effSent.join('; ') + '. ' : '') : '';
-    o.read = lead + (sentences.length ? 'Otros predictores con mayor peso: ' + sentences.join('; ') + '.' : 'Ningún predictor alcanza significación individual (p < 0,05).') + ' <strong>Para el periodista</strong>: son asociaciones condicionadas al resto de predictores, no efectos causales.';
+    o.read = lead + (sentences.length ? 'Otros coeficientes con mayor evidencia estadística: ' + sentences.join('; ') + '.' : 'No se destacan más coeficientes; consulte la tabla completa.') + ' <strong>Para el periodista</strong>: son asociaciones condicionadas al resto de predictores, no efectos causales.';
     var vifBad = terms.filter(function (t) { var r = roles[t.q === undefined ? terms.indexOf(t) : t.q]; return t.vif > 5 && (!r || r.t === 'base' || (r.t !== 'int' && form === 'lin' && !modK)); }), warns = [];
     if (vifBad.length) warns.push('colinealidad elevada (VIF > 5) en ' + vifBad.map(function (t) { return t.name; }).join(', ') + ': los coeficientes individuales son inestables');
     if (s.model === 'pois' && res.pearsonDisp > 1.5) warns.push('sobredispersión (φ = ' + f(res.pearsonDisp, 1) + '): se usan errores cuasi-Poisson, más amplios que los de Poisson');
     if (!design && st.ctys.length !== 1 && !useFE && st.ds.byK.cntry) warns.push('muestra conjunta de varios países sin efectos fijos: las diferencias entre países pueden confundirse con los predictores');
     if (!design && A.hasDesign()) warns.push('sin ponderar: el modelo describe la muestra y no la población; marque «Con diseño muestral» para estimar con anweight, psu y stratum');
-    var sizeTxt = s.model === 'lm' ? 'R² = ' + f(res.r2, 3) + ' (ajustado ' + f(res.r2adj, 3) + '): los predictores explican el ' + f(res.r2 * 100, 1) + ' % de la varianza de «' + cy.l + '».' : s.model === 'logit' ? 'AUC = ' + f(res.auc, 3) + ' (0,5 = azar; 1 = discriminación perfecta); pseudo-R² de McFadden = ' + f(res.mcfadden, 3) + '; acierto con corte 0,5 = ' + f(res.accuracy * 100, 1) + ' % frente a ' + f(Math.max(res.prevalence, 1 - res.prevalence) * 100, 1) + ' % de la clase mayoritaria.' : 'Pseudo-R² = ' + f(res.mcfadden, 3) + '.';
+    if (design && res.dinfo && res.dinfo.lonely) warns.push(res.dinfo.lonely + ' estratos con un solo conglomerado: contribución a varianza omitida; contraste la sensibilidad con otra política de estratos solitarios');
+    if (s.model === 'logit') warns.push('AUC, exactitud y prevalencia se calculan sobre la muestra de ajuste (ponderada si procede); no validan predicción fuera de muestra');
+    if (s.model === 'ord') warns.push('supuesto de odds proporcionales no verificado; uso exploratorio');
+    var sizeTxt = s.model === 'lm' ? 'R² = ' + f(res.r2, 3) + ' (ajustado ' + f(res.r2adj, 3) + '): los predictores explican el ' + f(res.r2 * 100, 1) + ' % de la varianza de «' + cy.l + '».' : s.model === 'logit' ? 'AUC aparente (entrenamiento) = ' + f(res.auc, 3) + ' (0,5 = azar; 1 = discriminación perfecta); pseudo-R² de McFadden = ' + f(res.mcfadden, 3) + '; acierto con corte 0,5 = ' + f(res.accuracy * 100, 1) + ' % frente a ' + f(Math.max(res.prevalence, 1 - res.prevalence) * 100, 1) + ' % de la clase mayoritaria.' : 'Pseudo-R² = ' + f(res.mcfadden, 3) + '.';
     o.three = [['Evidencia', 'Contraste global: ' + gtxt + ', ' + pTxt(gp) + '. ' + f(nU, 0) + ' casos completos de ' + f(n0, 0) + (design ? '; errores típicos de diseño (gl = ' + f(res.df, 0) + ')' : '') + '.'], ['Tamaño', sizeTxt], ['Relevancia', warns.length ? 'Cautelas: ' + warns.join('; ') + '.' : 'Asociación no implica causalidad; revise la colinealidad y la cobertura de los datos antes de generalizar.']];
     var vifOk = function (q) { var r = roles[q]; return !r || r.t === 'base' || (r.t !== 'int' && form === 'lin' && !modK); };
     var rows = terms.map(function (t, q) { t.vifShow = vifOk(q); return '<tr><td>' + esc(t.name) + '</td><td class="r">' + f(t.est, 3) + '</td><td class="r">' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '</td><td class="r ' + (t.p < .05 ? 's' : '') + '">' + fp(t.p) + '</td>' + (s.model === 'lm' || s.model === 'logit' || s.model === 'pois' ? '<td class="r' + (t.vif > 5 && t.vifShow ? ' s' : '') + '">' + (isFinite(t.vif) && t.vifShow ? f(t.vif, 1) : '—') + '</td>' : '') + '</tr>'; }).join('');

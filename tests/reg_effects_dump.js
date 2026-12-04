@@ -23,7 +23,7 @@ const SCEN = [
   { id: 'lm_design_lin', sel: { y: 'imwbcnt', model: 'lm', xs: ['sexo', 'edad', 'estudios'], focal: 'edad', form: 'lin', mod: '', design: true } },
 ];
 (async () => {
-  const b = await chromium.launch(), pg = await (await b.newContext({ viewport: { width: 1500, height: 1000 } })).newPage(), errs = [];
+  const b = await chromium.launch(process.env.MEDIAESS_CHROMIUM ? { executablePath: process.env.MEDIAESS_CHROMIUM } : {}), pg = await (await b.newContext({ viewport: { width: 1500, height: 1000 } })).newPage(), errs = [];
   pg.on('pageerror', e => errs.push(e.message));
   await pg.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== 'localhost') return r.abort(); let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'no' }); r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
   await pg.goto('http://localhost/index.html'); await pg.waitForSelector('#svg *', { state: 'attached', timeout: 20000 });
