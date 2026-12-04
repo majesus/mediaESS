@@ -95,7 +95,7 @@ footer.pie{margin-top:18px;border-top:2px solid var(--dark);padding-top:8px;disp
 .err{background:rgba(200,16,46,.08);border-left:5px solid var(--accent);padding:8px 10px;font-size:12.5px;font-weight:600}
 .sr{position:absolute;left:-9999px}
 
-@media (max-width:1100px){.grid{grid-template-columns:1fr}.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs button{border-bottom:1px solid var(--dark)}h1{font-size:44px}}
+@media (max-width:1100px){.tabs button{border-bottom:1px solid var(--dark)}}
 @media (max-width:560px){.wrap{padding:14px 12px 30px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{grid-template-columns:repeat(2,minmax(0,1fr))}.masthead-text{font-size:8px}}
 
 .toolbar{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:0 0 12px}
@@ -234,24 +234,71 @@ details.msel[open]>summary::after{content:'▴'}
 .fx-act .hint{flex:1;min-width:200px}
 @media(max-width:700px){.figx{grid-template-columns:1fr}.figx .fx-col+.fx-col{border-left:0;padding-left:0;border-top:1px solid var(--border)}}
 
-/* portada: tarjetas de datos frente a bulos */
-.portada{margin:14px 0 26px;padding-bottom:18px;border-bottom:2px solid var(--dark)}
-.pt-h{font-family:'Bebas Neue','Impact',sans-serif;font-weight:400;font-size:52px;line-height:.95;margin:2px 0 8px}
-.pt-sub{max-width:900px;margin:0 0 14px;font-size:14px}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{background:var(--white);border:1px solid var(--border);border-top:6px solid var(--accent);padding:12px 14px;display:flex;flex-direction:column;gap:7px}
-.cd-top{display:flex;justify-content:space-between;align-items:baseline}
-.cd-tag{font:800 9.5px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-.cd-n{font:400 22px 'Bebas Neue','Impact',sans-serif;opacity:.35}
-.cd-q{margin:0;font:800 17px/1.2 'Inter',sans-serif}
-.cd-big{font:400 54px/.95 'Bebas Neue','Impact',sans-serif;color:var(--dark)}
-.cd-big small{display:block;font:600 11px/1.3 'Inter',sans-serif;opacity:.7;margin-top:3px}
-.cd-spark svg{width:100%;height:auto;display:block}
-.cd-leg{font:700 9.5px 'Inter',sans-serif;opacity:.7;display:flex;gap:6px;align-items:center}
-.cd-leg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px}
-.cd-txt{margin:0;font-size:12.5px;line-height:1.4;flex:1}
-.cd-go{align-self:flex-start;font:800 10px 'Inter',sans-serif;letter-spacing:.09em;text-transform:uppercase;padding:7px 10px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
-.cd-go:hover,.cd-go:focus-visible{background:var(--accent);color:var(--cream);outline:none}
-.pt-note{font-size:11.5px;opacity:.7;margin:12px 0 0;max-width:900px}
-@media(max-width:1100px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.cards{grid-template-columns:1fr}.pt-h{font-size:40px}}
+/* armazón de una sola pantalla de trabajo (estructura de PenalLab) */
+h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
+.sub{font-size:16px;line-height:1.5;max-width:1100px}
+.tabs10{grid-template-columns:repeat(10,minmax(0,1fr))}
+.tabs10 button{padding:10px 4px 9px;font-size:10px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:62px}
+.tabs10 button em{font-size:23px}
+.tabs10 button:disabled:not(.on){opacity:.4;cursor:not-allowed}
+.tabs10 button:disabled.on{cursor:default}
+.toolbar{align-items:stretch;margin:0 0 14px}
+.toolbar>.ctl{justify-content:flex-end}
+.toolbar .dsinfo{flex:1.6;min-width:240px;display:flex;align-items:center;padding:6px 12px;background:rgba(26,26,26,.07);font-size:12.5px}
+.toolbar .row{align-items:flex-end;flex-wrap:nowrap}
+.toolbar .btn{padding:10px 14px;display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--cream)}
+.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+.btn.outline{background:transparent;border-color:var(--accent);color:var(--accent);padding:11px 10px;width:100%}
+.btn.outline:hover{background:var(--accent);color:var(--cream)}
+.layout{display:grid;grid-template-columns:292px minmax(0,1fr) 392px;grid-template-areas:"ctl pro pro" "ctl mid res";gap:14px;align-items:start}
+.ctl-col{grid-area:ctl}.proposals{grid-area:pro}.layout>.mid{grid-area:mid}.results{grid-area:res}
+.proposals[hidden]{display:none}
+.panelhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.overline{font:800 10px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.link{border:0;background:none;padding:0;font:800 10px 'Inter',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);cursor:pointer}
+.link:hover,.link:focus-visible{text-decoration:underline;outline:none}
+.step{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:9px}
+.step .overline{color:var(--accent)}
+.small{font-size:12.5px;line-height:1.45;margin:0}
+.proposals details summary{font:800 10px 'Inter',sans-serif;letter-spacing:.13em;text-transform:uppercase;cursor:pointer;list-style:none}
+.proposals details summary::-webkit-details-marker{display:none}
+.proposals details summary::after{content:' ▾';color:var(--accent)}
+.proposals details:not([open]) summary::after{content:' ▸'}
+.proposals .hint{margin:8px 0 10px}
+.cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.case{text-align:left;background:var(--white);border:1px solid var(--border);border-top:4px solid var(--slate);padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px;cursor:pointer;font-family:'Inter',sans-serif;color:var(--dark)}
+.case .tag{font:800 8.5px 'Inter',sans-serif;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
+.case .num{font:400 38px/1 'Bebas Neue','Impact',sans-serif;font-variant-numeric:tabular-nums}
+.case b{font:700 13.5px/1.3 'Inter',sans-serif}
+.case .d{font-size:11.5px;line-height:1.4;opacity:.75}
+.case:hover,.case:focus-visible{border-top-color:var(--accent);background:#fff;outline:none}
+.case.on{background:var(--dark);color:var(--cream);border-top-color:var(--accent)}
+.case.on .tag{color:#ff8b9b}
+.headline{background:var(--dark);color:var(--cream);padding:16px 20px 18px;border-top:6px solid var(--accent)}
+.headline[hidden]{display:none}
+.headline .kick{font:800 9.5px 'Inter',sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#ff8b9b}
+.headline .big{font:400 clamp(40px,6vw,72px)/.95 'Bebas Neue','Impact',sans-serif;letter-spacing:.01em;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.headline .big small{font-size:.32em;letter-spacing:.04em;opacity:.8;margin-left:10px}
+.headline p{margin:6px 0 0;font-size:15px;line-height:1.5;max-width:880px}
+.headline p.fine{font-size:12px;opacity:.72;line-height:1.45}
+.headline .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.headline .chips span{font:700 10.5px 'Inter',sans-serif;letter-spacing:.04em;border:1px solid rgba(245,240,232,.4);padding:3px 8px}
+.chartcard{border-top:6px solid var(--accent);padding:10px 13px 8px}
+.results .why{margin-top:0}
+.results .test{font:400 34px/.95 'Bebas Neue','Impact',sans-serif;margin:0;text-transform:uppercase}
+.results .stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.results .stat div{padding:7px 9px}
+.results .stat div b{font-size:17px}
+.lect{background:rgba(200,16,46,.08);border-left:4px solid var(--accent);padding:10px 12px}
+.lect h3{margin:0 0 5px;color:var(--accent)}
+.lect .read{font-size:13px;line-height:1.5}
+@media(max-width:1280px){.layout{grid-template-columns:272px minmax(0,1fr);grid-template-areas:"ctl pro" "ctl mid" "ctl res"}.tabs10{grid-template-columns:repeat(5,minmax(0,1fr))}.cases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.layout{display:flex;flex-direction:column}.layout>*{width:100%}.cases{grid-template-columns:1fr}.toolbar .row{flex-wrap:wrap}}
+@media(max-width:560px){.tabs10{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.toolbar .dsinfo{display:block;align-self:center;line-height:1.45}
+.figx{grid-template-columns:1fr}
+.figx .fx-col+.fx-col{border-left:0;padding-left:0;border-top:1px solid var(--border)}
+.fx-fic{grid-template-columns:150px 1fr}
+.results #post{overflow-x:auto}
+.results table.res{font-size:11px}

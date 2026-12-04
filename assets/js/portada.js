@@ -1,4 +1,4 @@
-/* mediaESS · portada: tarjetas de preguntas candentes contrastadas con datos (ESS11, ponderado con anweight) */
+/* mediaESS · análisis propuestos: tarjetas de preguntas candentes contrastadas con datos (ESS11, ponderado con anweight) */
 (function () {
   'use strict';
   var A = window.__ess, st = A.st, S = A.S, f = A.f, esc = A.esc, EXT = A.EXT, $ = function (id) { return document.getElementById(id); };
@@ -27,29 +27,58 @@
     if (g) { r.eu0 = S.svyMean(y.v, w, h, ps).m; }
     return r;
   }
-  function spark(r, c) { // tira de puntos: un punto por país, España en rojo, Europa en dorado
-    var Wd = 260, Hd = 46, vals = r.list.map(function (q) { return q.m; }), lo = Math.min.apply(null, vals.concat(c.gx ? [0] : [])), hi = Math.max.apply(null, vals.concat(c.gx ? [0] : [])), pad = (hi - lo) * .06 || 1; lo -= pad; hi += pad;
-    var X = function (v) { return 6 + (v - lo) / (hi - lo) * (Wd - 12); }, s = '<line x1="6" y1="30" x2="' + (Wd - 6) + '" y2="30" stroke="#1a1a1a" stroke-opacity=".25"/>';
-    if (c.gx) s += '<line x1="' + X(0).toFixed(1) + '" y1="12" x2="' + X(0).toFixed(1) + '" y2="38" stroke="#1a1a1a" stroke-width="1.4"/>';
-    r.list.slice().sort(function (a, b) { return a.m - b.m; }).forEach(function (q, i) { var es = q.c === 'ES'; s += '<circle cx="' + X(q.m).toFixed(1) + '" cy="' + (30 + (i % 3 - 1) * 5.5).toFixed(1) + '" r="' + (es ? 4.6 : 3.1) + '" fill="' + (es ? A.RED : '#5B7083') + '" fill-opacity="' + (es ? 1 : .55) + '"/>'; });
-    s += '<line x1="' + X(r.eu.m).toFixed(1) + '" y1="8" x2="' + X(r.eu.m).toFixed(1) + '" y2="42" stroke="' + A.GOLD + '" stroke-width="2" stroke-dasharray="3 2"/>';
-    return '<svg viewBox="0 0 ' + Wd + ' ' + Hd + '" role="img" aria-label="Estimación por país: ' + esc(c.q) + '">' + s + '</svg>';
-  }
+  var active = -1, cache = [], booted = false;
+  function plain(h) { return String(h == null ? '' : h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
+  function leadOf(c, r) { return c.gx ? sg(r.eu.m) : f(r.eu.m, Math.abs(r.eu.m) >= 100 ? 0 : 2); }
   function build() {
-    var host = $('cards'); if (!host || !st.full || !st.full.byK.anweight) return;
-    var h = '';
-    CARDS.forEach(function (c, i) {
-      var r = compute(c); if (!r) return;
-      var big = f(r.eu.m, Math.abs(r.eu.m) >= 100 ? 0 : 2), lead = c.gx ? sg(r.eu.m) : big;
-      h += '<article class="card"><div class="cd-top"><span class="cd-tag">' + esc(c.tag) + '</span><span class="cd-n">' + ('0' + (i + 1)).slice(-2) + '</span></div><h3 class="cd-q">' + esc(c.claim) + '</h3><div class="cd-big">' + lead + '<small>' + esc(c.q) + '</small></div><div class="cd-spark">' + spark(r, c) + '<span class="cd-leg"><i style="background:' + A.RED + '"></i>España <i style="background:' + A.GOLD + '"></i>Europa</span></div><p class="cd-txt">' + esc(c.txt(r)) + '</p><button type="button" class="cd-go" data-i="' + i + '">Abrir el análisis completo ▸</button></article>';
-    });
-    host.innerHTML = h;
+    var host = $('cases'), sel = $('asCase'), box = $('proposals'); if (!host) return;
+    cache = CARDS.map(function (c) { return st.full && st.full.byK.anweight && st.full.byK.stratum ? compute(c) : null; });
+    var ok = cache.some(Boolean); box.hidden = !ok; if (!ok) { active = -1; $('asCase').innerHTML = '<option>Análisis personalizado</option>'; $('caseWhy').textContent = ''; return; }
+    host.innerHTML = CARDS.map(function (c, i) {
+      var r = cache[i]; if (!r) return '';
+      return '<button type="button" class="case" data-i="' + i + '"><span class="tag">' + esc(c.tag) + ' · ' + ('0' + (i + 1)).slice(-2) + '</span><span class="num">' + esc(leadOf(c, r)) + '</span><b>' + esc(c.claim) + '</b><span class="d">' + esc(c.q) + '</span></button>';
+    }).join('');
+    sel.innerHTML = '<option value="-1">Análisis personalizado</option>' + CARDS.map(function (c, i) { return cache[i] ? '<option value="' + i + '">' + esc(c.tag + ' · ' + c.claim) + '</option>' : ''; }).join('');
   }
-  $('cards') && $('cards').addEventListener('click', function (e) {
-    var b = e.target.closest('.cd-go'); if (!b) return; var c = CARDS[+b.getAttribute('data-i')];
+  function load(i) {
+    var c = CARDS[i]; if (!c || !cache[i]) return;
     if (c.open === 'clu') { st.mode = 'clu'; st.saved = {}; A.setDefaults(); }
     else { st.mode = 'cty'; st.saved = {}; st.sel = { y: c.y, lv: '', gx: c.gx || '', ga: c.ga || '', gb: c.gb || '', ref: st.ctys.length === 1 ? st.ctys[0] : 'ES' }; }
-    A.renderAll(); var lab = $('lab'); if (lab) lab.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    active = i; A.renderAll();
+  }
+  function matches(c) {
+    if (c.open === 'clu') return st.mode === 'clu';
+    return st.mode === 'cty' && st.sel.y === c.y && (st.sel.gx || '') === (c.gx || '') && (st.sel.ga || '') === (c.ga || '');
+  }
+  function headline(o) {
+    var h = $('headline'); if (!h) return;
+    var c = active >= 0 ? CARDS[active] : null, r = c ? cache[active] : null, kick, big, small, body, fine, chips = [];
+    if (c && r) {
+      kick = 'Datos frente a bulos · ' + c.tag; big = leadOf(c, r); small = ''; body = c.claim + ' ' + c.txt(r); fine = c.q + '. Estimación europea ponderada con anweight; el detalle por país está en el gráfico.';
+      chips = [r.K + ' países', 'n = ' + f(r.eu.n || o.n, 0) + ' personas', 'Ponderado · diseño muestral'];
+    } else {
+      var q = o.stats && o.stats[0]; kick = plain(o.test); big = q ? plain(q[1]) : ''; small = q ? plain(q[0]) : ''; body = plain(o.verdict); fine = plain(o.why);
+      chips = ['n = ' + f(o.n, 0)].concat((o.stats || []).slice(1, 3).map(function (z) { return plain(z[0]) + ': ' + plain(z[1]); }));
+      if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p));
+    }
+    h.className = 'headline' + (c ? '' : ' plain');
+    h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
+    h.hidden = false;
+  }
+  function sync(o) {
+    if (active >= 0 && !matches(CARDS[active])) active = -1;
+    document.querySelectorAll('#cases .case').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === active); });
+    var sel = $('asCase'); if (sel) sel.value = String(active);
+    var w = $('caseWhy'); if (w) w.textContent = active >= 0 && cache[active] ? CARDS[active].q + '. ' + CARDS[active].txt(cache[active]) : 'Elija una pregunta propuesta o configure el análisis con los controles de abajo.';
+    if (o) headline(o);
+  }
+  $('cases') && $('cases').addEventListener('click', function (e) { var b = e.target.closest('.case'); if (b) load(+b.getAttribute('data-i')); });
+  $('asCase') && $('asCase').addEventListener('change', function () { var i = +this.value; if (i >= 0) load(i); });
+  EXT.onData.push(function () {
+    build();
+    if (!booted && st.meta.ess && cache[0] && A.hasDesign()) { booted = true; load(0); }
   });
-  EXT.onData.push(build);
+  EXT.after.push(sync);
+  EXT.reset.push(function () { var h = $('headline'); if (h) h.hidden = true; });
+  window.__essCards = { load: load, reset: function () { active = -1; } };
 })();
