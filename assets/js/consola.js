@@ -1006,7 +1006,7 @@
         'des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=datos)\n' +
         (gap ? 'b <- svyby(~y, ~g, subset(des, !is.na(g)), svymean, na.rm=TRUE, covmat=TRUE)\ne <- svycontrast(b, c(1,-1))\n' : cat ? 'e <- svyciprop(~I(y==1), des, method="logit", na.rm=TRUE)\n' : 'e <- svymean(~y, des, na.rm=TRUE)\n') +
         'print(e)\nprint(confint(e, df=degf(des)))\n';
-      return finish({ editorialCountry:{estimate:e.m,cat:cat,gap:gap,a:s.ga,b:s.gb,x:gcol?gcol.l:'',level:s.lv,country:CNAME(one.c)}, tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:!cat&&!gap?chartNationalBox(S.weightedSummary(IX[one.c].map(function(i){return y[i];}),IX[one.c].map(function(i){return w[i];})),e):chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:gap?'Brecha ponderada':cat?'Proporción ponderada':'Media ponderada',body:gap?(e.p<.05?'Hay evidencia de diferencia entre grupos.':'Evidencia insuficiente de diferencia entre grupos.'):'Estimación descriptiva, no un contraste de hipótesis.',fine:gap?'Una diferencia no significativa no demuestra equivalencia.':(!cat?'La media no informa por sí sola de la proporción de respuestas positivas. La caja muestra la dispersión individual.':'El porcentaje se refiere a respuestas válidas, no a todas las personas entrevistadas.'),chips:['IC 95 % ' + ci1,'Cobertura: '+f(e.n/IX[one.c].length*100,1)+' %']} },code1);
+      return finish({ editorialCountry:{estimate:e.m,cat:cat,gap:gap,a:s.ga,b:s.gb,x:gcol?gcol.l:'',level:s.lv,country:CNAME(one.c)}, tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], more:[['EE de diseño',Number.isFinite(e.se)?f(e.se*mul,cat?2:3)+unit1:''],['gl de diseño',Number.isFinite(e.df)?f(e.df,0):''],['Efecto de diseño (deff)',Number.isFinite(e.deff)?f(e.deff,2):''],['n efectivo de diseño (n / deff)',Number.isFinite(e.deff)&&e.deff>0?f(e.n/e.deff,0):'']], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:!cat&&!gap?chartNationalBox(S.weightedSummary(IX[one.c].map(function(i){return y[i];}),IX[one.c].map(function(i){return w[i];})),e):chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:gap?'Brecha ponderada':cat?'Proporción ponderada':'Media ponderada',body:gap?(e.p<.05?'Hay evidencia de diferencia entre grupos.':'Evidencia insuficiente de diferencia entre grupos.'):'Estimación descriptiva, no un contraste de hipótesis.',fine:gap?'Una diferencia no significativa no demuestra equivalencia.':(!cat?'La media no informa por sí sola de la proporción de respuestas positivas. La caja muestra la dispersión individual.':'El porcentaje se refiere a respuestas válidas, no a todas las personas entrevistadas.'),chips:['IC 95 % ' + ci1,'Cobertura: '+f(e.n/IX[one.c].length*100,1)+' %']} },code1);
     }
     var eu = est(eix), ref = list.some(function (q) { return q.c === s.ref; }) ? s.ref : (list.some(function (q) { return q.c === 'ES'; }) ? 'ES' : list[0].c); s.ref = ref;
     var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }));
@@ -1305,6 +1305,29 @@
     return blocks.length?'<details class="three-wrap descriptives"><summary>Estadísticos descriptivos</summary><p class="hint">Base: selección de países, respuestas válidas de cada variable por separado (no necesariamente los casos completos del modelo). '+(weighted?'Ponderación anweight; n sin ponderar.':'Sin ponderar.')+(usedMetric?' La DE describe dispersión, no incertidumbre de la media. MAD = mediana de |valor − mediana|, sin factor de normalización; RIC = Q3 − Q1.':'')+(usedMetric||usedOrdinal?' Medianas y cuartiles por distribución empírica.':'')+' Porcentajes sobre respuestas válidas.'+(usedOrdinal?' Las medias de códigos ordinales que aparezcan en modelos requieren asumir una escala aproximadamente métrica.':'')+'</p>'+blocks.join('')+'</details>':'';
   }
 
+  // Índice del estadístico que la tarjeta negra presenta como cifra principal (−1 si usa o.head).
+  function plainTxt(h) { return String(h).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim(); }
+  function bigIdx(o) {
+    var S_ = o.stats || [];
+    if (o.head) return S_.length ? 0 : -1;
+    for (var pi = 0, PR = [/^proporci/i, /Δ medias/i, /^r$/, /V de Cram/i, /η²/, /pseudo|R²/i]; pi < PR.length; pi++) {
+      for (var j = 0; j < S_.length; j++) if (PR[pi].test(plainTxt(S_[j][0]))) return j;
+    }
+    return S_.length ? 0 : -1;
+  }
+  // Cifras de la barra lateral: estadísticos no usados como cifra principal ni como chip de la tarjeta
+  // (n, p, IC), magnitud cualitativa, gl de diseño y chips secundarios de o.head (cobertura, referencia…).
+  function complementCells(o) {
+    var out = [], seen = {};
+    function add(l, v) { l = plainTxt(l); v = plainTxt(v); if (!l || !v || v === '—' || seen[l.toLowerCase()]) return; seen[l.toLowerCase()] = 1; out.push([l, v]); }
+    (o.stats || []).forEach(function (q, j) { if (j === o.bigIdx) return; var l = plainTxt(q[0]); if (/^n( válido)?$/i.test(l) || /^IC 95/i.test(l)) return; add(l, q[1]); });
+    if (o.dsg && Number.isFinite(o.dsg.df) && !out.concat([(o.stats || [])[o.bigIdx] || ['', '']]).some(function (q) { return /\bgl\b|\(\d+;\s*\d+\)/.test(plainTxt(q[0])); })) add('gl de diseño', f(o.dsg.df, 0));
+    (o.more || []).forEach(function (q) { add(q[0], q[1]); });
+    if (typeof o.eff === 'string' && !o.noP) add('Magnitud del efecto', o.eff.charAt(0).toUpperCase() + o.eff.slice(1));
+    if (o.head && o.head.chips) o.head.chips.forEach(function (t) { t = plainTxt(t); if (/^IC 95/i.test(t)) return; var i = t.indexOf(':'); if (i > 0) add(t.slice(0, i), t.slice(i + 1)); });
+    return out;
+  }
+
   function renderAll() {
     if (!st.ds) return;
     renderControls();
@@ -1343,12 +1366,20 @@
       o.noP = true;
     }
     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
+    // Jerarquía de resultados. La tarjeta negra (portada.js) muestra el titular, la cifra principal, la
+    // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
+    // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
+    o.bigIdx = bigIdx(o); o.leadKey = st.mode !== 'reg' && o.three.some(function (q) { return q[0] === 'Tamaño'; }) ? 'Tamaño' : null;
     $('test').textContent = o.test; $('why').textContent = o.why;
-    $('stat').innerHTML = o.stats.slice(0, 3).map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('') + (o.noP ? '' : '<div class="p"><span>' + (o.pLabel || 'Valor p') + '</span><b>' + fp(o.p) + '</b></div>');
-    var v = $('verdict'); v.textContent = o.verdict; v.classList.toggle('ns', o.weak !== undefined ? !!o.weak : o.p >= .05);
-    $('read').innerHTML = o.read || o.three.map(function (q) { return '<strong>' + esc(q[0]) + '</strong>: ' + esc(q[1]); }).join(' ');
-    $('three').innerHTML = o.three.map(function (q) { return '<div><b>' + esc(q[0]) + '</b>' + esc(q[1]) + '</div>'; }).join('');
-    $('threeWrap').style.display = '';
+    var cells = complementCells(o);
+    $('stat').innerHTML = cells.map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('');
+    $('stat').hidden = !cells.length;
+    // Una estimación descriptiva no tiene decisión de contraste: su «veredicto» repetiría la cifra de la tarjeta.
+    var v = $('verdict'); v.hidden = !!(o.noP && o.head); v.innerHTML = '<b>Decisión</b> ' + esc(o.verdict); v.classList.toggle('ns', o.weak !== undefined ? !!o.weak : o.p >= .05);
+    var steps = o.three.filter(function (q) { return q[0] !== o.leadKey; });
+    $('read').innerHTML = st.mode === 'auto' || st.mode === 'manual' ? '' : (o.read || '');
+    $('three').innerHTML = steps.map(function (q) { return '<div><b>' + esc(q[0]) + '</b>' + esc(q[1]) + '</div>'; }).join('');
+    $('threeWrap').style.display = steps.length || $('read').innerHTML ? '' : 'none';
     $('post').innerHTML = descriptivePost(o) + (o.post || '');
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);

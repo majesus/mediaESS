@@ -51,7 +51,7 @@
   function chipsFor(o) {
     var ess = st.meta.ess, n = '';
     if (ess && st.full && st.full.byK.cntry) { var cs = codesNow(), all = A.ctyAll(); n = cs.length === all.length ? all.length + ' países' : cs.length <= 3 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países'; }
-    var dis = st.mode === 'cty' || (st.mode === 'reg' && st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar';
+    var dis = o.dsg || st.mode === 'cty' || (st.mode === 'reg' && st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar';
     return [['Población', ess ? 'Residentes 15+ · ' + (n || 'ESS11') : 'Filas del archivo'], ['Muestra', 'n = ' + f(o.n, 0) + (st.mode === 'clu' && st.sel.unit === 'cty' ? ' países' : ess ? ' personas' : ' filas')], ['Estimación', dis]];
   }
   function fichaFor(o) {
@@ -59,8 +59,8 @@
     var base = [['Población', popText()], ['Análisis', plain(o.test) + (o.why ? ' · ' + plain(o.why) : '')]];
     var v = varsText(); if (v) base.push(['Variables', v]);
     base.push(['Muestra', (st.mode === 'clu' && st.sel.unit === 'cty' ? 'n = ' + f(o.n, 0) + ' países' : 'n = ' + f(o.n, 0) + (st.meta.ess ? ' personas entrevistadas' : ' filas')) + (scopeText() ? ' · ' + scopeText() : '')]);
-    base.push(['Ponderación y diseño', st.mode === 'cty' || (st.mode==='reg'&&st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
-    if (st.mode !== 'clu' && st.mode !== 'reg') base.push(['Valores perdidos', st.mode === 'cty' ? 'Se excluyen las filas con Y perdida; siguen definiendo estratos y conglomerados' : 'Casos completos en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + ')']);
+    base.push(['Ponderación y diseño', o.dsg || st.mode === 'cty' || (st.mode==='reg'&&st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
+    if (st.mode !== 'clu' && st.mode !== 'reg') base.push(['Valores perdidos', st.mode === 'cty' ? 'Se excluyen las filas con Y perdida; siguen definiendo estratos y conglomerados' : o.dsg ? 'Respuestas válidas en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + '); las demás filas siguen definiendo estratos y conglomerados (estimación por dominio)' : 'Casos completos en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + ')']);
     base.push(['Datos', dataText()]);
     base.forEach(function (r) { map[r[0]] = rows.length; rows.push(r); });
     extra.forEach(function (r) { if (map[r[0]] !== undefined) rows[map[r[0]]] = r; else { map[r[0]] = rows.length; rows.push(r); } });
@@ -68,7 +68,9 @@
     return rows.map(function (r) { return [r[0], plain(r[1])]; });
   }
   function resultsFor(o) {
-    var k = o.key && o.key.length ? o.key : [o.verdict].concat((o.three || []).map(function (q) { return q[0] + ': ' + q[1]; }));
+    var k = o.key && o.key.length ? o.key.slice() : [o.verdict].concat((o.three || []).map(function (q) { return q[0] + ': ' + q[1]; }));
+    var t = A.editorialTitle ? A.editorialTitle(o) : '';
+    if (t) k[0] = t; // el titular redactado sustituye al veredicto formal, que ya figura en el contraste aplicado
     return k.map(plain).filter(Boolean).slice(0, 4);
   }
   function tweetFor(o, fig) {
@@ -85,16 +87,15 @@
     var signature = JSON.stringify(recipe);
     if (!searches.has(signature)) searches.set(signature, {recipe:recipe, time:new Date().toISOString()});
     o.recipe = recipe;
-    if (o.exploratory) { cur = null; $('figx').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; return; }
+    if (o.exploratory) { cur = null; $('figxWrap').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; return; }
     var fig = { title: plain(o.cap || o.test).replace(/^La inmigración mejora el país/i, 'Opinión sobre si la inmigración mejora el país'), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o), chips: chipsFor(o), scope: scope };
     fig.tweet = tweetFor(o, fig); fig.o = o; cur = fig;
     $('fxres').innerHTML = fig.results.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     $('fxfic').innerHTML = fig.ficha.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
-    $('figx').style.display = ''; document.querySelector('.fx-act').style.display = '';
+    $('figxWrap').style.display = ''; document.querySelector('.fx-act').style.display = '';
   }
   EXT.after.push(render);
-  EXT.reset.push(function () { cur = null; $('chart-scope').textContent = $('result-scope').textContent = ''; $('figx').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; });
-  $('ficheDetails').open = window.matchMedia('(min-width: 861px)').matches;
+  EXT.reset.push(function () { cur = null; $('chart-scope').textContent = $('result-scope').textContent = ''; $('figxWrap').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; });
 
   // ---------------------------------------------------------------- composición de la imagen
   function wrap(text, px, size, bold) {
