@@ -11,7 +11,7 @@
 3. Distinga evidencia estadística de relevancia práctica: un valor p pequeño no implica una diferencia importante, y un resultado no significativo no prueba igualdad.
 4. Consulte las comparaciones ajustadas y la ficha técnica. Descargue la imagen editorial con fuente y ámbito y conserve la ficha reproducible completa junto al artículo.
 
-**Cómo contarlo:** el botón de la tarjeta principal (o al pie del resultado en Inferencia avanzada y Schwartz) abre un modal con titular, texto divulgativo, redacción académica y límites de interpretación. Las frases se construyen mediante reglas deterministas a partir de las estimaciones actuales; cada texto puede copiarse por separado. Es un borrador editorial, no una certificación de la conclusión: conserve la ficha técnica y compruebe fuente, universo, hipótesis y multiplicidad antes de publicar.
+**Cómo contarlo:** el botón de la tarjeta principal (o al pie del resultado en Inferencia avanzada y Schwartz) abre un modal con titular, texto divulgativo, redacción académica y límites de interpretación. Las frases se construyen mediante reglas deterministas a partir de las estimaciones actuales; cada texto puede copiarse por separado. El titular comunica una estimación, una dirección o la falta de evidencia: solo identifica grupos concretos cuando el contraste correspondiente lo respalda, y selecciona por magnitud entre pares con ajuste de multiplicidad. En métodos clásicos limita expresamente el titular a los datos observados. Es un borrador editorial, no una certificación de la conclusión: conserve la ficha técnica y compruebe fuente, universo, hipótesis y multiplicidad antes de publicar.
 
 ### Integridad académica y editorial
 
