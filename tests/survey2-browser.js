@@ -21,6 +21,10 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
     assert.equal(await page.locator('#ficheDetails').getAttribute('open'),null);
+    await page.locator('#headline .contarlo-btn').click();
+    const titular=await page.locator('.editorial-copy section').nth(0).locator('p').textContent();
+    assert.equal(titular,'Entre los encuestados de España, las personas de 15 a 29 años se identifican más con la búsqueda de diversión y placer que las de 75 años o más');
+    await page.keyboard.press('Escape');
     await page.locator('#mtabs button[data-i="4"]').click();
     const an=await page.evaluate(()=>window.__mediaESS.result);
     assert(an.exploratory&&an.noP&&Number.isFinite(an.editorialInference.p));
