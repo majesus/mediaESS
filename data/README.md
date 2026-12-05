@@ -33,7 +33,7 @@ Codificación UTF-8, separador coma y punto decimal. En `ess11_europa.csv` el va
 
 ```r
 library(survey)
-options(survey.lonely.psu = "remove")
+options(survey.lonely.psu = "fail")
 datos <- read.csv("data/ess11_europa.csv", na.strings = c("", "NA"))
 des <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)
 svyby(~likrisk, ~cntry, des, svymean, na.rm = TRUE)

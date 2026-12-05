@@ -34,12 +34,13 @@ def clustvar_cov(X, w, e, strata, psu):
     """Matriz de covarianzas de diseño del WLS (linealización de Taylor; estratos de un solo conglomerado omitidos)."""
     A = (X * w[:, None]).T @ X; Ai = np.linalg.inv(A); U = X * (w * e)[:, None]
     t = pd.DataFrame(U); t['h'] = strata; t['c'] = psu
-    tot = t.groupby(['h', 'c']).sum().reset_index(); M = np.zeros((X.shape[1], X.shape[1]))
+    obs = t.groupby(['h', 'c']).size(); full = D[['stratum', 'psu']].drop_duplicates().rename(columns={'stratum': 'h', 'psu': 'c'})
+    tot = full.merge(t.groupby(['h', 'c']).sum().reset_index(), on=['h', 'c'], how='left').fillna(0.0); M = np.zeros((X.shape[1], X.shape[1]))
     for h, g in tot.groupby('h'):
         n = len(g)
         if n < 2: continue
         Z = g.drop(columns=['h', 'c']).to_numpy(); Z = Z - Z.mean(0); M += n / (n - 1) * Z.T @ Z
-    return Ai @ M @ Ai, tot.groupby('h').size().pipe(lambda s: (int(s.sum()), int(len(s))))
+    return Ai @ M @ Ai, (int(len(obs)), int(obs.reset_index().h.nunique()))
 
 def run(sc):
     sel, eff, lev = sc['sel'], sc['eff'], sc['levels']; xs = sel['xs']; focal = eff['focal']; form = eff['form']; modk = sel['mod'] if sel['mod'] else ''

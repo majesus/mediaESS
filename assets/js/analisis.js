@@ -540,7 +540,6 @@
     if (s.model === 'pois' && res.pearsonDisp > 1.5) warns.push('sobredispersión (φ = ' + f(res.pearsonDisp, 1) + '): se usan errores cuasi-Poisson, más amplios que los de Poisson');
     if (!design && st.ctys.length !== 1 && !useFE && st.ds.byK.cntry) warns.push('muestra conjunta de varios países sin efectos fijos: las diferencias entre países pueden confundirse con los predictores');
     if (!design && A.hasDesign()) warns.push('sin ponderar: el modelo describe la muestra y no la población; marque «Con diseño muestral» para estimar con anweight, psu y stratum');
-    if (design && res.dinfo && res.dinfo.lonely) warns.push(res.dinfo.lonely + ' estratos con un solo conglomerado: inferencia no estimable');
     if (s.model === 'logit') warns.push('AUC, exactitud y prevalencia se calculan sobre la muestra de ajuste (ponderada si procede); no validan predicción fuera de muestra');
     if (s.model === 'ord') warns.push('supuesto de odds proporcionales no verificado; uso exploratorio');
     var sizeTxt = s.model === 'lm' ? 'R² = ' + f(res.r2, 3) + ' (ajustado ' + f(res.r2adj, 3) + '): los predictores explican el ' + f(res.r2 * 100, 1) + ' % de la varianza de «' + cy.l + '».' : s.model === 'logit' ? 'AUC aparente (entrenamiento) = ' + f(res.auc, 3) + ' (0,5 = azar; 1 = discriminación perfecta); pseudo-R² de McFadden = ' + f(res.mcfadden, 3) + '; acierto con corte 0,5 = ' + f(res.accuracy * 100, 1) + ' % frente a ' + f(Math.max(res.prevalence, 1 - res.prevalence) * 100, 1) + ' % de la clase mayoritaria.' : 'Pseudo-R² = ' + f(res.mcfadden, 3) + '.';
