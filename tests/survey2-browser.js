@@ -28,7 +28,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.locator('#mtabs button[data-i="4"]').click();
     const an=await page.evaluate(()=>window.__mediaESS.result);
     assert(an.dsg&&!an.exploratory&&!an.noP&&an.editorialInference.design&&Number.isFinite(an.editorialInference.p));
-    assert.equal(await page.locator('.descriptives').evaluate(el=>getComputedStyle(el).borderBottomWidth),'1px');
+    assert.equal(await page.locator('.descriptives').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
     await page.locator('#headline .contarlo-btn').click();
     const divulgativo=await page.locator('.editorial-copy section').nth(1).textContent();
     assert(divulgativo.includes(an.editorialInference.p<.05?'Se observan diferencias estadísticamente significativas':'no detecta diferencias estadísticamente significativas'));
