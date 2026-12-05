@@ -11,6 +11,8 @@
 3. Distinga evidencia estadística de relevancia práctica: un valor p pequeño no implica una diferencia importante, y un resultado no significativo no prueba igualdad.
 4. Consulte las comparaciones ajustadas y la ficha técnica. Descargue la imagen editorial con fuente y ámbito y conserve la ficha reproducible completa junto al artículo.
 
+**Cómo contarlo:** el botón de la tarjeta principal (o al pie del resultado en Inferencia avanzada y Schwartz) abre un modal con titular, texto divulgativo, redacción académica y límites de interpretación. Las frases se construyen mediante reglas deterministas a partir de las estimaciones actuales; cada texto puede copiarse por separado. Es un borrador editorial, no una certificación de la conclusión: conserve la ficha técnica y compruebe fuente, universo, hipótesis y multiplicidad antes de publicar.
+
 ### Integridad académica y editorial
 
 La herramienta facilita la exploración, no certifica conclusiones ni sustituye la revisión estadística. Declare todas las decisiones de selección y recodificación; evite buscar únicamente resultados favorables; identifique análisis exploratorios y valide hipótesis en datos independientes. No interprete asociaciones como causas ni generalice a otros grupos, periodos o países. Los intervalos no capturan errores de medición, falta de equivalencia cultural, cobertura o sesgos de no respuesta. Una clasificación puntual no establece por sí sola el orden de las poblaciones. Consulte la pregunta original, el cuestionario, el diseño y las condiciones de uso antes de publicar, especialmente en medios comerciales.

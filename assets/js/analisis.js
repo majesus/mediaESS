@@ -454,6 +454,7 @@
       if (jNL) testTxt += 'no linealidad: ' + tst(jNL.w);
       if (jInt) testTxt += (testTxt ? ' · ' : '') + 'interacción: ' + tst(jInt.w);
     }
+    var editorialContrasts=[];
     if (view === 'effect') {
       var cr = isFinite(res.df) ? S.qt(.975, res.df) : 1.959963984540054, bm = cols.map(function (c) { return colMean(c); }), isOrd = s.model === 'ord';
       var bet = isOrd ? res.coef.map(function (c) { return c.b; }) : bAll, ordPar = isOrd ? res.thresholds.map(function (c) { return c.b; }).concat(bet) : null, Lg = function (x) { return 1 / (1 + Math.exp(-x)); };
@@ -492,6 +493,7 @@
           var pre = 'Entre el percentil 10 (' + f(x10, 1) + ') y el 90 (' + f(x90, 1) + ') de «' + F.label + '»: ', items = [];
           grp.forEach(function (g) {
             var c = contrast(rowAt(x10, g.v), rowAt(x90, g.v)), p1 = pred(x10, g.v), p2 = pred(x90, g.v), gl = g.label ? 'en «' + g.label + '», ' : '', ci = function (u, v) { return 'IC 95 % ' + f(u, 2) + ' a ' + f(v, 2); };
+            editorialContrasts.push({from:x10,to:x90,group:g.label,eta:c.eta,lo:c.lo,hi:c.hi});
             if (s.model === 'lm') items.push(gl + (g.label ? '' : '«' + cy.l + '» ') + 'presenta una diferencia prevista de ' + f(c.eta, 2) + ' (' + ci(c.lo, c.hi) + ')'+(c.lo<=0&&c.hi>=0?' · compatible con ausencia de diferencia':''));
             else if (s.model === 'logit') items.push(gl + 'la probabilidad prevista pasa de ' + f(p1.m * 100, 1) + ' % a ' + f(p2.m * 100, 1) + ' % (OR = ' + f(Math.exp(c.eta), 2) + '; ' + ci(Math.exp(c.lo), Math.exp(c.hi)) + ')');
             else if (s.model === 'pois') items.push(gl + 'el recuento esperado pasa de ' + f(p1.m, 2) + ' a ' + f(p2.m, 2) + ' (IRR = ' + f(Math.exp(c.eta), 2) + '; ' + ci(Math.exp(c.lo), Math.exp(c.hi)) + ')');
@@ -553,6 +555,7 @@
     if (testTxt) o.ficha.push(['Contrastes de forma', testTxt]);
     o.ficha.push(['Contraste por variable', 'Wald conjunto ' + (isFinite(res.df) && s.model !== 'ord' ? 'F (gl del ' + (design ? 'diseño' : 'modelo') + ')' : 'χ²') + '; no depende de la referencia'], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]);
     o.key = [o.verdict, sizeTxt].concat(E && testTxt ? [testTxt.charAt(0).toUpperCase() + testTxt.slice(1)] : [], E && effSent.length ? [effSent.join('; ')] : [], E ? [] : sentences.slice(0, 2));
+    o.editorial={model:s.model,focal:F.label||'',form:form,moderator:modK?M.label:'',predictors:xs.map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),controls:xs.filter(k=>k!==F.k).map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),contrasts:editorialContrasts};
     o.head={big:s.model==='lm'?f(res.r2adj*100,1)+' %':o.stats[0][1],small:s.model==='lm'?'R² ajustado · ajuste descriptivo del modelo':o.stats[0][0],body:gp<.05?'El modelo presenta evidencia global; eso no implica que todos los predictores sean relevantes.':'Evidencia global insuficiente.',fine:(effSent.length?effSent.join('; ')+'. ':'')+'Asociaciones ajustadas, no causales; el ajuste no acredita capacidad predictiva fuera de la muestra.',chips:['Casos completos: '+f(nU/n0*100,1)+' %']};
     o.vars = [s.y].concat(xs);
     // código R

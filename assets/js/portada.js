@@ -146,6 +146,11 @@
     var universe=st.meta.ess?'Personas de 15 o más años residentes en hogares privados '+(names?'de '+names:'de los países de la ESS')+' · ESS11 (2023–24).'+(o.exploratory?' Población objetivo; el análisis solo describe la muestra.':' Estimación sobre respuestas válidas; no es un recuento poblacional.'):'Archivo importado: universo no documentado; no extrapolar las cifras.';
     h.className = 'headline';
     h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big'+(ns||o.exploratory?' caution':'')+'">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div><p class="universe"><strong>Universo:</strong> '+esc(universe)+'</p>';
+    h.insertAdjacentHTML('beforeend','<div class="editorial-action"><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div>');
+    h.querySelector('.contarlo-btn').addEventListener('click',function(){
+      var s=st.sel, label=k=>st.ds.byK[k]?st.ds.byK[k].l:'', c={mode:st.mode,ess:!!st.meta.ess,y:label(s.y||s.v),x:label(s.x||s.a),countries:names,count:st.ctys.length,gap:!!s.gx,cat:!!(st.ds.byK[s.y]&&st.ds.byK[s.y].type==='cat'),a:s.ga,b:s.gb,level:s.lv,scope:universe,source:st.meta.ess?'Fuente: ESS11, ed. 4.2 (2023–24), DOI 10.21338/ess11e04_2; elaboración mediaESS.':'Fuente: archivo importado '+st.meta.name+'; procedencia y universo por verificar.'};
+      window.MediaESSContarlo.open(A,window.MediaESSContarlo.main(o,c));
+    });
     h.hidden = false;
   }
   function refresh() {

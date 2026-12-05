@@ -57,6 +57,12 @@
       const single=results.length===1&&!results[0].error?bars(results[0]):'';
       out.innerHTML='<h3>Perfil '+(centered?'centrado':'bruto')+' · '+results.length+' dominios</h3>'+single+table(['Ronda','Edición','País','Valor','Media','IC 95%','n válido/elegible','n Kish','Diseño'],rows)+'<p class="hint">IC individuales, no simultáneos. n Kish refleja dispersión de pesos, no el efecto de conglomeración. Comparación exploratoria; no inferir diferencias por simple solapamiento de intervalos. Los ítems no aplicables y no respondidos se excluyen y reducen la cobertura. Nunca se mezclan ediciones ni se estiman PSU ausentes.</p>';
       last={files,round,country,centered,filter,scoring:'7-x; complete21; raw or MRAT-centered',weights:'anweight',source:'user-supplied local ESS CSV',results};$('pvq-json').disabled=false;
+      if(results.some(r=>!r.error)){
+        const scope='Dominios importados de '+[...new Set(results.map(r=>A.CNAME(r.country)))].join(', ')+'; rondas '+[...new Set(results.map(r=>r.round))].join(', ')+'; subpoblación: '+({all:'todos los casos elegibles',m:'hombres',f:'mujeres',young:'15–29 años',older:'60–74 años'}[filter])+'; universo y edición oficial por verificar';
+        const context={scope,source:'Fuente: archivos ESS importados por el usuario ('+files.join(', ')+'); verificar DOI y edición de cada ronda; elaboración mediaESS.',name:A.CNAME};
+        out.insertAdjacentHTML('beforeend','<div class="editorial-special"><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div>');
+        out.querySelector('.contarlo-btn').addEventListener('click',()=>window.MediaESSContarlo.open(A,window.MediaESSContarlo.pvq(results,context,centered)));
+      }
     }catch(e){out.textContent=e.message;}
   }
   ctl.addEventListener('change',()=>{last=null;out.textContent='';$('pvq-json').disabled=true;});
