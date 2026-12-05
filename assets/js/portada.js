@@ -86,7 +86,7 @@
     return D;
   }
   function okP(p) {
-    var F = st.full; if (!F) return false;
+    var F = st.full; if (!F||!st.meta.ess) return false;
     var s = p.sel, B = F.byK, good = true;
     ['x', 'y', 'a', 'b', 'v', 'gx'].forEach(function (k) { if (s[k] && !B[s[k]]) good = false; });
     (s.xs || []).concat(s.vars || []).forEach(function (k) { if (!B[k]) good = false; });
@@ -99,7 +99,7 @@
     return true;
   }
   function build() {
-    cache = CARDS.map(function (c) { return st.full && st.full.byK.anweight && st.full.byK.stratum ? compute(c) : null; });
+    cache = CARDS.map(function (c) { return st.meta.ess && st.full && st.full.byK.anweight && st.full.byK.stratum ? compute(c) : null; });
     var D = defs(); PROPS = {};
     Object.keys(D).forEach(function (k) { PROPS[k] = D[k].filter(function (p) { return okP(p) && (p.ci === undefined || cache[p.ci]); }); });
     lastKey = null; render();

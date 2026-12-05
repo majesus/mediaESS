@@ -16,6 +16,7 @@
     nav.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', String(i === cur)); b.disabled = i === 7 && !!(cty && cty.disabled); });
     document.querySelector('main.layout').hidden = !!special;
     document.querySelector('.toolbar').hidden = special === 'schwartz';
+    $('variable-types').hidden = special === 'schwartz' || st.meta.id !== 'up';
     $('survey2').hidden = special !== 'survey2'; $('schwartz').hidden = special !== 'schwartz';
   }
   nav.addEventListener('click', function (e) {

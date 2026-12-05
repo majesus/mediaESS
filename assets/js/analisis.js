@@ -236,14 +236,14 @@
     var numeric = col.type === 'num' && col.nuniq > 2, bin = col.nuniq === 2 || col.type === 'cat';
     if (m === 'lm') return numeric ? '' : 'Y debe ser numérica';
     if (m === 'logit') return bin ? '' : 'Y numérica: use lineal u ordinal (o una categoría)';
-    if (m === 'pois') return numeric && isInt(col) && Math.min.apply(null, col.v.filter(function (x) { return x !== null; })) >= 0 ? '' : 'Y debe ser un conteo (entero ≥ 0)';
+    if (m === 'pois') return numeric && col.measure==='quantitative' && isInt(col) && Math.min.apply(null, col.v.filter(function (x) { return x !== null; })) >= 0 ? '' : 'Y debe ser un conteo (entero ≥ 0, no código ordinal)';
     if (m === 'ord') return numeric && isInt(col) && col.nuniq <= 11 ? '' : 'Y debe ser entera con ≤ 11 niveles (p. ej. 0–10)';
     return '';
   }
   function bestModel(col) { return !modelOk(col, 'lm') ? 'lm' : 'logit'; }
   function regBan(s) { return function (k) { if (k === s.y) return 'es la variable Y'; var w = A.overlap(k, s.y); return w && k !== s.y ? w : ''; }; }
   EXT.defaults.reg = function () {
-    var Y = regY().map(function (c) { return c.k; }), y = Y.indexOf('imwbcnt') >= 0 ? 'imwbcnt' : Y[0], xs = ['sexo', 'edad', 'estudios', 'ingresos'].filter(function (k) { return colOf(k) && k !== y; });
+    var Y = regY().map(function (c) { return c.k; }), y = Y.indexOf('imwbcnt') >= 0 ? 'imwbcnt' : Y[0], xs = ['sexo', 'edad', 'estudios', 'ingresos'].filter(function (k) { return colOf(k) && !colOf(k).hidden && k !== y; });
     if (!xs.length) xs = st.ds.cols.filter(function (c) { return !c.hidden && c.k !== y && c.k !== 'cntry' && c.nuniq >= 2; }).slice(0, 3).map(function (c) { return c.k; });
     return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: A.hasDesign(), view: 'effect', focal: '', form: 'lin', knots: '', mod: '' };
   };

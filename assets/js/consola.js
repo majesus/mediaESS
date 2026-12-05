@@ -51,19 +51,18 @@
     return { rows: rows, delim: delim };
   }
   var NA = { '': 1, 'NA': 1, 'N/A': 1, 'NaN': 1, 'nan': 1, 'null': 1, '.': 1, '-': 1 };
-  function buildDataset(parsed, dic, name) {
+  function buildDataset(parsed, dic, name, declared) {
     var rows = parsed.rows, head = rows[0].map(function (h) { return h.trim(); }), n = rows.length - 1, decComma = parsed.delim !== ',';
-    var dmap = {}; if (dic) dic.variables.forEach(function (v) { dmap[v.k] = v; });
+    var dmap = Object.create(null); if (dic) dic.variables.forEach(function (v) { dmap[v.k] = v; });
     var cols = [];
     head.forEach(function (h, j) {
       var raw = [], numOk = 0, nn = 0, i;
       for (i = 1; i <= n; i++) { var s = (rows[i][j] === undefined ? '' : rows[i][j]).trim(); if (NA[s]) raw.push(null); else { raw.push(s); nn++; if (/^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) numOk++; } }
-      var d = dmap[h] || {}, isNum = d.type ? d.type === 'num' : (nn > 0 && numOk / nn >= 0.95);
-      var col = { k: h, l: d.l || h, type: isNum ? 'num' : 'cat', unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden: d.type === 'id' || !!d.role, role: d.role, g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
-      if (isNum) col.v = raw.map(function (s) { if (s === null) return null; var x = parseFloat(decComma ? s.replace(',', '.') : s.replace(',', '.')); return isFinite(x) ? x : null; });
+      var d = dmap[h] || {}, numeric=nn>0&&numOk===nn, m=S.measurementType(h,d,numeric,declared&&declared[h]);
+      var col = { k: h, l: d.l || h, type: m.type, measure: m.measure, numericCandidate:numeric, locked:m.locked, unit: d.unit, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden:m.hidden, role:m.role, g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
+      if (m.type==='num') col.v = raw.map(function (s) { if (s === null) return null; var x = Number(s.replace(',', '.')); return Number.isFinite(x) ? x : null; });
       else col.v = raw;
       var u = {}; col.v.forEach(function (x) { if (x !== null) u[x] = 1; }); col.nuniq = Object.keys(u).length;
-      if (!d.type && h.toLowerCase() === 'id' && isNum && col.nuniq === n) col.hidden = true;
       cols.push(col);
     });
     return { name: name, n: n, hasObs: !!(dic && dic.observable), dic: dic, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
@@ -72,12 +71,13 @@
   // ------------------------------------------------------------------ factores
   var cache = {};
   function factorOf(col) {
+    if(!col)return {codes:[],levels:[],binned:false};
     if (cache[col.k]) return cache[col.k];
     var codes = [], levels, binned = false, code = null, m = {}, i;
     if (col.type === 'cat') {
       var present = {}; col.v.forEach(function (x) { if (x !== null) present[x] = 1; });
       levels = (col.dicLevels || []).filter(function (l) { return present[l]; });
-      Object.keys(present).sort(function (a, b) { return a.localeCompare(b, 'en'); }).forEach(function (l) { if (levels.indexOf(l) < 0) levels.push(l); });
+      Object.keys(present).sort(function (a, b) { return col.measure==='ordinal'&&col.numericCandidate?Number(a)-Number(b):a.localeCompare(b, 'en'); }).forEach(function (l) { if (levels.indexOf(l) < 0) levels.push(l); });
       levels.forEach(function (l, j) { m[l] = j; });
       codes = col.v.map(function (x) { return x === null ? null : m[x]; });
     } else if (col.cut && col.cutLabels) {
@@ -141,7 +141,7 @@
     $('file').addEventListener('change', function (e) {
       var fl = e.target.files[0]; if (!fl) return;
       var rd = new FileReader();
-      rd.onload = function () { useDataset(buildDataset(parseCSV(rd.result), null, fl.name), { id: 'up', name: fl.name, src: 'Archivo cargado por el usuario (' + esc(fl.name) + '); no se envía a ningún servidor.', def: {} }, rd.result, fl.name); };
+      rd.onload = function () { var types=Object.create(null);useDataset(buildDataset(parseCSV(rd.result), null, fl.name,types), { id: 'up', name: fl.name, src: 'Archivo cargado por el usuario (' + esc(fl.name) + '); no se envía a ningún servidor.', def: {},measureTypes:types }, rd.result, fl.name); };
       rd.readAsText(fl, 'utf-8');
     });
     $('copy').addEventListener('click', function () {
@@ -149,11 +149,12 @@
       function ok() { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1400); }
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () {}); else { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (x) {} document.body.removeChild(ta); }
     });
+    $('variable-types').addEventListener('change',function(e){var k=e.target.dataset.measure;if(!k||st.meta.id!=='up')return;var meta=st.meta, text=st.full.text;meta.measureTypes[k]=e.target.value;useDataset(buildDataset(parseCSV(text),null,meta.name,meta.measureTypes),meta,text,meta.name);});
     loadBuiltin(DATASETS[0]);
   }
   function loadBuiltin(meta) {
     $('msg').innerHTML = '';
-    Promise.all([fetch(meta.csv).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }), fetch(meta.dic).then(function (r) { return r.ok ? r.json() : null; })])
+    Promise.all([fetch(meta.csv).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }), fetch(meta.dic).then(function (r) { if(!r.ok)throw new Error('Diccionario no disponible: '+r.status);return r.json(); })])
       .then(function (a) { useDataset(buildDataset(parseCSV(a[0]), a[1], meta.name), meta, a[0], meta.csv.split('/').pop(), meta.csv); })
       .catch(function (e) {
         $('msg').innerHTML = '<div class="err">No se pudo cargar <code>' + esc(meta.csv) + '</code> (' + esc(e.message) + '). Si abrió el archivo con doble clic (<code>file://</code>), sirva la carpeta con <code>python -m http.server</code> o utilice «Subir mi CSV».</div>';
@@ -256,9 +257,15 @@
     var dl = $('dl'); if (href) dl.setAttribute('href', href); else { st.blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); dl.setAttribute('href', st.blobUrl); }
     dl.setAttribute('download', fname_ || 'datos.csv');
     $('src').innerHTML = meta.src;
+    renderVariableTypes();
     // La carga de datos no cambia de módulo: el modo inicial es Asistente.
     applyCountry(); st.saved = {}; setDefaults(); renderAll();
     EXT.onData.forEach(function (fn) { fn(); });
+  }
+  function renderVariableTypes(){var host=$('variable-types'), imported=st.meta.id==='up';host.hidden=!imported;if(!imported){$('variable-type-list').innerHTML='';return;}if(st.full.cols.some(c=>c.measure==='unknown'))host.open=true;
+    var labels={unknown:'Sin declarar · excluida de análisis',quantitative:'Cuantitativa (distancias con sentido)',ordinal:'Ordinal (códigos numéricos ordenados)',nominal:'Categórica nominal',id:'Identificador · excluir'};
+    $('variable-type-list').innerHTML=st.full.cols.map(function(c){if(c.locked)return '<div class="variable-type"><span>'+esc(c.l)+'</span><span class="hint">'+(c.measure==='id'?'Identificador · excluido':c.measure==='design'?'Variable técnica · excluida':'Categoría documentada')+'</span></div>';
+      var choices=c.numericCandidate?['unknown','quantitative','ordinal','nominal','id']:['nominal','id'];return '<label class="variable-type"><span>'+esc(c.l)+'</span><select data-measure="'+esc(c.k)+'">'+choices.map(function(t){return '<option value="'+t+'"'+(t===c.measure?' selected':'')+'>'+labels[t]+'</option>';}).join('')+'</select></label>';}).join('');
   }
   function renderPreview() {
     var ds = st.ds, cols = ds.cols, k = Math.min(ds.n, 25), h = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c.k) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -1117,13 +1124,22 @@
   function descriptivePost(o) {
     var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];
     var weighted=st.mode==='cty'||(st.mode==='reg'&&s.design&&s.model!=='ord'&&hasDesign())||(st.mode==='clu'&&s.unit==='cty'&&hasDesign());
-    var w=weighted?st.ds.byK.anweight.v:Array(st.ds.n).fill(1), seen=new Set(), blocks=[];
+    var w=weighted?st.ds.byK.anweight.v:Array(st.ds.n).fill(1), seen=new Set(), blocks=[], usedMetric=false,usedOrdinal=false;
     keys.forEach(function(k){var c=st.ds.byK[k];if(!c||seen.has(k)||c.hidden)return;seen.add(k);
-      var d=S.weightedDistribution(c.v,w), num=c.type==='num'?S.weightedSummary(c.v,w):null;
-      var rows=num?[['Media',f(num.mean,2)],['Mediana',f(num.med,2)],['Desviación típica',f(num.sd,2)],['Q1 / Q3',f(num.q1,2)+' / '+f(num.q3,2)],['Mín. / máx.',f(num.min,2)+' / '+f(num.max,2)]]:d.levels.sort(function(a,b){return b.prop-a.prop;}).map(function(r){return [String(r.value),f(r.n,0)+' · '+f(100*r.prop,1)+' %'];});
-      blocks.push('<div class="descriptive-variable"><b>'+esc(c.l)+' <small>('+esc(k)+')</small></b><p class="hint">'+f(d.n,0)+' válidos · '+f(st.ds.n-d.n,0)+' sin valor válido o peso</p><dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl></div>');
+      if(!['quantitative','scale','ordinal','nominal'].includes(c.measure))return;
+      var d=S.weightedDistribution(c.v,w), metric=c.measure==='quantitative'||c.measure==='scale', num=metric?S.weightedSummary(c.v,w):null, ord=c.measure==='ordinal'?S.ordinalSummary(d.levels,c.dicLevels):null, rows=[],note='';
+      usedMetric=usedMetric||metric;usedOrdinal=usedOrdinal||c.measure==='ordinal';
+      if(metric){note=c.measure==='scale'?'Índice compuesto: resumen métrico aproximado.':'Variable cuantitativa'+(c.unit?' ('+c.unit+')':'')+'.';
+        if(num){if(num.n===1||num.min===num.max)rows=[['Valor observado',f(num.min,2)]];else rows=[['Media',f(num.mean,2)],['Mediana',f(num.med,2)],['Desviación típica',f(num.sd,2)],['MAD · desviación absoluta mediana',f(num.mad,2)],['Q1 / Q3',f(num.q1,2)+' / '+f(num.q3,2)],['RIC · rango intercuartílico',f(num.iqr,2)],['Mín. / máx.',f(num.min,2)+' / '+f(num.max,2)]];if(num.n>1&&num.mad===0&&num.min!==num.max)note+=' MAD = 0 puede reflejar concentración o empates, no ausencia de variabilidad.';}
+      }else{note=c.measure==='ordinal'?'Categorías ordenadas: no se presupone igualdad de distancias.':'Categorías sin distancias numéricas interpretables.';
+        if(ord){rows.push(['Mediana (categoría)',String(ord.med)],['Q1 / Q3 (categorías)',String(ord.q1)+' / '+String(ord.q3)]);}
+        var levels=ord?ord.levels:d.levels.slice().sort(function(a,b){return b.prop-a.prop;});
+        if(levels.length>30){levels=levels.slice().sort((a,b)=>b.prop-a.prop).slice(0,30);note+=' Se muestran las 30 categorías más frecuentes de '+d.levels.length+'.';}
+        rows=rows.concat(levels.map(function(r){return [String(r.value),f(r.n,0)+' · '+f(100*r.prop,1)+' %'];}));
+      }
+      blocks.push('<div class="descriptive-variable"><b>'+esc(c.l)+' <small>('+esc(k)+')</small></b><p class="hint">'+f(d.n,0)+' válidos · '+f(st.ds.n-d.n,0)+' sin valor válido o peso. '+esc(note)+'</p>'+(rows.length?'<dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl>':'<p class="hint">Sin respuestas válidas.</p>')+'</div>');
     });
-    return blocks.length?'<details class="three-wrap descriptives"><summary>Estadísticos descriptivos</summary><p class="hint">Base: selección de países, respuestas válidas de cada variable por separado (no necesariamente los casos completos del modelo). '+(weighted?'Ponderación anweight; n sin ponderar.':'Sin ponderar.')+' DE de la distribución, no error típico; porcentajes sobre respuestas válidas; cuantiles por CDF empírica.</p>'+blocks.join('')+'</details>':'';
+    return blocks.length?'<details class="three-wrap descriptives"><summary>Estadísticos descriptivos</summary><p class="hint">Base: selección de países, respuestas válidas de cada variable por separado (no necesariamente los casos completos del modelo). '+(weighted?'Ponderación anweight; n sin ponderar.':'Sin ponderar.')+(usedMetric?' La DE describe dispersión, no incertidumbre de la media. MAD = mediana de |valor − mediana|, sin factor de normalización; RIC = Q3 − Q1.':'')+(usedMetric||usedOrdinal?' Medianas y cuartiles por distribución empírica.':'')+' Porcentajes sobre respuestas válidas.'+(usedOrdinal?' Las medias de códigos ordinales que aparezcan en modelos requieren asumir una escala aproximadamente métrica.':'')+'</p>'+blocks.join('')+'</details>':'';
   }
 
   function renderAll() {
