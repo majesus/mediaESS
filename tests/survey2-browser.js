@@ -38,6 +38,8 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(subset.n,6082);assert.equal(subset.codes,subset.n);assert.deepEqual(subset.levels.sort(),['ES','IT','PT']);assert(subset.aligned);for(const g of subset.groups)assert(Math.abs(g.mean-subset.means[g.label][0]/subset.means[g.label][1])<1e-10);
     const regSubset=await page.evaluate(()=>{const A=window.__ess,s={y:'stflife',xs:['edad'],model:'lm',std:true,fe:true,design:true,view:'forest',focal:'edad',form:'lin',mod:'',refs:{}};return A.calc.reg(s);});
     assert(!regSubset.error);assert(regSubset.post.includes('país: IT')&&regSubset.post.includes('país: PT'));assert(!regSubset.post.includes('país: BE'));assert(!regSubset.code.includes('scale(edad)'));assert(regSubset.code.includes('I((edad - ('));
+    // Referencias WLS independientes, numpy.linalg.lstsq sobre las mismas filas.
+    assert.match(regSubset.post,/país: IT<\/td><td class="r">-0,767/);assert.match(regSubset.post,/país: PT<\/td><td class="r">-0,935/);
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
     await page.locator('#mtabs button[data-i="7"]').click();
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');

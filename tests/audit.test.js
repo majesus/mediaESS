@@ -10,6 +10,8 @@ assert(noRegDf.error);
 const xs=Array.from({length:10},(_,i)=>[1,i]), ys=xs.map((r,i)=>i*.4+(i%3)*.7), ids=xs.map((_,i)=>i), str=ids.map(()=>1);
 const complete=ML.glm(ys,xs,{family:'gaussian',w:ids.map(()=>1),strata:str,psu:ids,fullStrata:Array(12).fill(1),fullPsu:Array.from({length:12},(_,i)=>i)});
 assert(!complete.error);assert.equal(complete.df,8);assert.equal(complete.dinfo.nPsu,10);
+const fs=require('node:fs'), path=require('node:path'), lines=fs.readFileSync(path.join(__dirname,'../data/ess11_europa.csv'),'utf8').trim().split(/\r?\n/), cols=lines.shift().split(','), col=k=>cols.indexOf(k), rows=lines.map(r=>r.split(','));
+for(const [cn,expected] of [['ES',370],['UA',181]]){const all=rows.filter(r=>r[col('cntry')]===cn),a=all.filter(r=>['fuma','edad','sexo','ingresos','anweight','stratum','psu'].every(k=>r[col(k)]!==''));const fit=ML.glm(a.map(r=>+(r[col('fuma')]==='Sí')),a.map(r=>[1,+r[col('edad')],+(r[col('sexo')]==='Mujer'),+(r[col('ingresos')]==='Medios'),+(r[col('ingresos')]==='Altos')]),{family:'binomial',quasi:true,w:a.map(r=>+r[col('anweight')]),strata:a.map(r=>r[col('stratum')]),psu:a.map(r=>r[col('psu')]),fullStrata:all.map(r=>r[col('stratum')]),fullPsu:all.map(r=>r[col('psu')])});assert(!fit.error);assert.equal(fit.df,expected,cn+' gl de referencia R survey de auditoría');}
 assert.throws(()=>S.svyMean([1,2,3,4],[1,1,1,1],[1,1,2,2],[1,2,3,3]),/una sola PSU/);
 const quasi = ML.glm([1,2,1,3,4,2], [[1,0],[1,1],[1,2],[1,3],[1,4],[1,5]], {family:'poisson', quasi:true});
 assert.equal(quasi.aic, undefined);
