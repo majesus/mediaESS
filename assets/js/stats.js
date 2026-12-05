@@ -408,6 +408,17 @@
     }
     return { n:n, missing:y.length-n, kish:sw2 ? sw*sw/sw2 : NaN, levels:Array.from(counts.values()).map(function (r) { return {value:r.value,n:r.n,prop:r.weight/sw}; }) };
   }
+  // Cuantiles de la distribución empírica ponderada (inversa de la CDF).
+  // DE descriptiva de la distribución, no error típico ni estimador insesgado.
+  function weightedSummary(y, w) {
+    var d = weightedDistribution(y.map(function(v){return typeof v === 'number' && isFinite(v) ? v : null;}), w);
+    var a = d.levels.sort(function(x,z){return x.value-z.value;});
+    if (!a.length) return null;
+    function q(p){var c=0; for(var i=0;i<a.length;i++){c+=a[i].prop;if(c+1e-12>=p)return a[i].value;}return a[a.length-1].value;}
+    var m=a.reduce(function(s,r){return s+r.value*r.prop;},0), q1=q(.25), q3=q(.75), iqr=q3-q1;
+    var inside=a.filter(function(r){return r.value>=q1-1.5*iqr && r.value<=q3+1.5*iqr;});
+    return {n:d.n,missing:d.missing,mean:m,sd:Math.sqrt(a.reduce(function(s,r){return s+r.prop*Math.pow(r.value-m,2);},0)),min:a[0].value,max:a[a.length-1].value,q1:q1,med:q(.5),q3:q3,low:inside[0].value,high:inside[inside.length-1].value,extremes:a.filter(function(r){return r.value<inside[0].value||r.value>inside[inside.length-1].value;}).map(function(r){return r.value;})};
+  }
   /** Diferencia de medias ponderadas entre dos dominios del mismo diseño (A − B), con su error típico de diseño. */
   function svyGap(y, w, h, c, g, conf) {
     conf = conf || 0.95;
@@ -438,7 +449,7 @@
   }
 
   return {
-    svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
+    svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, weightedSummary: weightedSummary, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,

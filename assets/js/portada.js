@@ -134,11 +134,18 @@
     var hd = o.head, ST = o.stats || [], q = ST[0];
     if (!hd) for (var pi = 0, PR = [/^proporci/i, /Δ medias/i, /^r$/, /V de Cram/i, /η²/, /pseudo|R²/i]; pi < PR.length; pi++) { var hit = ST.filter(function (z) { return PR[pi].test(plain(z[0])); })[0]; if (hit) { q = hit; break; } }
     var kick = plain(o.test) + (o.cap && plain(o.cap).toLowerCase().indexOf(plain(o.test).toLowerCase().slice(0, 12)) < 0 ? ' · ' + trunc(o.cap, 90) : ''),
-      big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', body = plain(o.verdict), fine = trunc(o.read || o.why, 380), chips = hd ? hd.chips.slice() : [];
+      big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', body = hd && hd.body ? hd.body : plain(o.verdict), fine = hd && hd.fine ? hd.fine : plain(o.why || ''), chips = hd ? hd.chips.slice() : [];
+    var tested=!o.noP && Number.isFinite(o.p), ns=tested&&o.p>=.05;
+    if (ns) { chips.unshift(small+': '+big+' (estimación puntual)'); big='No concluyente'; small='Evidencia insuficiente en el contraste global'; body='No se demuestra ausencia de diferencia ni equivalencia.'; }
+    if(o.exploratory){chips.unshift(small+': '+big);big='Exploratorio';small='Describe la muestra; no permite inferencia poblacional';body='No publicar como evidencia sobre la población.';}
+    if(!hd && !o.exploratory && !ns) { var clean=plain(o.verdict); body=clean.replace(/\s*\(p\s*[^)]*\)\s*$/i,''); }
+    if(!hd) { ST.filter(function(z){return z!==q&&!/^n$|^n válido$/i.test(plain(z[0]))&&!(/^R²/.test(plain(z[0]))&&/^R²/.test(small));}).slice(0,2).forEach(function(z){chips.push(plain(z[0])+': '+plain(z[1]));}); }
     chips.unshift('n = ' + f(o.n, 0));
-    if (!hd) { ST.filter(function (z) { return z !== q; }).slice(0, 2).forEach(function (z) { chips.push(plain(z[0]) + ': ' + plain(z[1])); }); if (!o.noP && isFinite(o.p)) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p)); }
+    if(tested) chips.push((o.pLabel || 'Valor p')+' '+A.fp(o.p));
+    var names=st.full&&st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';
+    var universe=st.meta.ess?'Personas de 15 o más años residentes en hogares privados '+(names?'de '+names:'de los países de la ESS')+' · ESS11 (2023–24).'+(o.exploratory?' Población objetivo; el análisis solo describe la muestra.':' Estimación sobre respuestas válidas; no es un recuento poblacional.'):'Archivo importado: universo no documentado; no extrapolar las cifras.';
     h.className = 'headline';
-    h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
+    h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big'+(ns||o.exploratory?' caution':'')+'">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div><p class="universe"><strong>Universo:</strong> '+esc(universe)+'</p>';
     h.hidden = false;
   }
   function refresh() {
