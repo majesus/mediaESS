@@ -308,6 +308,8 @@ h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
 .fx-fic{display:block;font-size:12px;line-height:1.45}
 .fx-fic dt{margin-top:10px;white-space:normal}
 .fx-fic dd{margin:2px 0 0;overflow-wrap:anywhere}
+.headline .universe{border-top:1px solid rgba(245,240,232,.25);padding-top:10px;margin-top:12px;font-size:12px;line-height:1.55}.headline .big.caution{font-size:clamp(28px,5vw,47px)}
+.result-fold,.descriptives{border-top:1px solid var(--border);padding:10px 0;margin-top:5px}.result-fold summary,.descriptives summary{margin:0}.result-fold[open] summary,.descriptives[open] summary{margin-bottom:8px}.result-fold .read{font-size:12px;line-height:1.5;margin:0}.descriptive-variable{border-top:1px solid var(--border);padding:9px 0;font-size:12px}.descriptive-variable small{font-weight:400;opacity:.7}.descriptive-variable dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:6px 0}.descriptive-variable dt{overflow-wrap:anywhere}.descriptive-variable dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .layout:has(.proposals[hidden]){grid-template-areas:"ctl mid res"}
 .tabs10{grid-template-columns:repeat(6,minmax(0,1fr))}
 #bmodal .eb-box{min-width:0;max-width:100%;overflow:auto;overflow-wrap:anywhere;box-sizing:border-box;max-height:90dvh}

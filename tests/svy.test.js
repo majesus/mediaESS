@@ -22,4 +22,12 @@ for (const [k, m, se] of [
 ]) { const [y, g, a, b, p] = k.split('|'), gg = col(g).map(x => x === a ? 0 : x === b ? 1 : null), e = S.svyGap(sub(Y[y], p), sub(w, p), sub(h, p), sub(c, p), sub(gg, p)); near(e.m, m, k + ' brecha'); near(e.se, se, k + ' EE'); }
 const cs = [...new Set(cn)].sort(), es = cs.map(p => S.svyMean(sub(Y.likrisk, p), sub(w, p), sub(h, p), sub(c, p)));
 near(S.waldEqual(es.map(e => e.m), es.map(e => e.se)).stat, 1589.433469040947, 'Wald likrisk');
+const box=S.weightedSummary([0,2,4,10,null,99],[1,3,2,1,1,0]);
+assert.deepStrictEqual([box.n,box.missing,box.min,box.q1,box.med,box.q3,box.max,box.low,box.high],[4,2,0,2,2,4,10,0,4]);
+assert.deepStrictEqual(box.extremes,[10]);
+near(box.mean,24/7,'media descriptiva ponderada');
+near(box.sd,Math.sqrt((1*0+3*4+2*16+100)/7-(24/7)**2),'DE de distribución');
+assert.strictEqual(S.weightedSummary([null,4],[1,0]),null);
+const esBox=S.weightedSummary(sub(num('imwbcnt'),'ES'),sub(w,'ES'));
+near(esBox.mean,S.svyMean(sub(num('imwbcnt'),'ES'),sub(w,'ES'),sub(h,'ES'),sub(c,'ES')).m,'media del boxplot coincide con estimador ESS');
 console.log('OK · ' + ok + ' comprobaciones del estimador de diseño superadas');

@@ -797,6 +797,20 @@
     });
     return s + txt(8, hh - 8, (o.gap ? 'Brecha (A − B) ponderada' : (o.pct ? 'Proporción' : 'Media') + ' ponderada') + ' e IC 95 % de diseño · relleno: difiere de ' + CNAME(ref) + ' (Bonferroni) · línea dorada: ' + (o.bn ? 'conjunto' : 'Europa'), { s: 9.5, op: .65, w: 700 });
   }
+  function chartNationalBox(d,e) {
+    var lo=Math.min(d.min,e.ci[0]), hi=Math.max(d.max,e.ci[1]), pad=(hi-lo||1)*.06;lo-=pad;hi+=pad;
+    var X=function(v){return 45+(W-90)*(v-lo)/(hi-lo);}, s='', H=208;curH=H;
+    function line(x1,y1,x2,y2,c,w){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+w+'"/>';}
+    function circle(v,y,r,c){return '<circle cx="'+X(v)+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';}
+    s+=txt(12,21,'Distribución de respuestas · ponderada (anweight)',{s:12,w:800});
+    ticks(lo,hi,7).forEach(function(v){var x=X(v);s+=line(x,42,x,161,'#dedbd6',1)+txt(x,177,tf(v,hi-lo),{a:'middle',s:10});});
+    s+=line(X(d.low),75,X(d.high),75,DARK,2)+line(X(d.low),62,X(d.low),88,DARK,2)+line(X(d.high),62,X(d.high),88,DARK,2);
+    s+='<rect x="'+X(d.q1)+'" y="56" width="'+Math.max(1,X(d.q3)-X(d.q1))+'" height="38" fill="#e5e9ec" stroke="'+DARK+'"/>'+line(X(d.med),56,X(d.med),94,DARK,2);
+    d.extremes.forEach(function(v){s+=circle(v,75,2.4,'#7A8B99');});
+    s+=txt(12,115,'Media estimada e IC 95 % de diseño',{s:11,w:700,c:RED});
+    s+=line(X(e.ci[0]),136,X(e.ci[1]),136,RED,2.5)+line(X(e.ci[0]),130,X(e.ci[0]),142,RED,2)+line(X(e.ci[1]),130,X(e.ci[1]),142,RED,2)+circle(e.m,136,4.5,RED);
+    return s+txt(12,198,'Caja: Q1–Q3 · mediana · bigotes: valores dentro de 1,5 × RIC · puntos: extremos',{s:9.5,op:.75});
+  }
   calc.cty = function (s) {
     if (!hasDesign()) return err('Este modo necesita las columnas cntry, anweight, psu y stratum.');
     var F = st.full, cy = F.byK[s.y]; if (!cy) return err('Elija la variable que se compara.');
@@ -831,7 +845,7 @@
         'des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=datos)\n' +
         (gap ? 'b <- svyby(~y, ~g, subset(des, !is.na(g)), svymean, na.rm=TRUE, covmat=TRUE)\ne <- svycontrast(b, c(1,-1))\n' : cat ? 'e <- svyciprop(~I(y==1), des, method="logit", na.rm=TRUE)\n' : 'e <- svymean(~y, des, na.rm=TRUE)\n') +
         'print(e)\nprint(confint(e, df=degf(des)))\n';
-      return finish({ tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:CNAME(one.c),chips:['IC 95 % ' + ci1]} },code1);
+      return finish({ tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:!cat&&!gap?chartNationalBox(S.weightedSummary(IX[one.c].map(function(i){return y[i];}),IX[one.c].map(function(i){return w[i];})),e):chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:gap?'Brecha ponderada':cat?'Proporción ponderada':'Media ponderada',body:gap?(e.p<.05?'Hay evidencia de diferencia entre grupos.':'Evidencia insuficiente de diferencia entre grupos.'):'Estimación descriptiva, no un contraste de hipótesis.',fine:gap?'Una diferencia no significativa no demuestra equivalencia.':(!cat?'La media no informa por sí sola de la proporción de respuestas positivas. La caja muestra la dispersión individual.':'El porcentaje se refiere a respuestas válidas, no a todas las personas entrevistadas.'),chips:['IC 95 % ' + ci1,'Cobertura: '+f(e.n/IX[one.c].length*100,1)+' %']} },code1);
     }
     var eu = est(eix), ref = list.some(function (q) { return q.c === s.ref; }) ? s.ref : (list.some(function (q) { return q.c === 'ES'; }) ? 'ES' : list[0].c); s.ref = ref;
     var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }));
@@ -870,7 +884,7 @@
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
     // titular del centro: cifra del país de referencia (la resaltada en el gráfico), con su nombre y el contraste con el conjunto
-    o.head = { big: fm(eu.m), small: 'Conjunto seleccionado · ' + (gap ? 'brecha' : cat ? 'proporción' : 'media') + ' ponderada', chips: [list.map(function(q){return CNAME(q.c);}).join(', '), 'Referencia: ' + CNAME(ref) + ' · ' + fm(R0.e.m), 'IC 95 % de la referencia: ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1])] };
+    o.head = { big: fm(eu.m), body:wd.p<.05?'Hay evidencia de diferencias entre países.':'Evidencia insuficiente de diferencias entre países.', fine:'El contraste global no identifica qué pares difieren; consulte Bonferroni. No demuestra equivalencia ni causalidad.', small: 'Conjunto seleccionado · ' + (gap ? 'brecha' : cat ? 'proporción' : 'media') + ' ponderada', chips: ['IC 95 % del conjunto: '+fm(eu.ci[0])+' a '+fm(eu.ci[1]), 'Referencia: '+CNAME(ref)] };
     // comparaciones por pares entre todos los países (Bonferroni sobre K(K−1)/2 contrastes): alimentan el modal de la matriz
     var MP = K * (K - 1) / 2, pairs = {}, psig = 0;
     for (var ia = 0; ia < K; ia++) for (var ib = ia + 1; ib < K; ib++) { var dd = S.diffIndep(list[ia].e, list[ib].e), pb2 = Math.min(1, dd.p * MP); pairs[ia + '_' + ib] = { diff: dd.d, p: dd.p, pb: pb2 }; if (pb2 < .05) psig++; }
@@ -1091,6 +1105,17 @@
     if (st.sel.gx || rows.length > 30) return intro;
     return intro + '<details><summary>Distribución ponderada completa (respuestas válidas)</summary><div class="datawrap"><table><thead><tr><th>Respuesta</th><th>n</th><th>% ponderado</th></tr></thead><tbody>' + rows.map(function(r) { return '<tr><td>' + esc(String(r.value)) + '</td><td>' + r.n + '</td><td>' + f(r.prop*100,1) + ' %</td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Distribución descriptiva, sin intervalos simultáneos.</p></details>';
   }
+  function descriptivePost(o) {
+    var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];
+    var weighted=st.mode==='cty'||(st.mode==='reg'&&s.design&&s.model!=='ord'&&hasDesign())||(st.mode==='clu'&&s.unit==='cty'&&hasDesign());
+    var w=weighted?st.ds.byK.anweight.v:Array(st.ds.n).fill(1), seen=new Set(), blocks=[];
+    keys.forEach(function(k){var c=st.ds.byK[k];if(!c||seen.has(k)||c.hidden)return;seen.add(k);
+      var d=S.weightedDistribution(c.v,w), num=c.type==='num'?S.weightedSummary(c.v,w):null;
+      var rows=num?[['Media',f(num.mean,2)],['Mediana',f(num.med,2)],['Desviación típica',f(num.sd,2)],['Q1 / Q3',f(num.q1,2)+' / '+f(num.q3,2)],['Mín. / máx.',f(num.min,2)+' / '+f(num.max,2)]]:d.levels.sort(function(a,b){return b.prop-a.prop;}).map(function(r){return [String(r.value),f(r.n,0)+' · '+f(100*r.prop,1)+' %'];});
+      blocks.push('<div class="descriptive-variable"><b>'+esc(c.l)+' <small>('+esc(k)+')</small></b><p class="hint">'+f(d.n,0)+' válidos · '+f(st.ds.n-d.n,0)+' sin valor válido o peso</p><dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl></div>');
+    });
+    return blocks.length?'<details class="three-wrap descriptives"><summary>Estadísticos descriptivos</summary><p class="hint">Base: selección de países, respuestas válidas de cada variable por separado (no necesariamente los casos completos del modelo). '+(weighted?'Ponderación anweight; n sin ponderar.':'Sin ponderar.')+' DE de la distribución, no error típico; porcentajes sobre respuestas válidas; cuantiles por CDF empírica.</p>'+blocks.join('')+'</details>':'';
+  }
 
   function renderAll() {
     if (!st.ds) return;
@@ -1133,7 +1158,7 @@
     $('read').innerHTML = o.read || o.three.map(function (q) { return '<strong>' + esc(q[0]) + '</strong>: ' + esc(q[1]); }).join(' ');
     $('three').innerHTML = o.three.map(function (q) { return '<div><b>' + esc(q[0]) + '</b>' + esc(q[1]) + '</div>'; }).join('');
     $('threeWrap').style.display = '';
-    $('post').innerHTML = o.post || '';
+    $('post').innerHTML = descriptivePost(o) + (o.post || '');
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);
     var bb = $('bbtn'); if (bb) bb.addEventListener('click', function () { openModal('Laboratorio ESS · ANOVA · comparaciones post hoc', 'Comparaciones por pares (Bonferroni)', buildBonf()); });
@@ -1195,7 +1220,7 @@
   function openCredits() {
     openModal('mediaESS · créditos', 'Créditos', '<p><strong>Desarrollo técnico:</strong> Manuel J. Sánchez Franco (con asistencia de la inteligencia artificial generativa en labores de programación).</p>' +
       '<p><strong>Datos:</strong> European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, doi:10.21338/ess11e04_2; 30 países y 50.116 personas, variables recodificadas según el codebook, con pesos y diseño muestral («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0; documentación CC BY-SA 4.0. El ESS ERIC y Sikt no son responsables del análisis ni de su interpretación.</p>' +
-      '<p><strong>Método:</strong> contrastes del capítulo 6 de Chapman, C. y Feit, E. M. (2019), <em>R for Marketing Research and Analytics</em> (2.ª ed.), Springer. Motor estadístico propio, validado frente a R, SciPy y statsmodels.</p>' +
+      '<p><strong>Método:</strong> descriptivos, contrastes clásicos, estimaciones e inferencia para encuestas complejas, regresión y segmentación, evolución entre rondas y valores de Schwartz (PVQ-21). Motor propio contrastado en pruebas específicas con R, SciPy, statsmodels y scikit-learn. Los métodos sin diseño son exploratorios para ESS; consulte la documentación y los límites.</p>' +
       '<p><strong>Licencias:</strong> código bajo MIT; datos bajo las condiciones de su fuente. Todos los cálculos se ejecutan en su navegador; ningún dato sale de su equipo.</p>', true);
   }
   var PROMPTS = {};

@@ -201,6 +201,12 @@ Código: MIT (`LICENSE`). Datos: condiciones propias en `data/README.md` (los da
 
 ## Referencias
 
+- ESS ERIC. [*Guide to Using Weights and Sample Design*](https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_weighting_data_1_1.pdf) y [*Round 11 Sampling Guidelines*](https://www.europeansocialsurvey.org/sites/default/files/2023-06/Round-11-ESS-sampling-guidelines_0.pdf). Fuentes primarias sobre población objetivo, pesos y diseño.
+- Lohr, S. L. (2022). [*Sampling: Design and Analysis* (3.ª ed.)](https://www.routledge.com/Sampling-Design-and-Analysis/Lohr/p/book/9780367279509). Chapman & Hall/CRC. Muestreo e inferencia para encuestas complejas.
+- Lumley, T. (2010). [*Complex Surveys: A Guide to Analysis Using R*](https://doi.org/10.1002/9780470580066). Wiley. Implementación de análisis de encuestas en R.
+- Agresti, A. (2018). [*An Introduction to Categorical Data Analysis* (3.ª ed.)](https://www.wiley.com/en-us/an-introduction-to-categorical-data-analysis-3rd-edition-p-9781119405283). Wiley. Tablas y regresión para variables categóricas.
+- Wasserstein, R. L. y Lazar, N. A. (2016). [The ASA Statement on p-Values: Context, Process, and Purpose](https://doi.org/10.1080/00031305.2016.1154108). *The American Statistician*, 70(2), 129–133. Interpretación de valores p, magnitud y relevancia.
+- James, G., Witten, D., Hastie, T. y Tibshirani, R. (2021). [*An Introduction to Statistical Learning, with Applications in R* (2.ª ed.)](https://www.statlearning.com/). Springer. Regresión, validación predictiva y agrupación; acceso gratuito.
 - Chapman, C. y Feit, E. M. (2019). *R for Marketing Research and Analytics* (2.ª ed.). Springer.
 - European Social Survey European Research Infrastructure (ESS ERIC). (2026). *ESS11 integrated file, edition 4.2* [Data set]. Sikt - Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11e04_2
 - European Social Survey European Research Infrastructure (ESS ERIC). (2024). *ESS11 Data Documentation*. Sikt - Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11-2023
