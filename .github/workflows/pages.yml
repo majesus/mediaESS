@@ -64,6 +64,10 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html assets data practicas _site/
+          # Versiona los scripts y la hoja de estilos con el commit desplegado para que el navegador
+          # no mezcle un HTML nuevo con JS o CSS antiguos de la caché (GitHub Pages: max-age de 10 min).
+          sed -i -E "s#(assets/(js|css)/[A-Za-z0-9_-]+\.(js|css))\"#\1?v=${GITHUB_SHA::7}\"#g" _site/index.html
+          grep -c "?v=${GITHUB_SHA::7}" _site/index.html
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
