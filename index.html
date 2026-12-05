@@ -72,17 +72,18 @@
 
   <aside class="panel d results" id="res" aria-live="polite">
     <div id="msg"></div>
-    <div class="overline" style="color:var(--accent)">Cifras complementarias</div>
-    <p class="hint res-lead">Completan la tarjeta principal: estadístico del contraste, grados de libertad, magnitud y otros valores que no aparecen allí.</p>
-    <p class="scope" id="result-scope" hidden></p>
-    <div class="stat" id="stat"></div>
-    <div class="method">
-      <span class="overline">Contraste aplicado</span>
-      <h2 class="test" id="test">—</h2>
+    <div class="overline" style="color:var(--accent)">Resultados del contraste</div>
+    <section class="rsec rsec-main" id="secTest"><h3 class="rsec-h"><em></em>Contraste aplicado</h3>
+      <p class="test" id="test">—</p>
       <span class="why" id="why">—</span>
       <p class="verdict" id="verdict">—</p>
-    </div>
-    <div id="post"></div>
+    </section>
+    <section class="rsec rsec-main" id="secPairs" hidden><h3 class="rsec-h"><em></em>Comparaciones por pares · Bonferroni</h3><div id="pairs"></div></section>
+    <section class="rsec" id="secStats"><h3 class="rsec-h"><em></em>Cifras del contraste</h3><div class="stat" id="stat"></div></section>
+    <section class="rsec" id="secDesign" hidden><h3 class="rsec-h"><em></em>Inferencia y diseño muestral</h3><div id="design"></div></section>
+    <section class="rsec" id="secPost" hidden><h3 class="rsec-h"><em></em>Tablas de detalle</h3><div id="post"></div></section>
+    <p class="scope" id="result-scope" hidden></p>
+    <div id="descr"></div>
     <details id="threeWrap" class="three-wrap result-fold" style="display:none"><summary>Lectura metodológica</summary><p class="read" id="read"></p><div class="three" id="three"></div></details>
   </aside>
 </main>
