@@ -32,6 +32,18 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('#asCase + details.ssel').getAttribute('open'),null);
     await page.selectOption('#asCase','0');
     await page.waitForFunction(()=>document.querySelector('#asCase + details.ssel .ms-sum').textContent.includes('edad'));
+    // tercera variable: el titular y los textos editoriales deben mencionar el control y la interacción
+    await page.selectOption('select[data-k="z"]',{label:await page.evaluate(()=>[...document.querySelector('select[data-k="z"]').options].find(o=>/sexo/i.test(o.textContent)).textContent)});
+    await page.waitForSelector('#headline .ctl-line');
+    await page.locator('input[data-k="zi"]').check();
+    await page.waitForFunction(()=>/interacción, p/.test(document.querySelector('#headline .ctl-line')?.textContent||''));
+    await page.locator('#headline .contarlo-btn').click();
+    const modal=await page.locator('#bm-body').innerText();
+    assert(/Control por «Sexo»[^.]*interacción «[^»]+» × «Sexo»: p/.test(modal));
+    assert(/Al tener en cuenta «Sexo»/.test(modal));
+    await page.keyboard.press('Escape');
+    await page.selectOption('select[data-k="z"]','');
+    await page.waitForFunction(()=>!document.querySelector('#headline .ctl-line'));
     assert.equal(await page.locator('#figxWrap').getAttribute('open'),null);
     await page.locator('#headline .contarlo-btn').click();
     const titular=await page.locator('.editorial-copy section').nth(0).locator('p').textContent();

@@ -1086,8 +1086,19 @@
   function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
   // clasificación del cambio al introducir la tercera variable
   function classify(o) { // {pB, pA, pI, eB, eA, xl, zl}
-    if (Number.isFinite(o.pI) && o.pI < .05) return {k:'mod',h:'Interacción detectable',t:'El contraste de interacción aporta evidencia de heterogeneidad según «'+o.zl+'» ('+pTxt(o.pI)+'). Examine los efectos simples y su incertidumbre; no implica causalidad.'};
-    return {k:'ns',h:'Comparación descriptiva antes y después del ajuste',t:'Contraste inicial ('+pTxt(o.pB)+') y condicionado por «'+o.zl+'» ('+pTxt(o.pA)+'). Cruzar el umbral de significación no demuestra un cambio de efecto. Las métricas pueden no ser comparables; para evaluar un cambio se necesita un contraste directo con incertidumbre. No identifica confusión, mediación ni causalidad.'};
+    if (Number.isFinite(o.pI) && o.pI < .05) return {d:o,k:'mod',h:'Interacción detectable',t:'El contraste de interacción aporta evidencia de heterogeneidad según «'+o.zl+'» ('+pTxt(o.pI)+'). Examine los efectos simples y su incertidumbre; no implica causalidad.'};
+    return {d:o,k:'ns',h:'Comparación descriptiva antes y después del ajuste',t:'Contraste inicial ('+pTxt(o.pB)+') y condicionado por «'+o.zl+'» ('+pTxt(o.pA)+'). Cruzar el umbral de significación no demuestra un cambio de efecto. Las métricas pueden no ser comparables; para evaluar un cambio se necesita un contraste directo con incertidumbre. No identifica confusión, mediación ni causalidad.'};
+  }
+  // Resumen de la tercera variable para titular, texto divulgativo y redacción académica (antes solo figuraba en la barra lateral).
+  function ctlInfo(c, tab, yl) {
+    var d = c.cl && c.cl.d; if (!d) return null;
+    var eff = tab === 'cor' ? '|r|' : tab === 'chi' ? 'V de Cramér' : 'η² parcial', hasI = Number.isFinite(d.pI), sig = d.pA < .05, mod = hasI && d.pI < .05;
+    var pr = function (p) { return pTxt(p); }, es = function (v) { return f(v, 3); };
+    var tech = 'Control por «' + d.zl + '»' + (c.dsg ? ' con el diseño muestral del ESS' : ' (contraste clásico, sin diseño muestral; exploratorio)') + ': sin controlar, ' + pr(d.pB) + ' (' + eff + ' = ' + es(d.eB) + '); tras controlar, ' + pr(d.pA) + ' (' + eff + ' = ' + es(d.eA) + ')' +
+      (hasI ? '; interacción «' + d.xl + '» × «' + d.zl + '»: ' + pr(d.pI) + (mod ? ', con evidencia de que la asociación varía según «' + d.zl + '»' : ', sin evidencia de que la asociación varíe según «' + d.zl + '»') : '') + '.';
+    var plain = 'Al tener en cuenta «' + d.zl + '», ' + (sig ? 'se mantiene la asociación de «' + d.xl + '» con «' + yl + '»' : 'ya no se detecta una asociación clara de «' + d.xl + '» con «' + yl + '»') + ' (' + pr(d.pA) + ')' +
+      (hasI ? (mod ? '; además, el patrón difiere según «' + d.zl + '» (interacción, ' + pr(d.pI) + ')' : '; no hay evidencia de que el patrón difiera según «' + d.zl + '» (interacción, ' + pr(d.pI) + ')') : '') + '.' + (c.dsg ? '' : ' Este control es exploratorio, sin diseño muestral.');
+    return { z: d.zl, x: d.xl, k: c.cl.k, design: !!c.dsg, interaction: hasI, tech: tech, plain: plain, pA: d.pA, pI: d.pI };
   }
   function ctlCard(zl, head, rows, cl, intro) {
     return '<div class="ctlcard"><b class="post-h">Control por «' + esc(zl) + '»</b>' + (intro ? '<p class="hint" style="margin:0 0 5px">' + intro + '</p>' : '') +
@@ -1369,7 +1380,7 @@
     if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
       var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
-      else { o.editorialInference.controlled=true; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
+      else { o.editorialInference.controlled=true; o.ctl = ctlInfo(c, o.manual.tab, (st.ds.byK[o.manual.sel.y] || {}).l || 'la variable resultado'); o.editorialInference.control = o.ctl; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
     }
     var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : (st.mode === 'cty' || st.mode === 'clu' || st.mode === 'reg') ? null : st.tab;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });

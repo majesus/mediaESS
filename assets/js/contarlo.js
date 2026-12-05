@@ -53,7 +53,7 @@
   function classic(o,c,stats,test){
     const e=o.editorialClassic||{}, inf=o.editorialInference, des=!!inf?.design, suffix=des?' · con diseño muestral':' · análisis exploratorio', pv=inf?inf.p:(!o.noP?o.p:null), has=Number.isFinite(pv)&&pv>=0&&pv<=1, sig=has&&pv<.05, y=quoted(e.y||c.y||o.cap), x=quoted(e.x||c.x), n=inf?.n??o.n, measured=e.kind||'';
     const adjusted=des||c.mode==='cty'||(c.mode==='reg'&&c.design&&!o.exploratory), caveat=des?'Contraste con el diseño muestral del ESS (peso anweight, estratos y conglomerados): la inferencia se refiere a la población de los países seleccionados, bajo los supuestos del diseño. Describe una asociación; no establece causas.':c.ess?(c.mode==='clu'?'La agrupación es descriptiva y exploratoria; no permite afirmar que existan estos mismos grupos en toda la población.':'Este análisis es exploratorio: el contraste no incorpora la ponderación y el diseño muestral de la ESS, por lo que su resultado estadístico no puede trasladarse directamente a la población.'):'El resultado depende de los supuestos del contraste; no se ha documentado el universo ni la representatividad del archivo.';
-    const controls=inf?.controlled?'Estas cifras corresponden al contraste inicial, antes del control por la tercera variable; consulte sus resultados por separado.':'';
+    const ctl=inf?.control, controls=inf?.controlled?(ctl?'':'Estas cifras corresponden al contraste inicial, antes del control por la tercera variable.'):'', ctlPlain=ctl?'Estas cifras corresponden al contraste inicial. '+ctl.plain:'', ctlTech=ctl?'Estas cifras corresponden al contraste inicial. '+ctl.tech:'';
     const qualifier=adjusted?'con el diseño suministrado':'sin ajuste por diseño', label=has?' ('+p(pv)+', '+qualifier+')':'', pct=v=>Number.isFinite(v)?f(v*100,1)+' %':'', ci=v=>Array.isArray(v)&&v.every(Number.isFinite)?'El intervalo de confianza del 95 % bajo los supuestos del contraste es de '+f(v[0])+' a '+f(v[1])+'.':'', evidence=(yes,no)=>has?(sig?yes:no)+label+'.':'No se dispone de un contraste estimable.';
     let title='Análisis exploratorio de '+y, body='', specific='', warning=des?'Interprételo como asociación bajo el diseño muestral, no como causa; si ha explorado varios contrastes, la significación debe corregirse por multiplicidad.':'No presentar la significación bajo el modelo clásico como evidencia poblacional.';
     if(measured==='anova'){
@@ -97,7 +97,7 @@
     // Redacción académica completa: procedimiento, estadísticos con su valor p y, después, las cifras
     // sustantivas (medias, diferencias, intervalos, pares) que el texto divulgativo expresa en llano.
     const report=(test?test+'. ':'')+(stats?stats.replace(/:\s/g,' = ')+(has?'; ':'. '):'')+(has?p(pv)+(des?' (contraste con el diseño muestral)':' (bajo los supuestos del modelo, sin ajuste por diseño)')+'.':'');
-    return pack(title,join(body,specific,controls,caveat),join(report,specific,controls,caveat),warning,c,n);
+    return pack(title,join(body,specific,controls,ctlPlain,caveat),join(report,specific,controls,ctlTech,caveat),ctl&&!ctl.design?warning+' El control por la tercera variable no usa el diseño muestral: es exploratorio.':warning,c,n);
   }
   function main(o,c){
     const q=quoted(c.y||o.cap), x=quoted(c.x||'las variables seleccionadas'), stats=(o.stats||[]).filter(r=>r&&clean(r[0])&&clean(r[1])&&clean(r[1])!=='—').map(r=>clean(r[0])+': '+clean(r[1])).join('; '), test=clean(o.test), span=c.countries||'la selección', valid=!o.exploratory&&c.ess, tested=!o.noP&&Number.isFinite(o.p), ns=tested&&o.p>=.05;
