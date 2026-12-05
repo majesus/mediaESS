@@ -69,10 +69,10 @@
   }
 
   // ------------------------------------------------------------------ factores
-  var cache = {};
+  var cache = new WeakMap();
   function factorOf(col) {
     if(!col)return {codes:[],levels:[],binned:false};
-    if (cache[col.k]) return cache[col.k];
+    if (cache.has(col)) return cache.get(col);
     var codes = [], levels, binned = false, code = null, m = {}, i;
     if (col.type === 'cat') {
       var present = {}; col.v.forEach(function (x) { if (x !== null) present[x] = 1; });
@@ -97,7 +97,7 @@
       codes = col.v.map(function (x) { return x === null ? null : (x <= q1 ? 0 : (x <= q2 ? 1 : 2)); });
       code = { breaks: [-Infinity, q1, q2, Infinity], right: true, labels: levels };
     }
-    return (cache[col.k] = { codes: codes, levels: levels, binned: binned, code: code, col: col });
+    var result={ codes: codes, levels: levels, binned: binned, code: code, col: col };cache.set(col,result);return result;
   }
   function rFactor(fa) { // línea de R que reproduce el factor
     var c = fa.col, v = 'datos$' + rn(c.k);
@@ -243,15 +243,15 @@
     $('ctyhost').innerHTML = mselHTML('ctysel', { items: cs.map(function (c) { return { k: c, l: CNAME(c) + ' · ' + c, sub: 'n = ' + f(cnt[c], 0) }; }), get: function () { return st.ctys; }, set: setCountries, summary: function () { return ctyLabel(); }, presets: GROUPS });
   }
   function applyCountry() {
-    cache = {}; st.ds = countryView(st.full, st.ctys);
+    cache = new WeakMap(); st.ds = countryView(st.full, st.ctys);
     var ds = st.ds, nn = ds.cols.filter(function (c) { return !c.hidden; });
     $('dsinfo').innerHTML = (st.full.byK.cntry ? '<b>' + esc(ctyLabel()) + '</b> · ' : '') + '<b>' + f(ds.n, 0) + '</b> filas · <b>' + nn.length + '</b> variables (' + nn.filter(function (c) { return c.type === 'num'; }).length + ' numéricas, ' + nn.filter(function (c) { return c.type === 'cat'; }).length + ' categóricas)' + (st.full.byK.anweight ? ' · con pesos y diseño (<code>anweight</code>, <code>psu</code>, <code>stratum</code>)' : '');
     renderPreview();
   }
   function useDataset(ds, meta, text, fname_, href) {
-    cache = {}; st.full = ds; st.meta = meta; ds.text = text; st.ctyIdx = null;
+    cache = new WeakMap(); st.full = ds; st.meta = meta; ds.text = text; st.ctyIdx = null;
     if (st.mode === 'cty' && !hasDesign()) st.mode = 'auto';
-    renderCtySelect(); cache = {};
+    renderCtySelect(); cache = new WeakMap();
     var sel = $('ds'); if (meta.id === 'up') { var o = sel.querySelector('option[value="up"]'); o.hidden = false; o.textContent = 'Archivo propio · ' + meta.name; sel.value = 'up'; } else sel.value = String(DATASETS.indexOf(meta));
     if (st.blobUrl) { URL.revokeObjectURL(st.blobUrl); st.blobUrl = null; }
     var dl = $('dl'); if (href) dl.setAttribute('href', href); else { st.blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); dl.setAttribute('href', st.blobUrl); }
@@ -350,7 +350,7 @@
     var h = '<div class="ctl ctl4"><span><em>' + num + '</em>Variable control o interacción</span><select data-k="z"><option value="">— ninguna —</option>' + all.map(function (c) { return optHTML(c, s.z, ban); }).join('') + '</select></div>';
     if (numZ) h += '<div class="ctl"><span>Tratar Z como</span><div class="seg" role="group" aria-label="Tipo de la variable de control"><button type="button" data-zm="num" class="' + (s.zm === 'num' ? 'on' : '') + '">Escala</button><button type="button" data-zm="cat" class="' + (s.zm === 'cat' ? 'on' : '') + '">Categorías</button></div></div>';
     if (s.z) h += chk('zi', 'Incluir la interacción X × Z', s.zi);
-    h += '<p class="hint">' + (s.z ? 'Comprueba si la asociación persiste, se atenúa, desaparece o cambia según Z (confusión, supresión o moderación).' : 'Elija Z para comprobar si una tercera variable altera o enmascara la asociación entre X e Y.') + ' Las variables ya usadas en otro rol, o redundantes con ellas, aparecen desactivadas.</p>';
+    h += '<p class="hint">Compare descriptivamente la asociación inicial y condicionada por Z; una interacción requiere un contraste específico. El cambio de significación no acredita confusión ni mediación. Las variables ya usadas en otro rol, o redundantes con ellas, aparecen desactivadas.</p>';
     return h;
   }
   function renderControls() {
@@ -538,16 +538,15 @@
   function relevance(p, eff, what) {
     if (p >= .05) return 'No hay evidencia suficiente para actuar sobre ' + what + '. Antes de concluir que «no hay diferencia», recuerde que una muestra pequeña puede no detectarla: no significativo no equivale a igual.';
     if (eff === 'despreciable' || eff === 'pequeño') return 'La diferencia es estadísticamente detectable pero ' + (eff === 'despreciable' ? 'mínima' : 'pequeña') + ': valore si compensa el coste de actuar sobre ' + what + ' antes de tomar una decisión.';
-    return 'La diferencia es detectable y de magnitud ' + eff + ': ' + what + ' es una base razonable para decidir, siempre que sea accionable y no responda a una variable de confusión.';
+    return 'La diferencia es detectable bajo los supuestos del contraste y de magnitud ' + eff + '. Evalúe su relevancia y valide cualquier uso predictivo antes de decidir.';
   }
   function vd(p, yes, no) { return p < .05 ? yes + ' (p < 0,05)' : no; }
   var V_YES = 'Se rechaza H₀: hay asociación', V_NO = 'No se rechaza H₀: sin evidencia de asociación';
   function planning(eff, p, xl, yl) { // redacción de la slide 132
     xl = xl.toLowerCase();
     if (!st.meta.ess) return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
-    if (p >= .05) return ' <strong>Para el planificador</strong>: ' + xl + ' no informa sobre este rasgo; segmentar por ella no ayuda a llegar a quien lo tiene.';
-    if (eff === 'despreciable' || eff === 'pequeño') return ' <strong>Para el planificador</strong>: la diferencia es real (generalizable) pero ' + (eff === 'despreciable' ? 'muy pequeña' : 'pequeña') + ': ' + xl + ' es un <em>proxy</em> débil; combínela con datos psicográficos o de afinidad.';
-    return ' <strong>Para el planificador</strong>: ' + xl + ' es un <em>proxy</em> útil de este rasgo: permite orientar soportes y mensajes a partir de lo que sí se observa.';
+    if (p >= .05) return ' <strong>Para el planificador</strong>: estos datos no aportan evidencia suficiente de asociación con «'+xl+'». No demuestra ausencia de asociación; consulte magnitud e incertidumbre.';
+    return ' <strong>Para el planificador</strong>: asociación detectable bajo el contraste clásico, de magnitud '+eff+'. Es exploratoria, sin ajuste por diseño ESS; no acredita generalización ni utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
   }
   function dupes(cols) { var idx = []; for (var i = 0; i < cols[0].length; i++) { var ok = true; for (var j = 0; j < cols.length; j++) if (cols[j][i] === null || cols[j][i] === undefined) { ok = false; break; } if (ok) idx.push(i); } return idx; }
   function head() {
@@ -732,7 +731,7 @@
     o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» no aporta tras «' + ca.k + '»');
     o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + (pAlone < .001 ? '< 0,001' : '= ' + f(pAlone, 4)) + '. Tras controlar «' + ca.k + '»: F = ' + f(rowB.F, 2) + ', p ' + (rowB.p < .001 ? '< 0,001' : '= ' + f(rowB.p, 3)) + (rowI ? '. Interacción: p ' + (rowI.p < .001 ? '< 0,001' : '= ' + f(rowI.p, 3)) + '.' : '.')],
       ['Tamaño', 'η² parcial de «' + cb.k + '» = ' + f(rowB.eta2p, 3) + ' (' + S.magnitude(rowB.eta2p, [.01, .06, .14]) + '); de «' + ca.k + '» = ' + f(m.rows[0].eta2p, 3) + '.'],
-      ['Relevancia', (pAlone < .05 && rowB.p >= .05) ? 'Posible espejismo: «' + cb.k + '» parece importar por sí sola, pero desaparece al controlar «' + ca.k + '» (variable de confusión). Segmente por «' + ca.k + '».' : (rowB.p < .05 ? '«' + cb.k + '» conserva su efecto dentro de cada nivel de «' + ca.k + '»: es una base válida para segmentar.' : 'Ninguna de las dos pruebas aporta evidencia sobre «' + cb.k + '».')]];
+      ['Relevancia', rowI&&rowI.p<.05?'La interacción aporta evidencia de que la asociación varía entre niveles; examine efectos simples con ajuste de multiplicidad.':(rowB.p<.05?'El contraste secuencial detecta asociación de «'+cb.k+'» tras incluir «'+ca.k+'», no en cada nivel por separado.':'No se detecta asociación en el contraste secuencial tras incluir «'+ca.k+'»; no demuestra ausencia de relación.')+' El cambio de significación no prueba confusión ni causalidad; depende del orden de entrada.']];
     var rowsH = m.rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="r">' + r.df + '</td><td class="r">' + f(r.F, 2) + '</td><td class="r ' + (r.p < .05 ? 's' : '') + '">' + fp(r.p) + '</td></tr>'; }).join('') + '<tr><td>Residuos</td><td class="r">' + m.res.df + '</td><td class="r">—</td><td class="r">—</td></tr>';
     o.post = '<table class="res"><thead><tr><th>Término</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsH + '</tbody></table><p class="hint" style="margin-top:6px">anova(Y ~ A) → anova(Y ~ A + B): Pr(&gt;F) = ' + fp(cmp.p) + ' (¿merece la pena añadir «' + esc(cb.k) + '»?).</p>';
     var code = head() + rFactor(fa) + '\n' + rFactor(fb) + '\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fb) + ', data = datos))                      # B sola\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + (s.inter ? ' + ' + fname(fa) + ':' + fname(fb) : '') + ', data = datos))\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ', data = datos),\n      aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', data = datos))';
@@ -799,7 +798,7 @@
     var X0 = function (v) { return L + (v - lo) / (hi - lo) * pw; }, yEnd = T + rowH * list.length, s = '';
     ticks(lo * k, hi * k, 6).forEach(function (v) { v = v === 0 ? 0 : v; var x = X0(v / k); s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + yEnd + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(x, yEnd + 14, tf(v, (hi - lo) * k) + (o.pct ? ' %' : ''), { a: 'middle', s: 10, op: .6 }); });
     if (o.gap) { var x0 = X0(0); s += '<line x1="' + x0.toFixed(1) + '" y1="' + T + '" x2="' + x0.toFixed(1) + '" y2="' + yEnd + '" stroke="' + DARK + '" stroke-width="1.5"/>'; }
-    var xe = X0(eu.m); s += '<line x1="' + xe.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xe.toFixed(1) + '" y2="' + yEnd + '" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="5 4"/>' + txt(xe, T - 10, (o.bn || 'Europa (30)') + ' ' + f(eu.m * k, 2) + (o.pct ? ' %' : ''), { a: 'middle', s: 9.5, w: 800, c: DARK });
+    var xe = X0(eu.m); s += '<line x1="' + xe.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xe.toFixed(1) + '" y2="' + yEnd + '" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="5 4"/>' + txt(xe, T - 10, (o.bn || 'conjunto ESS11') + ' ' + f(eu.m * k, 2) + (o.pct ? ' %' : ''), { a: 'middle', s: 9.5, w: 800, c: DARK });
     list.forEach(function (q, i) {
       var y = T + rowH * (i + .5), isRef = q.c === ref, col = isRef ? RED : (q.sig ? DARK : '#7A8B99');
       if (isRef) s += '<rect x="0" y="' + (y - rowH / 2).toFixed(1) + '" width="' + W + '" height="' + rowH + '" fill="' + RED + '" fill-opacity=".08"/>';
@@ -810,7 +809,7 @@
       s += '<circle cx="' + X0(q.e.m).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isRef ? 5.5 : 4.2) + '" fill="' + (q.sig || isRef ? col : '#fff') + '" stroke="' + col + '" stroke-width="1.6"/>';
       s += txt(W - R + 8, y + 3.8, f(q.e.m * k, Math.abs(q.e.m * k) >= 100 ? 0 : 2) + (o.pct ? ' %' : ''), { s: 10.5, w: 800, c: col });
     });
-    return s + txt(8, hh - 8, (o.gap ? 'Brecha (A − B) ponderada' : (o.pct ? 'Proporción' : 'Media') + ' ponderada') + ' e IC 95 % de diseño · relleno: difiere de ' + CNAME(ref) + ' (Bonferroni) · línea dorada: ' + (o.bn ? 'conjunto' : 'Europa'), { s: 9.5, op: .65, w: 700 });
+    return s + txt(8, hh - 8, (o.gap ? 'Brecha (A − B) ponderada' : (o.pct ? 'Proporción' : 'Media') + ' ponderada') + ' e IC 95 % de diseño · relleno: difiere de ' + CNAME(ref) + ' (Bonferroni) · línea dorada: ' + (o.bn ? 'conjunto' : 'conjunto ESS11'), { s: 9.5, op: .65, w: 700 });
   }
   function chartNationalBox(d,e) {
     var lo=Math.min(d.min,e.ci[0]), hi=Math.max(d.max,e.ci[1]), pad=(hi-lo||1)*.06;lo-=pad;hi+=pad;
@@ -854,7 +853,7 @@
       var ci1 = fmt(e.ci[0]) + ' a ' + fmt(e.ci[1]);
       var title1 = CNAME(one.c) + ': ' + fmt(e.m) + ' (IC 95 % ' + ci1 + ')';
       var code1 = '# ESS11: selección nacional, estimación de diseño\n' +
-        'library(survey)\noptions(survey.lonely.psu = "remove")\ndatos <- read.csv(' + rs(st.meta.csv) + ', na.strings=c("", "NA"))\n' +
+        'library(survey)\noptions(survey.lonely.psu = "fail")\ndatos <- read.csv(' + rs(st.meta.csv) + ', na.strings=c("", "NA"))\n' +
         'datos <- subset(datos, cntry == ' + rs(one.c) + ')\ndatos$y <- ' + (cat ? 'as.numeric(datos$' + rn(cy.k) + ' == ' + rs(s.lv) + ')' : 'datos$' + rn(cy.k)) + '\n' +
         (gap ? 'datos$g <- factor(datos$' + rn(gcol.k) + ', levels=' + rv([s.ga,s.gb]) + ')\n' : '') +
         'des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=datos)\n' +
@@ -877,9 +876,9 @@
     var spread = list[0].e.m - list[K - 1].e.m;
     if (gap) {
       var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
-      o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha ≠ 0', sig0 + ' / ' + K], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
+      o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Bonferroni)', sig0b + ' / ' + K], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
-      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'Europa') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la capacidad de «' + gcol.l.toLowerCase() + '» para anticipar este rasgo cambia de un país a otro; no traslade a otros mercados la segmentación que funciona en ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
+      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
       o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
         ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Bonferroni).'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
@@ -915,13 +914,13 @@
     o.post = '<button type="button" class="bbtn" id="cbtn"><span><b>Comparaciones por pares · Bonferroni</b>' + psig + ' de ' + MP + ' pares de países difieren (p<sub>Bonf</sub> &lt; 0,05)</span><i aria-hidden="true">Ver matriz ▸</i></button><b class="post-h" style="margin-top:8px">Estimaciones por país</b><div class="datawrap" style="max-height:300px"><table><thead>' + th + '</thead><tbody>' + rows + '</tbody></table></div>' + (skipped.length ? '<p class="hint">Sin datos suficientes: ' + skipped.map(CNAME).join(', ') + '.</p>' : '') + '<p class="hint" style="margin-top:6px">Δ y p: diferencia con ' + esc(CNAME(ref)) + ' (z de dos muestras independientes; p × ' + (K - 1) + ', Bonferroni).' + (gap ? '' : ' deff = varianza de diseño / varianza de muestreo aleatorio simple (<code>deff = "replace"</code>).') + '</p>';
     // código R equivalente
     var yR = cat ? 'as.numeric(datos$' + rn(cy.k) + ' == ' + rs(s.lv) + ')' : 'datos$' + rn(cy.k);
-    var code = 'library(survey)\noptions(survey.lonely.psu = "remove")\ndatos <- read.csv(' + rs(st.meta.csv) + ', stringsAsFactors = FALSE, na.strings = c("", "NA"))\n' + (subset ? 'datos <- subset(datos, cntry %in% ' + rv(Object.keys(IX).sort()) + ')   # países elegidos\n' : '');
+    var code = 'library(survey)\noptions(survey.lonely.psu = "fail")\ndatos <- read.csv(' + rs(st.meta.csv) + ', stringsAsFactors = FALSE, na.strings = c("", "NA"))\n' + (subset ? 'datos <- subset(datos, cntry %in% ' + rv(Object.keys(IX).sort()) + ')   # países elegidos\n' : '');
     code += 'datos$y <- ' + yR + (cat ? '   # 1 = «' + s.lv + '», 0 = otra categoría' : '') + '\n';
     if (gap) code += 'datos$g <- factor(datos$' + rn(gcol.k) + ', levels = ' + rv([s.ga, s.gb]) + ')   # brecha = A − B\n';
     code += 'des <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n';
     if (gap) code += 'est <- function(d) {\n  b <- svyby(~y, ~g, subset(d, !is.na(g)), svymean, na.rm = TRUE, covmat = TRUE)\n  k <- svycontrast(b, c(1, -1))\n  c(est = unname(coef(k)), ee = unname(SE(k)), gl = degf(d))\n}\n';
     else code += 'est <- function(d) {\n  e <- svymean(~y, d, na.rm = TRUE, deff = "replace")\n  c(est = unname(coef(e)), ee = unname(SE(e)), deff = unname(deff(e)), gl = degf(d))\n}\n';
-    code += 'est(des)                                   # ' + bn.replace('Europa (30)', 'Europa (30 países)') + '\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
+    code += 'est(des)                                   # ' + bn.replace('conjunto ESS11', 'conjunto ESS11') + '\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
     code += 'q <- qt(0.975, tab[, "gl"])\n' + (cat && !gap ? 'm <- tab[, "est"]; h <- q * tab[, "ee"] / (m * (1-m))\ntab <- cbind(tab, li = plogis(qlogis(m)-h), ls = plogis(qlogis(m)+h))\n' : 'tab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n');
     if (gap) code += 'tab <- cbind(tab, p = 2 * pt(-abs(tab[, "est"] / tab[, "ee"]), tab[, "gl"]))   # brecha ≠ 0\n';
     code += 'round(tab[order(-tab[, "est"]), ], 4)\n# Wald de igualdad entre países (muestras independientes: estratos disjuntos)\nw <- 1 / tab[, "ee"]^2; mb <- sum(w * tab[, "est"]) / sum(w)\nX2 <- sum(w * (tab[, "est"] - mb)^2)\nc(X2 = X2, gl = nrow(tab) - 1, p = pchisq(X2, nrow(tab) - 1, lower.tail = FALSE))\n';
@@ -940,15 +939,8 @@
   function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
   // clasificación del cambio al introducir la tercera variable
   function classify(o) { // {pB, pA, pI, eB, eA, xl, zl}
-    var tail = ' Interprete los efectos principales con cautela.';
-    if (isFinite(o.pI) && o.pI < .05) return { k: 'mod', h: 'Moderación', t: 'La relación depende de «' + o.zl + '» (interacción, ' + pTxt(o.pI) + ').' + tail };
-    if (o.pB < .05 && o.pA >= .05) return { k: 'conf', h: 'Desaparece', t: 'La asociación con «' + o.xl + '» se desvanece al controlar «' + o.zl + '» (' + pTxt(o.pA) + '): es probable que «' + o.zl + '» la explique, es decir, una variable de confusión.' };
-    if (o.pB >= .05 && o.pA < .05) return { k: 'sup', h: 'Aflora', t: 'La asociación con «' + o.xl + '» solo se detecta al controlar «' + o.zl + '» (' + pTxt(o.pA) + '): «' + o.zl + '» la estaba enmascarando (supresión).' };
-    if (o.pB < .05 && o.pA < .05) {
-      var drop = o.eB ? 1 - o.eA / o.eB : 0;
-      return drop > .3 ? { k: 'att', h: 'Se atenúa', t: 'La asociación con «' + o.xl + '» persiste (' + pTxt(o.pA) + ') pero se reduce un ' + f(drop * 100, 0) + ' % al controlar «' + o.zl + '»: parte de ella se debía a esta variable.' } : { k: 'ok', h: 'Persiste', t: 'La asociación con «' + o.xl + '» se mantiene al controlar «' + o.zl + '» (' + pTxt(o.pA) + '): no se explica por esta tercera variable.' };
-    }
-    return { k: 'ns', h: 'Sin efecto', t: 'Ni antes ni después de controlar «' + o.zl + '» hay evidencia de asociación con «' + o.xl + '».' };
+    if (Number.isFinite(o.pI) && o.pI < .05) return {k:'mod',h:'Interacción detectable',t:'El contraste de interacción aporta evidencia de heterogeneidad según «'+o.zl+'» ('+pTxt(o.pI)+'). Examine los efectos simples y su incertidumbre; no implica causalidad.'};
+    return {k:'ns',h:'Comparación descriptiva antes y después del ajuste',t:'Contraste inicial ('+pTxt(o.pB)+') y condicionado por «'+o.zl+'» ('+pTxt(o.pA)+'). Cruzar el umbral de significación no demuestra un cambio de efecto. Las métricas pueden no ser comparables; para evaluar un cambio se necesita un contraste directo con incertidumbre. No identifica confusión, mediación ni causalidad.'};
   }
   function ctlCard(zl, head, rows, cl, intro) {
     return '<div class="ctlcard"><b class="post-h">Control por «' + esc(zl) + '»</b>' + (intro ? '<p class="hint" style="margin:0 0 5px">' + intro + '</p>' : '') +

@@ -267,7 +267,7 @@
   };
   /** y: [n]; X: [n][p] con la constante en la columna 0; o: {family, w (pesos de muestreo), strata, psu (diseño), quasi}
    * Sin diseño: errores típicos del modelo (σ² estimada en gaussiana y cuasi-Poisson; φ = 1 en binomial y Poisson).
-   * Con diseño: sándwich de linealización de último conglomerado (survey::svyglm con survey.lonely.psu = "remove"). */
+   * Con diseño: sándwich de linealización de último conglomerado (survey::svyglm con survey.lonely.psu = "fail"). */
   function glm(y, X, o) {
     o = o || {}; var fam = FAM[o.family || 'gaussian'], n = y.length, p = X[0].length, w = o.w || new Array(n).fill(1), i, j, it;
     var mu = [], eta = [];
@@ -306,6 +306,10 @@
         var ub = new Array(p).fill(0); us.forEach(function (u) { for (var a = 0; a < p; a++) ub[a] += u[a] / m; });
         us.forEach(function (u) { for (var a = 0; a < p; a++) for (var c = 0; c < p; c++) Bm[a][c] += m / (m - 1) * (u[a] - ub[a]) * (u[c] - ub[c]); });
       });
+      if(lonely)return {error:'Diseño no estimable: '+lonely+' estratos con una sola PSU (política fail).',dinfo:{lonely:lonely}};
+      // La varianza conserva PSU vacías del diseño original; los gl cuentan
+      // únicamente las PSU/estratos con casos completos y peso positivo.
+      var observed=new Map();for(i=0;i<n;i++){if(!(w[i]>0))continue;var hkey=o.strata[i];if(!observed.has(hkey))observed.set(hkey,new Set());observed.get(hkey).add(o.psu[i]);}nStr=observed.size;nPsu=0;observed.forEach(v=>{nPsu+=v.size;});
       var T = []; for (j = 0; j < p; j++) { T.push(new Array(p).fill(0)); for (var a = 0; a < p; a++) { var s = 0; for (var c = 0; c < p; c++) s += Ainv[j][c] * Bm[c][a]; T[j][a] = s; } }
       V = []; for (j = 0; j < p; j++) { V.push(new Array(p).fill(0)); for (var a2 = 0; a2 < p; a2++) { var s2 = 0; for (var c2 = 0; c2 < p; c2++) s2 += T[j][c2] * Ainv[c2][a2]; V[j][a2] = s2; } }
       df = nPsu - nStr - p + 1; dinfo = { nPsu: nPsu, nStrata: nStr, lonely: lonely, df: df }; if (df < 1) return { error: 'Grados de libertad de diseño insuficientes para la inferencia.', dinfo: dinfo };

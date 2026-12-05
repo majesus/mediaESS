@@ -1,6 +1,6 @@
 # mediaESS · Consola de contrastes estadísticos en el navegador
 
-**Explorar Europa con datos, no con intuiciones.** mediaESS permite a periodistas, equipos de verificación, divulgadores, docentes, estudiantes e investigadores examinar las actitudes y valores de la población europea sin programar. Convierte preguntas sobre inmigración, confianza, bienestar o valores en estimaciones, comparaciones y gráficos documentados, con acceso al código de R y a la ficha reproducible cuando el método lo permite.
+**Explorar Europa con datos, no con intuiciones.** mediaESS permite a periodistas, equipos de verificación, divulgadores, docentes, estudiantes e investigadores examinar las actitudes y valores de la población de los países participantes en ESS11 sin programar. Convierte preguntas sobre inmigración, confianza, bienestar o valores en estimaciones, comparaciones y gráficos documentados, con acceso al código de R y a la ficha reproducible cuando el método lo permite.
 
 [Abrir mediaESS](https://majesus.github.io/mediaESS/) · [Diccionario y procedencia](data/README.md) · [Auditoría metodológica](docs/auditoria-implementacion.md)
 
@@ -81,7 +81,7 @@ La consola carga un CSV de `data/` (o el que suba el estudiante), pide las varia
 
 ## Tercera variable: control e interacción
 
-En los contrastes que lo admiten (Asistente, χ², *t*, ANOVA y correlación) un panel plegable, **«Tercera variable · control e interacción»**, permite añadir una variable de control Z y, opcionalmente, la interacción X × Z. La consola compara la asociación bivariada con la asociación una vez controlada Z y la clasifica como **persiste**, **se atenúa**, **desaparece** (posible confusión), **aflora** (supresión: Z la enmascaraba) o **moderación** (la relación depende de Z), y dibuja el gráfico de interacción correspondiente.
+En los contrastes que lo admiten (Asistente, χ², *t*, ANOVA y correlación) un panel plegable, **«Tercera variable · control e interacción»**, permite añadir una variable de control Z y, opcionalmente, la interacción X × Z. La consola compara descriptivamente la asociación inicial y condicionada y presenta el contraste de interacción cuando procede. El cambio de significación no prueba un cambio de efecto; las métricas inicial y ajustada pueden no ser comparables. No infiere confusión, mediación ni causalidad.
 
 | Contraste base | Z categórica | Z numérica |
 |---|---|---|
@@ -98,7 +98,7 @@ El modo **«Países · con diseño muestral»** responde a la pregunta que un pl
 | Elemento | Cálculo | Equivalente en R (`survey`) |
 |---|---|---|
 | Estimación | Media (o proporción) ponderada con `anweight` | `svymean(~y, subset(des, cntry == p), na.rm = TRUE)` |
-| Error típico | Linealización de Taylor de último conglomerado: varianza «with replacement» entre conglomerados (`psu`) dentro de estratos (`stratum`); los estratos con un solo conglomerado aportan cero | `svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE)` con `options(survey.lonely.psu = "remove")` |
+| Error típico | Linealización de Taylor de último conglomerado: varianza «with replacement» entre conglomerados (`psu`) dentro de estratos (`stratum`); los estratos con un solo conglomerado bloquean la inferencia | `svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE)` con `options(survey.lonely.psu = "fail")` |
 | IC 95 % | *t* con gl = conglomerados − estratos del país | `qt(0.975, degf(d))` |
 | Efecto de diseño | Varianza de diseño / varianza de muestreo aleatorio simple | `deff = "replace"` |
 | Igualdad entre países | Wald χ² con gl = países − 1; las muestras nacionales son independientes porque sus estratos son disjuntos | Suma ponderada por 1/EE² de las desviaciones a la media común |
@@ -107,7 +107,7 @@ El modo **«Países · con diseño muestral»** responde a la pregunta que un pl
 
 Con la opción **«Brecha entre dos grupos»** la estimación de cada país es la diferencia ponderada entre dos categorías de una variable observable (por ejemplo, mujeres − hombres en gusto por el riesgo), con su error típico de diseño (`svyby()` y `svycontrast()`), su contraste frente a cero y un Wald de homogeneidad de la brecha entre países: indica si la capacidad de una variable observable para anticipar un rasgo profundo se mantiene de un mercado a otro.
 
-El gráfico ordena los países, marca el de referencia y la media europea y rellena los que difieren de la referencia tras Bonferroni; una tabla da n, estimación, IC, error típico, efecto de diseño y comparación con la referencia, y el código de R reproduce todos los números. Las filas con Y perdida siguen definiendo conglomerados y estratos, como hace `survey` con `na.rm = TRUE`.
+El gráfico ordena los países, marca el de referencia y la media del conjunto seleccionado de países ESS y rellena los que difieren de la referencia tras Bonferroni; una tabla da n, estimación, IC, error típico, efecto de diseño y comparación con la referencia, y el código de R reproduce todos los números. Las filas con Y perdida siguen definiendo conglomerados y estratos, como hace `survey` con `na.rm = TRUE`.
 
 **Límites.** Los contrastes 01–06 siguen siendo de muestreo aleatorio simple y sin ponderar (el efecto de diseño mediano muestra cuánto subestiman la varianza). Comparar medias entre países supone equivalencia de medida, que la consola no verifica. Antes de comparar, consulte los vacíos por país (`data/ess11_europa_vacios_por_pais.csv`). En las tablas de χ² hay un modal, **«¿Qué es un residuo tipificado?»**, que explica el estadístico, cómo leer ▲/▼, el umbral de Bonferroni para varias celdas y por qué no es un error estándar. La validación frente a SciPy/statsmodels incluye CMH (2 × 2 × K y generalizada), Breslow-Day, razón de odds de Mantel-Haenszel, correlación parcial, mínimos cuadrados y el IC de Wilson.
 

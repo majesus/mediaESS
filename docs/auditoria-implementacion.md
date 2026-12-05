@@ -38,3 +38,20 @@ Las siguientes tareas no se consideran completadas por esta entrega. Requieren u
 - [Guía de ponderación ESS](https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_weighting_data_1_1.pdf)
 - [Escala de Schwartz](https://zis.gesis.org/s/skala/openScale/253?lang=en)
 - [Condiciones ESS](https://www.europeansocialsurvey.org/contact/disclaimer)
+## Revisión de diciembre de 2026 (auditoría de 65292ae)
+
+| Hallazgo | Corrección aplicada |
+|---|---|
+| H1 | Caché por identidad de columna (`WeakMap`), no por nombre. Se comprueba alineación y medias con ES/IT/PT y efectos fijos de país. |
+| H2 | Lecturas exploratorias sin afirmar generalización o utilidad predictiva; no significación no equivale a ausencia. |
+| H3 | Titular de brechas distingue magnitud absoluta y signo; una inversión se identifica como estimación puntual, no como prueba de ambas brechas por separado. |
+| H4 | Una sola clave de ponderación y diseño, coherente con el modelo realmente ajustado. |
+| H5 | Silueta: >0,70 fuerte; >0,50 razonable; >0,25 débil; resto sin estructura sustancial. Aviso de selección de k con el mismo índice. |
+| H6 | Se retira la clasificación causal y el porcentaje de atenuación calculado con métricas incompatibles. Comparación descriptiva, contraste de interacción cuando existe. No se afirma un cambio de magnitud sin contraste directo sobre una métrica común. |
+| H7 | Interpretación del contraste secuencial condicionada a la interacción y al orden de factores. |
+| H8 | Gl de regresión basados en PSU con casos completos y peso positivo; la varianza conserva las PSU vacías del diseño original. |
+| H9 | Política fail en estimadores y modelos de diseño, con error que indica el número de estratos solitarios. Código R actualizado. |
+| H10 | Imputación simple: proporción de casos afectados por grupo sobre las variables finales y advertencia de estructura artificial. |
+| H11 | Ámbito agregado rotulado como países ESS11, incluido Israel; gusto por el riesgo 0–6. |
+| H12 | Recuento principal de brechas significativas tras Bonferroni. |
+| H13 | Código R de términos tipificados con las constantes de centrado y escala de los casos completos efectivamente usados por la aplicación. |

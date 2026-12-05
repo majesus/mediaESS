@@ -355,7 +355,7 @@
   // ---------------------------------------------------------------- diseño muestral complejo (ESS)
   /* Estimador de Taylor de último conglomerado «with replacement», el de
    * survey::svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE) con
-   * options(survey.lonely.psu = "remove"). Todas las filas del diseño (también las que no pertenecen al
+   * options(survey.lonely.psu = "fail"). Todas las filas del diseño (también las que no pertenecen al
    * dominio o tienen Y perdida) definen estratos y conglomerados, como hace survey al restringir a un
    * dominio o con na.rm = TRUE; solo aportan cero al total linealizado. */
   function svyVar(z, h, c) {
@@ -369,6 +369,7 @@
       var zb = sum(zs) / m, ss = 0; for (i = 0; i < m; i++) ss += (zs[i] - zb) * (zs[i] - zb);
       v += m / (m - 1) * ss; nPsu += m; nStr++;
     }
+    if(lonely)throw Error('Diseño no estimable: '+lonely+' estratos con una sola PSU (política fail).');
     return { v: v, df: nPsu - nStr, nPsu: nPsuAll, nStrata: nStrAll, lonely: lonely };
   }
   function wvar(y, w, idx, m) { // varianza ponderada de svyvar(): Σw(y−m)²/Σw · n/(n−1)

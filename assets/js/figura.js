@@ -51,7 +51,7 @@
   function chipsFor(o) {
     var ess = st.meta.ess, n = '';
     if (ess && st.full && st.full.byK.cntry) { var cs = codesNow(), all = A.ctyAll(); n = cs.length === all.length ? all.length + ' países' : cs.length <= 3 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países'; }
-    var dis = ess ? (st.mode === 'cty' || (st.mode === 'reg' && st.sel.design) ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar') : 'Sin ponderar';
+    var dis = st.mode === 'cty' || (st.mode === 'reg' && st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar';
     return [['Población', ess ? 'Residentes 15+ · ' + (n || 'ESS11') : 'Filas del archivo'], ['Muestra', 'n = ' + f(o.n, 0) + (st.mode === 'clu' && st.sel.unit === 'cty' ? ' países' : ess ? ' personas' : ' filas')], ['Estimación', dis]];
   }
   function fichaFor(o) {
@@ -59,7 +59,7 @@
     var base = [['Población', popText()], ['Análisis', plain(o.test) + (o.why ? ' · ' + plain(o.why) : '')]];
     var v = varsText(); if (v) base.push(['Variables', v]);
     base.push(['Muestra', (st.mode === 'clu' && st.sel.unit === 'cty' ? 'n = ' + f(o.n, 0) + ' países' : 'n = ' + f(o.n, 0) + (st.meta.ess ? ' personas entrevistadas' : ' filas')) + (scopeText() ? ' · ' + scopeText() : '')]);
-    base.push(['Ponderación y diseño', st.mode === 'cty' ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
+    base.push(['Ponderación y diseño', st.mode === 'cty' || (st.mode==='reg'&&st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
     if (st.mode !== 'clu' && st.mode !== 'reg') base.push(['Valores perdidos', st.mode === 'cty' ? 'Se excluyen las filas con Y perdida; siguen definiendo estratos y conglomerados' : 'Casos completos en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + ')']);
     base.push(['Datos', dataText()]);
     base.forEach(function (r) { map[r[0]] = rows.length; rows.push(r); });
