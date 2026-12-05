@@ -55,3 +55,15 @@ Las siguientes tareas no se consideran completadas por esta entrega. Requieren u
 | H11 | Ámbito agregado rotulado como países ESS11, incluido Israel; gusto por el riesgo 0–6. |
 | H12 | Recuento principal de brechas significativas tras Bonferroni. |
 | H13 | Código R de términos tipificados con las constantes de centrado y escala de los casos completos efectivamente usados por la aplicación. |
+
+## Diseño muestral por defecto en los contrastes 01–05
+
+Con datos ESS, los contrastes χ² de independencia, *t*, ANOVA de uno y dos factores, correlación y proporción pasan a calcularse con el diseño muestral (`assets/js/disenio.js`, sobre `Survey2`): F de Rao–Scott de segundo orden, F de Wald con `regTermTest`, correlación ponderada con IC delta y proporción con IC logit y *t* de Wald. Los gl de diseño son los de todo el diseño seleccionado (`degf(des)`), salvo en el ANOVA de dos factores, que usa los gl de residuo de cada `svyglm`. La política de estratos solitarios es `fail`.
+
+| Elemento | Verificación |
+|---|---|
+| χ², *t*, ANOVA, ANOVA de dos factores, correlación y proporción con diseño | `tests/disenio.test.js` y `tests/disenio-reference.R` (R survey) sobre ES y ES+PT+IT con datos reales |
+| Código de R que genera la consola | Ejecutado en R y comparado con las cifras de la aplicación (χ², t, ANOVA, correlación, proporción) |
+| Texto de «Cómo contarlo» | `tests/contarlo.test.js` y `tests/survey2-browser.js` |
+
+La bondad de ajuste (F de Wald de H0: proporciones iguales) y el control por una tercera variable en *t*, ANOVA y correlación (`svyglm(Y ~ Z + X [+ X:Z])` con F de Wald por término) usan el diseño y están validados frente a R `survey`. Sin versión con diseño, y por tanto exploratorios: el control en tablas χ² (CMH), la clusterización (descriptiva, sin distribución muestral) y la regresión sin la casilla de diseño. El contraste clásico se conserva en cada resultado como referencia.

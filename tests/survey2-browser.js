@@ -23,24 +23,34 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('#ficheDetails').getAttribute('open'),null);
     await page.locator('#headline .contarlo-btn').click();
     const titular=await page.locator('.editorial-copy section').nth(0).locator('p').textContent();
-    assert.equal(titular,'Entre los encuestados de España, las personas de 15 a 29 años se identifican más con la búsqueda de diversión y placer que las de 75 años o más');
+    assert.equal(titular,'En España, las personas de 15 a 29 años se identifican más con la búsqueda de diversión y placer que las de 75 años o más');
     await page.keyboard.press('Escape');
     await page.locator('#mtabs button[data-i="4"]').click();
     const an=await page.evaluate(()=>window.__mediaESS.result);
-    assert(an.exploratory&&an.noP&&Number.isFinite(an.editorialInference.p));
+    assert(an.dsg&&!an.exploratory&&!an.noP&&an.editorialInference.design&&Number.isFinite(an.editorialInference.p));
     assert.equal(await page.locator('.descriptives').evaluate(el=>getComputedStyle(el).borderBottomWidth),'1px');
     await page.locator('#headline .contarlo-btn').click();
     const divulgativo=await page.locator('.editorial-copy section').nth(1).textContent();
     assert(divulgativo.includes(an.editorialInference.p<.05?'Se observan diferencias estadísticamente significativas':'no detecta diferencias estadísticamente significativas'));
-    assert(divulgativo.includes('sin ajuste por diseño')&&divulgativo.includes('variabilidad observada'));
+    assert(divulgativo.includes('diseño muestral del ESS')&&!divulgativo.includes('sin ajuste por diseño')&&divulgativo.includes('variabilidad observada'));
     await page.keyboard.press('Escape');
-    const subset=await page.evaluate(()=>{const A=window.__ess;A.setCountries(['ES','PT','IT']);const col=A.st.ds.byK.cntry,fac=A.factorOf(col),r=A.calc.anova({y:'stflife',x:'cntry'});let means={};col.v.forEach((v,i)=>{const y=A.st.ds.byK.stflife.v[i];if(y!==null){const t=means[v]||(means[v]=[0,0]);t[0]+=y;t[1]++;}});return {n:col.v.length,levels:fac.levels,codes:fac.codes.length,aligned:fac.codes.every((x,i)=>fac.levels[x]===col.v[i]),groups:r.editorialClassic.groups,means};});
+    const subset=await page.evaluate(()=>{const A=window.__ess;A.setCountries(['ES','PT','IT']);const col=A.st.ds.byK.cntry,fac=A.factorOf(col),r=A.calc.anova({y:'stflife',x:'cntry'});let means={};col.v.forEach((v,i)=>{const y=A.st.ds.byK.stflife.v[i];if(y!==null){const w=A.st.ds.byK.anweight.v[i],t=means[v]||(means[v]=[0,0]);t[0]+=w*y;t[1]+=w;}});return {n:col.v.length,levels:fac.levels,codes:fac.codes.length,aligned:fac.codes.every((x,i)=>fac.levels[x]===col.v[i]),groups:r.editorialClassic.groups,means};});
     assert.equal(subset.n,6082);assert.equal(subset.codes,subset.n);assert.deepEqual(subset.levels.sort(),['ES','IT','PT']);assert(subset.aligned);for(const g of subset.groups)assert(Math.abs(g.mean-subset.means[g.label][0]/subset.means[g.label][1])<1e-10);
     const regSubset=await page.evaluate(()=>{const A=window.__ess,s={y:'stflife',xs:['edad'],model:'lm',std:true,fe:true,design:true,view:'forest',focal:'edad',form:'lin',mod:'',refs:{}};return A.calc.reg(s);});
     assert(!regSubset.error);assert(regSubset.post.includes('país: IT')&&regSubset.post.includes('país: PT'));assert(!regSubset.post.includes('país: BE'));assert(!regSubset.code.includes('scale(edad)'));assert(regSubset.code.includes('I((edad - ('));
     // Referencias WLS independientes, numpy.linalg.lstsq sobre las mismas filas.
     assert.match(regSubset.post,/país: IT<\/td><td class="r">-0,767/);assert.match(regSubset.post,/país: PT<\/td><td class="r">-0,935/);
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
+    // Contrastes 01–05 con el diseño del ESS; cifras idénticas a R survey (tests/disenio-reference.R) y código R coherente.
+    const dis=await page.evaluate(()=>{const A=window.__ess,o={};o.chi=A.calc.chi({x:'sexo',y:'fuma',yates:true,gof:false});o.cor=A.calc.cor({x:'edad',y:'ppltrst'});o.t=A.calc.t({y:'stflife',x:'sexo',l1:'Mujer',l2:'Hombre',welch:true});o.an=A.calc.anova({y:'stflife',x:'estudios'});o.bin=A.calc.bin({v:'fuma',lv:'Sí',p0:.25,alt:'two.sided'});o.two=A.calc.two({y:'stflife',a:'estudios',b:'sexo',inter:false});o.gof=A.calc.chi({x:'sexo',gof:true});
+      return Object.fromEntries(Object.entries(o).map(([k,v])=>[k,{dsg:!!v.dsg,p:v.p,fail:v.dsgFail||null,code:v.code||'',test:v.test}]));});
+    for(const k of ['chi','cor','t','an','bin','two'])assert(dis[k].dsg&&!dis[k].fail,k+' '+dis[k].fail);
+    assert(Math.abs(dis.chi.p-5.495880251424092e-7)<1e-12&&Math.abs(dis.cor.p-0.6321104681794742)<1e-9&&Math.abs(dis.t.p-0.4642449519205112)<1e-9&&Math.abs(dis.bin.p-0.004816813139395169)<1e-9);
+    assert(/svychisq\(~sexo \+ fuma, des, statistic = "F"\)/.test(dis.chi.code)&&/regTermTest\(fit, ~estudios, df = degf\(des\)\)/.test(dis.an.code)&&/svyciprop/.test(dis.bin.code)&&/survey.lonely.psu = "fail"/.test(dis.t.code));
+    // La bondad de ajuste y el control por una tercera variable (t, ANOVA, correlación) también usan el diseño.
+    const gz=await page.evaluate(()=>{const A=window.__ess,st=A.st;const g=A.calc.chi({x:'estudios',gof:true});A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'sexo',zi:false});A.renderAll();return {g:{dsg:!!g.dsg,p:g.p,code:g.code},post:document.getElementById('post').innerText,code:document.getElementById('rcode').textContent};});
+    assert(gz.g.dsg&&gz.g.p<1e-10&&/pf\(W\/\(k - 1\)/.test(gz.g.code));
+    assert(/Con el diseño del ESS: Wald F/.test(gz.post)&&!/contraste clásico, sin diseño muestral; es exploratorio/.test(gz.post)&&/regTermTest\(fit, ~estudios\)/.test(gz.code));
     await page.locator('#mtabs button[data-i="7"]').click();
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');
     await page.locator('#ctysel summary').click();
