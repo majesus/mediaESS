@@ -21,6 +21,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
     assert.equal(await page.locator('#ficheDetails').getAttribute('open'),null);
+    await page.locator('#mtabs button[data-i="4"]').click();
+    const an=await page.evaluate(()=>window.__mediaESS.result);
+    assert(an.exploratory&&an.noP&&Number.isFinite(an.editorialInference.p));
+    await page.locator('#headline .contarlo-btn').click();
+    const divulgativo=await page.locator('.editorial-copy section').nth(1).textContent();
+    assert(divulgativo.includes(an.editorialInference.p<.05?'Se observan diferencias estadísticamente significativas':'no detecta diferencias estadísticamente significativas'));
+    assert(divulgativo.includes('sin ajuste por diseño')&&divulgativo.includes('variabilidad observada'));
+    await page.keyboard.press('Escape');
     await page.locator('#mtabs button[data-i="7"]').click();
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');
     await page.locator('#ctysel summary').click();
