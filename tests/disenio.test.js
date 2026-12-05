@@ -1,0 +1,42 @@
+/* Contrastes χ², t, ANOVA, correlación y proporción con diseño muestral (assets/js/disenio.js).
+ * Con --dump <ruta.json> vuelca los resultados para tests/disenio-reference.R (R survey). */
+const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'), D=require('../assets/js/disenio.js');
+const near=(a,b,t=1e-8)=>assert(Math.abs(a-b)<t,a+' != '+b);
+const lines=fs.readFileSync(path.join(__dirname,'../data/ess11_europa.csv'),'utf8').trim().split(/\r?\n/), H=lines.shift().split(',');
+const all=lines.map(l=>l.split(',')), idx=k=>H.indexOf(k);
+function view(cs){
+  const rows=all.filter(r=>cs.includes(r[0])), cv=k=>rows.map(r=>r[idx(k)]===''?null:r[idx(k)]), nv=k=>cv(k).map(x=>x===null?null:Number(x));
+  return {cv,nv,base:{w:nv('anweight'),h:cv('stratum'),p:cv('psu'),c:cv('cntry')},n:rows.length};
+}
+const out={}, sets={ES:['ES'],ESPTIT:['ES','PT','IT']};
+for(const [name,cs] of Object.entries(sets)){
+  const v=view(cs), b=v.base, o=out[name]={cs};
+  o.chi=D.chi({...b,x:v.cv('sexo'),y:v.cv('fuma')});
+  o.chi3=D.chi({...b,x:v.cv('estudios'),y:v.cv('habitat')});
+  o.two=D.two({...b,y:v.nv('stflife'),g:v.cv('sexo'),a:'Mujer',b:'Hombre'});
+  o.groups=D.groups({...b,y:v.nv('stflife'),g:v.cv('estudios')});
+  o.cor=D.cor({...b,x:v.nv('edad'),y:v.nv('ppltrst')});
+  o.bin=D.bin({...b,ind:v.cv('fuma').map(x=>x===null?null:Number(x==='Sí')),p0:.25,alt:'two.sided'});
+  o.binG=D.bin({...b,ind:v.cv('fuma').map(x=>x===null?null:Number(x==='Sí')),p0:.25,alt:'greater'});
+  o.anova2=D.anova2({...b,y:v.nv('stflife'),a:v.cv('estudios'),b:v.cv('sexo'),la:['Básicos','Medios','Superiores'],lb:['Hombre','Mujer'],inter:true});
+  assert(o.anova2.cells.length===6&&o.anova2.cells.every(q=>q.n>=2&&q.lo<q.m&&q.m<q.hi));
+  assert(o.anova2.inter.q===2&&o.anova2.bGivenA.q===1&&o.anova2.aGivenB.q===2);
+  if(name==='ESPTIT'){o.anova2c=D.anova2({...b,y:v.nv('stflife'),a:v.cv('cntry'),b:v.cv('sexo'),la:['ES','IT','PT'],lb:['Hombre','Mujer'],inter:false});assert(!o.anova2c.inter);}
+  assert(o.chi.p>=0&&o.chi.p<=1&&o.chi.df1>0);
+  assert(o.groups.eta2>0&&o.groups.eta2<1&&o.groups.pairs.length===3);
+  near(o.two.F,o.two.diff**2/o.two.se**2,1e-6*Math.max(1,o.two.F));
+  assert(o.two.ci[0]<o.two.diff&&o.two.diff<o.two.ci[1]);
+  assert(o.cor.ci[0]<o.cor.r&&o.cor.r<o.cor.ci[1]);
+  assert(o.bin.ci[0]<o.bin.est&&o.bin.est<o.bin.ci[1]);
+  near(o.binG.p,o.bin.est>.25?o.bin.p/2:1-o.bin.p/2,1e-12);
+  assert(o.bin.df===o.chi.df);
+}
+// El diseño debe ser invariante a un reescalado de los pesos y exigir diseño completo.
+const v=view(['ES']), a=D.cor({...v.base,x:v.nv('edad'),y:v.nv('ppltrst')}), b=D.cor({...v.base,w:v.base.w.map(x=>7*x),x:v.nv('edad'),y:v.nv('ppltrst')});
+near(a.r,b.r,1e-10);near(a.se,b.se,1e-10);
+assert.throws(()=>D.chi({...v.base,p:v.base.p.map(()=>1),x:v.cv('sexo'),y:v.cv('fuma')}),/única PSU/);
+assert.throws(()=>D.chi({...v.base,w:v.base.w.map((x,i)=>i?x:null),x:v.cv('sexo'),y:v.cv('fuma')}),/inválidos/);
+assert.throws(()=>D.test('xx',{}),/sin versión/);
+const di=process.argv.indexOf('--dump');
+if(di>0)fs.writeFileSync(process.argv[di+1],JSON.stringify(out));
+console.log('Contrastes con diseño muestral: comprobaciones superadas');

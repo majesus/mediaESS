@@ -6,6 +6,15 @@ let r=C.main(o,c);verify(r);assert.match(r[1].text,/los datos no permiten afirma
 o.editorial.contrasts[0].hi=-.1;r=C.main(o,c);verify(r);assert.match(r[1].text,/los datos apuntan a una relación/);assert.doesNotMatch(r[1].text,/los datos no permiten afirmar/);
 o.exploratory=true;r=C.main(o,c);assert.match(r[0].text,/Entre los encuestados de España/);assert.doesNotMatch(r[1].text,/se detecta una asociación estadística/);
 const an={test:'ANOVA de un factor',n:1823,noP:true,exploratory:true,p:.00001,editorialInference:{p:.00001,n:1823,controlled:false},editorialClassic:{kind:'anova',x:'Estudios',y:'Valoración de la inmigración',eta2:.096,groups:[{label:'Básicos',mean:5},{label:'Superiores',mean:7}],pairs:[{a:'Básicos',b:'Superiores',p:.001}]},stats:[['η²','0,096']]};
+
+// Contrastes con diseño muestral (ESS): titular en la población, sin «análisis exploratorio» y con la cautela del diseño.
+{const dn={test:'ANOVA de un factor · Wald con diseño (ESS)',n:1823,p:.00001,editorialInference:{p:.00001,n:1823,controlled:false,design:true},editorialClassic:{kind:'anova',x:'Estudios',y:'Valoración de la inmigración',eta2:.096,groups:[{label:'Básicos',mean:5},{label:'Superiores',mean:7}],pairs:[{a:'Básicos',b:'Superiores',p:.001}]},stats:[['F Wald (2; 410)','46,96']]};
+const dr=C.main(dn,{...c,mode:'manual'});verify(dr);
+assert.doesNotMatch(dr[0].text,/Entre los encuestados|exploratorio/);assert.match(dr[0].text,/^En España, /);
+assert.match(dr[1].text,/diseño muestral del ESS/);assert.match(dr[1].text,/no establece causas/);assert.doesNotMatch(dr[1].text,/exploratorio|sin ajuste por diseño/);
+assert.match(dr[2].text,/Contraste con el diseño muestral del ESS: p < 0,001/);assert.match(dr[3].text,/bajo el diseño muestral/);
+const dc=C.main({test:'χ² con diseño',n:900,p:.2,editorialInference:{p:.2,n:900,controlled:false,design:true},editorialClassic:{kind:'chi',x:'Sexo',y:'Fuma',v:.04,low:0,cells:4}},{...c,mode:'manual'});verify(dc);
+assert.match(dc[0].text,/^En España, /);assert.match(dc[1].text,/no detecta una asociación estadísticamente significativa/);}
 const ac={...c,mode:'auto'};
 r=C.main(an,ac);verify(r);assert.match(r[1].text,/Se observan diferencias estadísticamente significativas/);assert.match(r[1].text,/9,6 %/);assert.match(r[1].text,/p < 0,001, sin ajuste por diseño/);assert.match(r[1].text,/Bonferroni/);assert.match(r[1].text,/no incorpora la ponderación y el diseño/);
 assert.match(r[0].text,/Superiores|superiores/);assert.match(r[0].text,/más alta/);assert.doesNotMatch(r[0].text,/ANOVA|análisis exploratorio|Diferencias de medias en la muestra/);
