@@ -50,10 +50,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('.editorial-copy-btn').count(),4);
     assert((await page.locator('#bm-body').textContent()).includes('no un contraste de hipótesis'));
     assert((await page.locator('#bm-body').textContent()).includes('España'));
+    assert.equal(await page.locator('.editorial-source').count(),2);
     await page.context().grantPermissions(['clipboard-read','clipboard-write']);
     await page.locator('.editorial-copy-btn[data-copy="1"]').click();
     await page.waitForFunction(()=>document.querySelector('.editorial-copy-btn[data-copy="1"]').textContent==='Copiado');
-    assert((await page.evaluate(()=>navigator.clipboard.readText())).includes('España'));
+    const copied=await page.evaluate(()=>navigator.clipboard.readText());assert(copied.includes('España')&&copied.includes('\nFuente: '));assert(!copied.includes('..'));
     await page.keyboard.press('Escape');
     assert(await page.locator('#headline .contarlo-btn').evaluate(b=>b===document.activeElement));
     await page.locator('.descriptives summary').click();
@@ -67,6 +68,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.locator('#headline .contarlo-btn').click();
     const editorial=await page.locator('#bm-body').textContent();
     assert(editorial.includes('no se detecta una asociación estadísticamente significativa'));
+    assert(editorial.includes('los datos no permiten afirmar que exista una relación'));
     assert(editorial.includes('Edad (años)')&&editorial.includes('10.21338/ess11e04_2'));
     await page.keyboard.press('Escape');
     await page.locator('#mtabs button[data-i="7"]').click();
