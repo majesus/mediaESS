@@ -542,7 +542,8 @@
     return 'La diferencia es detectable bajo los supuestos del contraste y con un efecto ' + eff + '. Evalúe su relevancia y valide cualquier uso predictivo antes de decidir.';
   }
   function vd(p, yes, no) { return p < .05 ? yes + ' (p < 0,05)' : no; }
-  var V_YES = 'Se rechaza H₀: hay asociación', V_NO = 'No se rechaza H₀: sin evidencia de asociación';
+  function VY(a, b) { return 'Se rechaza H₀: hay asociación entre «' + a.l + '» y «' + b.l + '»'; }
+  function VN(a, b) { return 'No se rechaza H₀: sin evidencia de asociación entre «' + a.l + '» y «' + b.l + '»'; }
   function planning(eff, p, xl, yl, dz) { // redacción de la slide 132
     xl = xl.toLowerCase();
     if (!st.meta.ess) return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
@@ -660,7 +661,7 @@
     o.stats = [['χ² (gl ' + c.df + ')', f(c.stat, 2)], ['V de Cramér', f(c.V, 3)], ['celdas E < 5', c.low + ' / ' + c.cells]];
     o.svg = chartStack(rl, tb, cl, c.stdres); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var bi = 0, bj = 0; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { if (z > c.stdres[bi][bj]) { bi = a; bj = b; } }); });
-    o.verdict = vd(c.p, V_YES, V_NO); o.tree = 'chi';
+    o.verdict = vd(c.p, VY(cx, cy), VN(cx, cy)); o.tree = 'chi';
     o.read = 'Mayor exceso sobre lo esperado: ' + rl[bi].toLowerCase() + ' en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total; residuo ' + f(c.stdres[bi][bj], 1) + '). Efecto ' + eff + ' (V = ' + f(c.V, 2) + ').' + planning(eff, c.p, cx.l, cy.l);
     o.three = [['Evidencia', 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)) + (c.low ? '. Atención: ' + c.low + ' celdas con frecuencia esperada < 5; el contraste puede no ser fiable.' : '.')],
       ['Tamaño', 'V de Cramér = ' + f(c.V, 2) + ' (efecto ' + eff + '). Mayor exceso sobre lo esperado: «' + rl[bi] + '» en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % de la fila frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total).'],
@@ -680,7 +681,7 @@
       o.test = 'χ² de independencia · F de Rao–Scott (diseño ESS)'; o.p = r.p; o.n = r.n; o.tree = 'chi';
       o.editorialClassic = { kind: 'chi', x: cx.l, y: cy.l, v: r.v, low: 0, cells: r.cells.length };
       o.stats = [['F Rao–Scott (' + f(r.df1, Math.abs(r.df1 - Math.round(r.df1)) < 1e-9 ? 0 : 2) + '; ' + f(r.df2, 0) + ')', f(r.F, 2)], ['V de Cramér pond.', f(r.v, 3)], ['gl de diseño', f(r.df, 0)]];
-      o.verdict = vd(r.p, V_YES, V_NO);
+      o.verdict = vd(r.p, VY(cx, cy), VN(cx, cy));
       o.read = (exc ? 'Mayor exceso sobre lo esperado: ' + exc + '. ' : '') + 'Efecto ' + effD + ' (V = ' + f(r.v, 2) + ').' + planning(effD, r.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 'F de Rao–Scott = ' + f(r.F, 2) + ', gl = ' + f(r.df1, 2) + '; ' + f(r.df2, 1) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '. Con ' + f(r.n, 0) + ' casos válidos, ponderados con anweight y con errores de diseño.'],
         ['Tamaño', 'V de Cramér ponderada = ' + f(r.v, 2) + ' (efecto ' + effD + ')' + (exc ? '. Mayor exceso sobre lo esperado: ' + exc : '') + '.'],
@@ -740,7 +741,7 @@
     var gi = t.g.map(function (g) { var h = S.qt(.975, g.n - 1) * g.sd / Math.sqrt(g.n); return { n: g.n, m: g.m, ci: [g.m - h, g.m + h] }; });
     var all = gs[0].concat(gs[1]);
     o.svg = chartMeans([s.l1, s.l2], gi, S.mean(all), 'Media e IC 95 % de cada grupo'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
-    o.verdict = vd(t.p, V_YES, V_NO); o.tree = 't'; o.eff = eff;
+    o.verdict = vd(t.p, VY(cx, cy), VN(cx, cy)); o.tree = 't'; o.eff = eff;
     o.read = s.l2 + ': ' + f(t.g[1].m, 2) + ' frente a ' + f(t.g[0].m, 2) + ' (' + s.l1.toLowerCase() + '); diferencia de ' + f(Math.abs(t.diff), 2) + ' puntos, efecto ' + eff + ' (d = ' + f(t.d, 2) + ').' + planning(eff, t.p, cx.l, cy.l);
     o.three = [['Evidencia', 't = ' + f(t.t, 2) + ', gl = ' + f(t.df, 1) + ', p ' + (t.p < .001 ? '< 0,001' : '= ' + f(t.p, 4)) + '. IC 95 % de la diferencia (' + s.l1 + ' − ' + s.l2 + '): ' + f(t.ci[0], 2) + ' a ' + f(t.ci[1], 2) + '.'],
       ['Tamaño', s.l1 + ': ' + f(t.g[0].m, 2) + ' · ' + s.l2 + ': ' + f(t.g[1].m, 2) + '; diferencia ' + f(t.diff, 2) + (cy.unit ? ' ' + cy.unit : '') + ', d = ' + f(t.d, 2) + ' (efecto ' + eff + ').'],
@@ -754,7 +755,7 @@
       o.editorialClassic = { kind: 't', y: cy.l, x: cx.l, groups: [{ label: s.l1, mean: A0.m }, { label: s.l2, mean: B0.m }], diff: r.diff, ci: r.ci, d: r.d };
       o.stats = [['t (gl ' + f(r.df, 0) + ')', f(tD, 3)], ['d de Cohen pond.', f(r.d, 2)], ['Δ medias', f(r.diff, 2)]];
       o.svg = chartMeans([s.l1, s.l2], r.rows.map(function (g) { return { n: g.n, m: g.m, ci: [g.lo, g.hi] }; }), (A0.m * A0.sw + B0.m * B0.sw) / (A0.sw + B0.sw), 'Media ponderada e IC 95 % de diseño de cada grupo');
-      o.verdict = vd(r.p, V_YES, V_NO);
+      o.verdict = vd(r.p, VY(cx, cy), VN(cx, cy));
       o.read = s.l2 + ': ' + f(B0.m, 2) + ' frente a ' + f(A0.m, 2) + ' (' + s.l1.toLowerCase() + '); diferencia de ' + f(Math.abs(r.diff), 2) + ' puntos, efecto ' + effD + ' (d ponderada = ' + f(r.d, 2) + ').' + planning(effD, r.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 't = ' + f(tD, 2) + ', gl de diseño = ' + f(r.df, 0) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)) + '. IC 95 % de la diferencia (' + s.l1 + ' − ' + s.l2 + '): ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + ', con errores típicos de linealización de Taylor.'],
         ['Tamaño', s.l1 + ': ' + f(A0.m, 2) + ' · ' + s.l2 + ': ' + f(B0.m, 2) + '; diferencia ' + f(r.diff, 2) + (cy.unit ? ' ' + cy.unit : '') + ', d ponderada = ' + f(r.d, 2) + ' (efecto ' + effD + ').'],
@@ -777,7 +778,7 @@
     a.st.forEach(function (g) { var h = 1.96 * g.sd / Math.sqrt(g.n); g.ci = [g.m - h, g.m + h]; });
     o.svg = chartMeans(labs, a.st, a.gm, 'Media y IC 95 % · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
-    o.verdict = vd(a.p, V_YES, V_NO); o.tree = 'anova'; o.eff = eff;
+    o.verdict = vd(a.p, VY(cx, cy), VN(cx, cy)); o.tree = 'anova'; o.eff = eff;
     o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' explica el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Bonferroni compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
     window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
     o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
@@ -797,7 +798,7 @@
       o.editorialClassic = { kind: 'anova', y: cy.l, x: cx.l, eta2: r.eta2, groups: labs.map(function (l, i) { return { label: l, mean: stD[i].m }; }), pairs: prD.map(function (q) { return { a: labs[q.i], b: labs[q.j], p: q.pb }; }) };
       o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', sgD + ' / ' + mD]];
       o.svg = chartMeans(labs, stD, r.gm, 'Media ponderada e IC 95 % de diseño · eje ampliado al rango de las medias');
-      o.verdict = vd(r.p, V_YES, V_NO);
+      o.verdict = vd(r.p, VY(cx, cy), VN(cx, cy));
       o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' explica el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Bonferroni compara cada par con α = 0,05 / ' + mD + '.' + planning(effD, r.p, cx.l, cy.l, true);
       window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
       o.three = [['Evidencia', 'F de Wald(' + r.q + '; ' + f(r.df, 0) + ') = ' + f(r.F, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)) + '. Solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
@@ -875,7 +876,7 @@
     o.editorialClassic={kind:'cor',x:cx.l,y:cy.l,r:r.r,ci:r.ci};
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
-    o.verdict = vd(r.p, V_YES, V_NO); o.tree = 'r';
+    o.verdict = vd(r.p, VY(cx, cy), VN(cx, cy)); o.tree = 'r';
     o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + '. «' + cx.l + '» explica el ' + f(r.r * r.r * 100, 1) + ' % de las diferencias individuales (efecto ' + eff + ').' + planning(eff, r.p, cx.l, cy.l);
     o.three = [['Evidencia', 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '; IC 95 % de r: ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + '.'],
       ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Explica el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
@@ -889,7 +890,7 @@
       o.editorialClassic = { kind: 'cor', x: cx.l, y: cy.l, r: q.r, ci: q.ci };
       o.stats = [['r ponderada', f(q.r, 3)], ['EE (Taylor)', f(q.se, 3)], ['r²', f(q.r * q.r * 100, 1) + ' %']];
       o.svg = chartScatter(xs, ys, { a: q.a, b: q.b }, cx.l, cy.l, 'recta de mínimos cuadrados ponderados (anweight)');
-      o.verdict = vd(q.p, V_YES, V_NO);
+      o.verdict = vd(q.p, VY(cx, cy), VN(cx, cy));
       o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' (recta ponderada). «' + cx.l + '» explica el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').' + planning(effD, q.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 'r ponderada = ' + f(q.r, 3) + ', EE = ' + f(q.se, 3) + ', t(' + f(q.df, 0) + ') = ' + f(tD, 2) + ', p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '; IC 95 % (delta, escala de Fisher): ' + f(q.ci[0], 2) + ' a ' + f(q.ci[1], 2) + '.'],
         ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Explica el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
