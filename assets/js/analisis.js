@@ -103,8 +103,8 @@
     if (unit !== 'cty') {
       var worst = per.slice().sort(function (a, b) { return b.pct - a.pct; }).slice(0, 6);
       h += '<table class="res"><thead><tr><th>Variable</th><th class="r">NA</th><th class="r">% NA</th><th>Estado</th></tr></thead><tbody>' + worst.map(function (q) { var d = dropped.filter(function (x) { return x.k === q.k; })[0]; return '<tr><td>' + esc(q.k) + '</td><td class="r">' + f(q.na, 0) + '</td><td class="r">' + f(q.pct * 100, 1) + '</td><td>' + (d ? '<b style="color:var(--accent)">descartada</b>' : 'incluida') + '</td></tr>'; }).join('') + '</tbody></table>';
-      if (rep.n / rep.n0 < .7) h += '<div class="ctlv sup"><b>Atención</b> · se conserva menos del 70 % de los casos: si los NA no son aleatorios (p. ej. los minutos en Internet solo existen para quien usa Internet) los grupos pueden sesgarse. Pruebe a imputar o a descartar la variable con más NA.</div>';
-      else h += '<div class="ctlv ok"><b>Cobertura</b> · se conserva el ' + f(rep.n / rep.n0 * 100, 0) + ' % de los casos. La eliminación por lista es válida si los NA son aleatorios; compruebe que los grupos no cambian con la imputación.</div>';
+      if (rep.n / rep.n0 < .7) h += '<div class="ctlv sup"><b>Atención</b> · se conserva menos del 70 % de los casos. La no aplicabilidad o no respuesta puede sesgar la agrupación; revise la cobertura y la selección de variables. No impute ausencias estructurales automáticamente.</div>';
+      else h += '<div class="ctlv ok"><b>Cobertura</b> · se conserva el ' + f(rep.n / rep.n0 * 100, 0) + ' % de los casos. Revise las causas de los perdidos y la sensibilidad de los grupos a la limpieza; la imputación simple puede distorsionar la estructura.</div>';
     } else if (dropped.length) h += '<div class="ctlv sup"><b>Países excluidos</b> · ' + dropped.map(function (d) { return esc(CNAME(d.c) + ' (sin datos en ' + d.k + ')'); }).join('; ') + '.</div>';
     return h + '</div>';
   }
@@ -141,7 +141,7 @@
       return 'Grupo ' + (g.k + 1) + ' · ' + f(g.n, 0) + (unit === 'cty' ? ' países' : ' personas') + who + ': ' + z.map(function (q) { return (q.v > 0 ? 'alto' : 'bajo') + ' en «' + (labs[q.k] || q.k) + '» (' + (q.v > 0 ? '+' : '−') + f(Math.abs(q.v), 1) + ' DE)'; }).join(' y ') + '.';
     });
   }
-  function strength(sil) { return sil >= .7 ? 'muy fuerte' : sil >= .5 ? 'fuerte' : sil >= .25 ? 'razonable pero con solapamiento' : 'débil: los grupos no están claramente separados'; }
+  function strength(sil) { return sil > .70 ? 'fuerte' : sil > .50 ? 'razonable' : sil > .25 ? 'débil, posiblemente artificial' : 'sin estructura sustancial'; }
 
   calc.clu = function (s) {
     var vars = s.vars.filter(function (k) { return colOf(k); }), dropped = [];
@@ -197,16 +197,17 @@
     o.cap = (isC ? 'Países' : 'Personas') + ' agrupados por ' + vars.length + ' variables · ' + algoName + ' · k = ' + K; o.n = n;
     o.test = 'Clusterización · ' + algoName; o.why = (isC ? 'Unidad: países (medias ponderadas)' : 'Unidad: personas') + ' · variables tipificadas · ' + vars.length + ' variables';
     o.stats = [['Grupos', K + (C.noise ? ' + ' + C.noise + ' ruido' : '')], ['Silueta media', f(sil.mean, 3)], ['Varianza entre grupos', f(r2 * 100, 0) + ' %']];
-    o.noP = true; o.weak = !(sil.mean >= .25);
+    o.noP = true; o.weak = !(sil.mean > .50);
     o.verdict = 'Estructura de grupos ' + strength(sil.mean) + ' (silueta ' + f(sil.mean, 2) + ')';
     var desc = describe(vars, labs, cenZall, groups, isC ? 'cty' : 'pers', members);
     o.read = desc.join(' ') + (isC ? ' <strong>Para el periodista</strong>: los grupos describen cercanía en las variables elegidas, no «bloques» culturales cerrados; compruebe los países frontera (silueta baja).' : ' <strong>Para el planificador</strong>: perfile cada grupo con las variables observables de la tabla antes de convertirlo en segmento.');
     o.three = [['Evidencia', 'Silueta media = ' + f(sil.mean, 3) + ' (' + strength(sil.mean) + '); Calinski-Harabasz = ' + f(ch, 1) + '; Davies-Bouldin = ' + f(db, 3) + ' (menor es mejor)' + (sample ? '; calculado sobre una submuestra de ' + f(n, 0) + ' personas' : '') + '.'],
       ['Tamaño', 'Los grupos explican el ' + f(r2 * 100, 0) + ' % de la variación total (suma de cuadrados entre grupos / total). ' + groups.filter(function (g) { return g.k >= 0; }).map(function (g) { return 'Grupo ' + (g.k + 1) + ': ' + f(g.n, 0); }).join(' · ') + '.'],
-      ['Relevancia', sil.mean < .25 ? 'No hay estructura de grupos clara: no conviene interpretar los grupos como segmentos reales. Pruebe otras variables, otro k o HDBSCAN (que admite que haya ruido).' : 'Los grupos están razonablemente separados; interprételos como tipologías descriptivas y no como categorías causales.'],
+      ['Relevancia', (sil.mean <= .25?'No hay estructura sustancial.':sil.mean <= .50?'La estructura es débil y puede ser artificial.':'La separación interna es '+strength(sil.mean)+'.')+' No demuestra segmentos reales ni validez externa.'+(s.auto&&s.algo!=='hdbscan'?' k se eligió maximizando la silueta que se informa; puede ser optimista.':'')],
       ['Limpieza de NA', isC ? 'Medias ponderadas por país ignorando los NA individuales; ' + (lostC.length ? lostC.length + ' países sin datos en alguna variable quedan fuera.' : 'ningún país excluido.') : 'N inicial ' + f(rep.n0, 0) + ' → ' + f(rep.n, 0) + ' (' + f(rep.n / rep.n0 * 100, 1) + ' %); método: ' + (rep.method === 'listwise' ? 'eliminación por lista' : rep.method === 'mean' ? 'imputación por la media' : 'imputación por la mediana') + (dropped.length ? '; variables fuera: ' + dropped.map(function (d) { return d.k; }).join(', ') : '') + '.']];
     o.post = profileHTML(vars, labs, groups, cen, cenZall, obsRows, members, isC ? 'cty' : 'pers') + naReport(rep, per, dropped, isC ? 'cty' : 'pers') + sweepHTML(C.sweep, K) +
       (dropped.filter(function (d) { return d.pct === 0 && /índice/.test(d.why); }).length ? '<div class="ctlv sup"><b>Doble recuento evitado</b> · ' + dropped.filter(function (d) { return /índice/.test(d.why); }).map(function (d) { return esc(d.k + ' (' + d.why + ')'); }).join('; ') + '.</div>' : '');
+    if(!isC&&rep.method!=='listwise'){var rr=idxFit||idxRows;var impBy=groups.map(g=>{var nImp=0;lab.forEach((v,i)=>{if(v===g.k&&vars.some(k=>{var x=colOf(k).v[rr[i]];return x==null||!Number.isFinite(x);}))nImp++;});return (g.k<0?'Ruido':'Grupo '+(g.k+1))+': '+nImp+'/'+g.n+' ('+f(nImp/g.n*100,1)+' %)';});o.post+='<div class="ctlv sup"><b>Imputación simple y grupos</b> · Puede reducir dispersión y crear grupos artificiales. Casos con alguna variable imputada entre las variables finales: '+esc(impBy.join('; '))+'. Compare con eliminación por lista y otras especificaciones.</div>';}
     o.ficha = [['Algoritmo', algoName + (s.algo === 'kmeans' ? ' (k-means++, 25 reinicios, semilla 1)' : '') + (s.algo === 'hdbscan' ? ' (tamaño mínimo ' + (isC ? s.mcs : s.mcsP) + ')' : '') + ' · k = ' + K + (s.auto && s.algo !== 'hdbscan' ? ' elegido por silueta' : '')],
       ['Ponderación y diseño', isC ? 'Medias por país ponderadas con anweight; los grupos se forman sobre las medias nacionales' : 'Sin ponderar: agrupa personas de la muestra'],
       ['Variables (' + vars.length + ')', vars.join(', ') + ' · tipificadas (z)'],
@@ -539,7 +540,7 @@
     if (s.model === 'pois' && res.pearsonDisp > 1.5) warns.push('sobredispersión (φ = ' + f(res.pearsonDisp, 1) + '): se usan errores cuasi-Poisson, más amplios que los de Poisson');
     if (!design && st.ctys.length !== 1 && !useFE && st.ds.byK.cntry) warns.push('muestra conjunta de varios países sin efectos fijos: las diferencias entre países pueden confundirse con los predictores');
     if (!design && A.hasDesign()) warns.push('sin ponderar: el modelo describe la muestra y no la población; marque «Con diseño muestral» para estimar con anweight, psu y stratum');
-    if (design && res.dinfo && res.dinfo.lonely) warns.push(res.dinfo.lonely + ' estratos con un solo conglomerado: contribución a varianza omitida; contraste la sensibilidad con otra política de estratos solitarios');
+    if (design && res.dinfo && res.dinfo.lonely) warns.push(res.dinfo.lonely + ' estratos con un solo conglomerado: inferencia no estimable');
     if (s.model === 'logit') warns.push('AUC, exactitud y prevalencia se calculan sobre la muestra de ajuste (ponderada si procede); no validan predicción fuera de muestra');
     if (s.model === 'ord') warns.push('supuesto de odds proporcionales no verificado; uso exploratorio');
     var sizeTxt = s.model === 'lm' ? 'R² = ' + f(res.r2, 3) + ' (ajustado ' + f(res.r2adj, 3) + '): los predictores explican el ' + f(res.r2 * 100, 1) + ' % de la varianza de «' + cy.l + '».' : s.model === 'logit' ? 'AUC aparente (entrenamiento) = ' + f(res.auc, 3) + ' (0,5 = azar; 1 = discriminación perfecta); pseudo-R² de McFadden = ' + f(res.mcfadden, 3) + '; acierto con corte 0,5 = ' + f(res.accuracy * 100, 1) + ' % frente a ' + f(Math.max(res.prevalence, 1 - res.prevalence) * 100, 1) + ' % de la clase mayoritaria.' : 'Pseudo-R² = ' + f(res.mcfadden, 3) + '.';
@@ -550,7 +551,7 @@
       '<b class="post-h" style="margin-top:8px">Contraste conjunto por variable (Wald)</b><table class="res"><thead><tr><th>Variable</th><th class="r">gl</th><th class="r">' + (joint.length && joint[0].w.kind === 'F' ? 'F' : 'χ²') + '</th><th class="r">p</th></tr></thead><tbody>' + joint.map(function (j) { return j.w.error ? '<tr><td>' + esc(j.name) + '</td><td class="r" colspan="3">no estimable</td></tr>' : '<tr><td>' + esc(j.name) + '</td><td class="r">' + (j.w.kind === 'F' ? j.w.q + '; ' + f(j.w.df, 0) : j.w.q) + '</td><td class="r">' + f(j.w.stat, 2) + '</td><td class="r ' + (j.w.p < .05 ? 's' : '') + '">' + fp(j.w.p) + '</td></tr>'; }).join('') + '</tbody></table>' +
       '<p class="hint" style="margin-top:5px">Referencias de las categóricas: ' + esc(refs.join(' · ') || '—') + '. ' + (s.model === 'ord' ? 'Umbrales (logit): ' + res.thresholds.map(function (t) { return f(t.b, 2); }).join(' | ') + '.' : '') + (res.aic !== undefined ? ' AIC = ' + f(res.aic, 1) + '.' : '') + '</p>' + (warns.length ? '<div class="ctlv sup"><b>Cautelas</b> · ' + esc(warns.join('; ')) + '.</div>' : '') + '</div>';
     o.ficha = [['Modelo', kind + (s.model === 'logit' ? ' · éxito: «' + lvName + '»' : '')], ['Variable Y', cy.l + ' (' + cy.k + ')'], ['Predictores', xs.concat(useFE ? ['país (efectos fijos)'] : []).join(', ') + (s.std ? ' · numéricos tipificados' : '')],
-      ['Ponderación', design ? 'anweight · EE de linealización (psu, stratum)' : 'Sin ponderar · EE del modelo' + (s.model === 'pois' ? ' (cuasi-Poisson)' : '')], ['Categorías de referencia', refs.join(' · ')]];
+      ['Ponderación y diseño', design ? 'anweight · EE de linealización (psu, stratum)' : 'Sin ponderar · EE del modelo' + (s.model === 'pois' ? ' (cuasi-Poisson)' : '')], ['Categorías de referencia', refs.join(' · ')]];
     if (E) o.ficha.push(['Gráfico', 'Valores previstos según «' + F.label + '» · forma ' + formTxt + (modK ? ' · interacción con «' + M.label + '»' : '') + ' · resto de predictores en su media · IC 95 % (método delta)']);
     if (testTxt) o.ficha.push(['Contrastes de forma', testTxt]);
     o.ficha.push(['Contraste por variable', 'Wald conjunto ' + (isFinite(res.df) && s.model !== 'ord' ? 'F (gl del ' + (design ? 'diseño' : 'modelo') + ')' : 'χ²') + '; no depende de la referencia'], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]);
@@ -564,7 +565,7 @@
       var c = colOf(k);
       if (c.type === 'num') {
         if (F.k === k && F.num && form !== 'lin' && mode !== 'lin') { var xv = rn(k); return form === 'poly2' ? 'poly(' + xv + ', 2)' : form === 'poly3' ? 'poly(' + xv + ', 3)' : form === 'rcs' ? 'rcs(' + xv + ', c(' + F.knots.map(rnum).join(', ') + '))' : '(' + xv + ' + ' + F.knots.map(function (t) { return 'pmax(' + xv + ' - ' + rnum(t) + ', 0)'; }).join(' + ') + ')'; }
-        return (s.std || k === modK) ? 'scale(' + rn(k) + ')' : rn(k);
+        var xi=xinfo.find(t=>t&&t.k===k&&Number.isFinite(t.m)&&Number.isFinite(t.sd)&&t.sd>0);return (s.std || k === modK)&&xi ? 'I((' + rn(k) + ' - ('+String(xi.m)+')) / '+String(xi.sd)+')' : rn(k);
       }
       var fa3 = A.factorOf(c), rf = s.refs && s.refs[k], lvR = rf && fa3.levels.indexOf(rf) >= 0 ? [rf].concat(fa3.levels.filter(function (l) { return l !== rf; })) : fa3.levels; if (mode !== 'lin' && mode !== 'noint') pre += 'datos$' + rn(k) + ' <- factor(datos$' + rn(k) + ', levels = ' + rv(lvR) + ')   # referencia: «' + lvR[0] + '»\n'; return rn(k);
     };
@@ -579,7 +580,7 @@
     if (s.model === 'logit') { code += 'datos$y1 <- as.numeric(datos$' + yv + ' == ' + rs(lvName) + ')\n'; yv = 'y1'; }
     fml = yv + ' ~ ' + fx.join(' + ');
     if (s.model === 'ord') code += 'library(MASS)\nmod <- polr(factor(' + yv + ', ordered = TRUE) ~ ' + fx.join(' + ') + ', data = datos, Hess = TRUE, method = "logistic")\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))   # razones de odds acumuladas (IC de Wald)';
-    else if (design) code += 'library(survey)\noptions(survey.lonely.psu = "remove")\ndes <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\nmod <- svyglm(' + fml + ', design = des, family = ' + { lm: 'gaussian()', logit: 'quasibinomial()', pois: 'quasipoisson()' }[s.model] + ')\nsummary(mod)\nconfint(mod)' + (expo ? '\nexp(cbind(coef(mod), confint(mod)))' : '');
+    else if (design) code += 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\nmod <- svyglm(' + fml + ', design = des, family = ' + { lm: 'gaussian()', logit: 'quasibinomial()', pois: 'quasipoisson()' }[s.model] + ')\nsummary(mod)\nconfint(mod)' + (expo ? '\nexp(cbind(coef(mod), confint(mod)))' : '');
     else if (s.model === 'lm') code += 'mod <- lm(' + fml + ', data = datos)\nsummary(mod)\nconfint(mod)\nlibrary(car); vif(mod)   # colinealidad';
     else if (s.model === 'logit') code += 'mod <- glm(' + fml + ', data = datos, family = binomial)\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))\nlibrary(pROC); auc(roc(datos$' + yv + '[complete.cases(datos[, c(' + rv([s.y].concat(xs)) + ')])], fitted(mod)))';
     else code += 'mod <- glm(' + fml + ', data = datos, family = quasipoisson)\nsummary(mod)   # φ = dispersión estimada\nexp(cbind(IRR = coef(mod), confint.default(mod)))';

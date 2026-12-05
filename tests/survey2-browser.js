@@ -34,6 +34,13 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(divulgativo.includes(an.editorialInference.p<.05?'Se observan diferencias estadísticamente significativas':'no detecta diferencias estadísticamente significativas'));
     assert(divulgativo.includes('sin ajuste por diseño')&&divulgativo.includes('variabilidad observada'));
     await page.keyboard.press('Escape');
+    const subset=await page.evaluate(()=>{const A=window.__ess;A.setCountries(['ES','PT','IT']);const col=A.st.ds.byK.cntry,fac=A.factorOf(col),r=A.calc.anova({y:'stflife',x:'cntry'});let means={};col.v.forEach((v,i)=>{const y=A.st.ds.byK.stflife.v[i];if(y!==null){const t=means[v]||(means[v]=[0,0]);t[0]+=y;t[1]++;}});return {n:col.v.length,levels:fac.levels,codes:fac.codes.length,aligned:fac.codes.every((x,i)=>fac.levels[x]===col.v[i]),groups:r.editorialClassic.groups,means};});
+    assert.equal(subset.n,6082);assert.equal(subset.codes,subset.n);assert.deepEqual(subset.levels.sort(),['ES','IT','PT']);assert(subset.aligned);for(const g of subset.groups)assert(Math.abs(g.mean-subset.means[g.label][0]/subset.means[g.label][1])<1e-10);
+    const regSubset=await page.evaluate(()=>{const A=window.__ess,s={y:'stflife',xs:['edad'],model:'lm',std:true,fe:true,design:true,view:'forest',focal:'edad',form:'lin',mod:'',refs:{}};return A.calc.reg(s);});
+    assert(!regSubset.error);assert(regSubset.post.includes('país: IT')&&regSubset.post.includes('país: PT'));assert(!regSubset.post.includes('país: BE'));assert(!regSubset.code.includes('scale(edad)'));assert(regSubset.code.includes('I((edad - ('));
+    // Referencias WLS independientes, numpy.linalg.lstsq sobre las mismas filas.
+    assert.match(regSubset.post,/país: IT<\/td><td class="r">-0,767/);assert.match(regSubset.post,/país: PT<\/td><td class="r">-0,935/);
+    await page.evaluate(()=>window.__ess.setCountries(['ES']));
     await page.locator('#mtabs button[data-i="7"]').click();
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');
     await page.locator('#ctysel summary').click();
@@ -78,6 +85,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert((await page.locator('#headline').textContent()).includes('compatible con ausencia de diferencia'));
     assert(!((await page.locator('#headline').textContent()).includes('disminuye')));
     assert.equal(await page.locator('.descriptives .descriptive-variable').count(),5);
+    assert((await page.locator('#fxfic').textContent()).includes('anweight'));assert(!(await page.locator('#fxfic').textContent()).includes('Sin ponderar'));
     const age=page.locator('.descriptive-variable').filter({hasText:'Edad (años)'}), education=page.locator('.descriptive-variable').filter({hasText:'Nivel de estudios'}), sex=page.locator('.descriptive-variable').filter({hasText:'Sexo'});
     assert((await age.textContent()).includes('MAD')&&(await age.textContent()).includes('RIC'));
     assert((await education.textContent()).includes('Mediana (categoría)'));

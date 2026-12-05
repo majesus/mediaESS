@@ -1,15 +1,18 @@
 const assert = require('node:assert/strict');
 const S = require('../assets/js/stats.js');
 const ML = require('../assets/js/ml.js');
-const noDf = S.svyMean([1, 9], [1, 1], [1, 1], [1, 1]);
-assert.equal(noDf.df, 0);
-assert(Number.isNaN(noDf.se));
-assert(noDf.ci.every(Number.isNaN));
+assert.throws(()=>S.svyMean([1, 9], [1, 1], [1, 1], [1, 1]),/una sola PSU/);
 const rare = S.svyProp([1, 0, 0, 0], [1, 1, 1, 1], [1, 1, 1, 1], [1, 2, 3, 4]);
 assert.equal(rare.m, .25);
 assert(rare.ci[0] > 0 && rare.ci[0] < rare.m && rare.ci[1] > rare.m && rare.ci[1] < 1);
 const noRegDf = ML.glm([1, 3, 2, 6], [[1, 0], [1, 1], [1, 2], [1, 3]], {family:'gaussian', w:[1, 1, 1, 1], strata:[1, 1, 2, 2], psu:[1, 1, 2, 3]});
 assert(noRegDf.error);
+const xs=Array.from({length:10},(_,i)=>[1,i]), ys=xs.map((r,i)=>i*.4+(i%3)*.7), ids=xs.map((_,i)=>i), str=ids.map(()=>1);
+const complete=ML.glm(ys,xs,{family:'gaussian',w:ids.map(()=>1),strata:str,psu:ids,fullStrata:Array(12).fill(1),fullPsu:Array.from({length:12},(_,i)=>i)});
+assert(!complete.error);assert.equal(complete.df,8);assert.equal(complete.dinfo.nPsu,10);
+const fs=require('node:fs'), path=require('node:path'), lines=fs.readFileSync(path.join(__dirname,'../data/ess11_europa.csv'),'utf8').trim().split(/\r?\n/), cols=lines.shift().split(','), col=k=>cols.indexOf(k), rows=lines.map(r=>r.split(','));
+for(const [cn,expected] of [['ES',370],['UA',181]]){const all=rows.filter(r=>r[col('cntry')]===cn),a=all.filter(r=>['fuma','edad','sexo','ingresos','anweight','stratum','psu'].every(k=>r[col(k)]!==''));const fit=ML.glm(a.map(r=>+(r[col('fuma')]==='Sí')),a.map(r=>[1,+r[col('edad')],+(r[col('sexo')]==='Mujer'),+(r[col('ingresos')]==='Medios'),+(r[col('ingresos')]==='Altos')]),{family:'binomial',quasi:true,w:a.map(r=>+r[col('anweight')]),strata:a.map(r=>r[col('stratum')]),psu:a.map(r=>r[col('psu')]),fullStrata:all.map(r=>r[col('stratum')]),fullPsu:all.map(r=>r[col('psu')])});assert(!fit.error);assert.equal(fit.df,expected,cn+' gl de referencia R survey de auditoría');}
+assert.throws(()=>S.svyMean([1,2,3,4],[1,1,1,1],[1,1,2,2],[1,2,3,3]),/una sola PSU/);
 const quasi = ML.glm([1,2,1,3,4,2], [[1,0],[1,1],[1,2],[1,3],[1,4],[1,5]], {family:'poisson', quasi:true});
 assert.equal(quasi.aic, undefined);
 const dist = S.weightedDistribution(['a','b',null],[1,3,7]);
