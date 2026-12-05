@@ -24,6 +24,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('#asCase + details.ssel').count(),1);
     assert.equal(await page.locator('#ds + details.ssel .ms-list label').count(),0);
     await page.locator('#asCase + details.ssel > summary').click();
+    await page.waitForSelector('#asCase + details.ssel input[type=radio]:checked',{state:'attached'});
     assert(await page.locator('#asCase + details.ssel input[type=radio]').count()>1);
     assert.equal(await page.locator('#asCase + details.ssel input[type=radio]:checked').count(),1);
     await page.locator('#asCase + details.ssel input[type=radio]:not(:checked)').first().check({force:true});
