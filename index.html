@@ -19,8 +19,6 @@
 <h1>Actitudes y valores en Europa</h1>
 <p class="sub">Microdatos de <strong>50.116 entrevistas en 30 países</strong> (ESS11, 2023-24) con su ponderación y diseño muestral oficiales. Elija un análisis propuesto o construya el suyo: la consola <strong>calcula en su navegador</strong>, redacta el titular, dibuja un gráfico con ficha técnica y población indicada, listo para citar, y entrega el código en <strong>R</strong> para reproducirlo.</p>
 <nav class="tabs tabs10" id="mtabs" aria-label="Módulo de análisis"></nav>
-<p class="hint"><a class="btn outline" href="#survey2">Inferencia avanzada · encuestas complejas ↓</a></p>
-<p class="hint"><a class="btn outline" href="#schwartz">Valores humanos · Schwartz PVQ-21 ↓</a></p>
 <div id="legacy" hidden>
   <div id="modeseg"><button type="button" data-m="auto" class="on"></button><button type="button" data-m="manual"></button><button type="button" data-m="cty"></button><button type="button" data-m="clu"></button><button type="button" data-m="reg"></button></div>
   <nav id="tabs"></nav>
@@ -36,7 +34,7 @@
 <main class="layout">
   <aside class="panel ctl-col" aria-label="Configuración">
     <div class="panelhead"><span class="overline">Configuración</span><button type="button" class="link" id="reset">Restablecer</button></div>
-    <div class="step"><span class="overline">Pregunta</span><select id="asCase" aria-label="Pregunta del asistente"></select><p class="small" id="caseWhy"></p></div>
+    <div class="step"><label class="overline" for="asCase">Pregunta de ejemplo</label><p class="hint">Puede usarla, adaptarla o cambiarla por completo.</p><select id="asCase"></select><p class="small" id="caseWhy"></p></div>
     <div class="step"><span class="overline">Personalice el análisis</span><p class="hint">Los controles siguientes ya vienen ajustados a la pregunta; modifíquelos para explorar otras combinaciones.</p></div>
     <div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
     <p class="hint" id="modehint"></p>
@@ -53,10 +51,10 @@
     <div id="headline" class="headline" hidden></div>
     <figure class="chart panel chartcard" id="chartCard">
       <div class="panelhead"><span class="overline">Visualización</span><span><button type="button" class="link" id="svgx">SVG ↓</button> <button type="button" class="link" id="pngx">PNG ↓</button></span></div>
-      <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
+      <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><p class="scope" id="chart-scope"></p><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
       <div class="figx" id="figx">
         <div class="fx-col"><b class="fx-h">Principales resultados</b><ol class="fx-res" id="fxres"></ol></div>
-        <div class="fx-col"><b class="fx-h">Ficha técnica</b><dl class="fx-fic" id="fxfic"></dl></div>
+        <details class="fx-col three-wrap" id="ficheDetails"><summary>Ficha técnica</summary><dl class="fx-fic" id="fxfic"></dl></details>
       </div>
       <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><button type="button" class="btn" id="dlrecipe">Ficha reproducible JSON</button><span class="hint" id="fxhint">Imagen con el gráfico y la ficha técnica. Compruebe los límites metodológicos y las condiciones de uso antes de publicar.</span></div>
     </figure>
@@ -69,18 +67,19 @@
 
   <aside class="panel d results" id="res" aria-live="polite">
     <div class="overline" style="color:var(--accent)">Resultados</div>
+    <p class="scope" id="result-scope"></p>
     <span class="why" id="why">—</span>
     <h2 class="test" id="test">—</h2>
     <div class="stat" id="stat"></div>
     <div class="verdict" id="verdict">—</div>
     <div id="post"></div>
     <div id="msg"></div>
-    <div class="lect"><h3>Lectura metodológica</h3><p class="read" id="read"></p></div>
+    <details class="three-wrap lect"><summary>Lectura metodológica</summary><p class="read" id="read"></p></details>
     <details id="threeWrap" class="three-wrap" style="display:none"><summary>Lectura en tres pasos (capítulo 6)</summary><div class="three" id="three"></div></details>
   </aside>
 </main>
 
-<section class="panel d" id="survey2" style="margin-top:24px;padding:20px">
+<section class="panel d" id="survey2" hidden style="margin-top:24px;padding:20px">
   <div class="overline">Investigación y periodismo · diseño ESS</div>
   <h2>Inferencia avanzada</h2>
   <p class="hint">Utiliza la selección de países superior, los pesos, estratos y PSU. Seleccione el método y las variables; los análisis son exploratorios salvo protocolo previo e independencia de la confirmación.</p>
@@ -89,7 +88,7 @@
   <details><summary>Guía y límites</summary><p>Rao–Scott F para dos variables categóricas; Pearson ponderado con IC delta en escala Fisher; medias y contrastes de Wald con ajuste Holm de los valores p e IC simultáneos de Bonferroni; posiciones nacionales mediante diferencias simultáneas; comparación de brechas brutas y estandarizadas por país. El promedio de países asigna igual masa a cada país; el promedio de personas usa anweight. No se estiman estratos solitarios.</p><p>Los intervalos describen incertidumbre muestral, no errores de medición, no respuesta ni comparabilidad de escalas. Consulte la pregunta original, el universo y la licencia antes de publicar.</p></details>
 </section>
 
-<section class="panel d" id="schwartz" style="margin-top:24px;padding:20px">
+<section class="panel d" id="schwartz" hidden style="margin-top:24px;padding:20px">
   <div class="overline">Valores humanos · PVQ-21</div>
   <h2>Schwartz · prioridades motivacionales</h2>
   <p>Importe los CSV de las rondas originales con los 21 ítems. Las puntuaciones se calculan aquí, en su navegador. No se combinan con el archivo ESS11 4.2 de la consola.</p>
@@ -103,7 +102,7 @@
 <div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
 
 <p class="src" id="src"></p>
-<footer class="pie"><span>mediaESS · github.com/majesus/mediaESS</span><span class="pl"><button type="button" class="lnk" id="credits">Créditos</button><button type="button" class="lnk" id="promptbtn">Prompt detallado</button><button type="button" class="lnk" id="promptbtn2">Prompt básico</button></span><span>Todos los cálculos se ejecutan localmente · ningún dato sale de su equipo</span></footer>
+<footer class="pie"><span>mediaESS · github.com/majesus/mediaESS</span><span class="pl"><button type="button" class="lnk" id="credits">Créditos</button> · <a href="https://github.com/majesus/mediaESS#aviso-legal-y-condiciones-de-uso-de-los-datos-ess">Condiciones de uso ESS</a></span><span>Datos ESS CC BY-NC-SA 4.0 · consulte los permisos para uso comercial · cálculos locales</span></footer>
 </div>
 <script src="assets/js/stats.js"></script>
 <script src="assets/js/prompts.js"></script>

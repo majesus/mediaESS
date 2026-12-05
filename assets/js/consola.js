@@ -862,7 +862,7 @@
       o.eff = eff;
       o.stats = [[bs + ' (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: los países difieren', 'No se rechaza H₀: compatible con un mismo valor en todos los países');
-      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); el país explica el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'las diferencias entre países son reales pero pequeñas frente a las diferencias entre personas: el país es un <em>proxy</em> débil y una misma estrategia puede servir en varios mercados.' : 'el país marca diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': conviene planificar por mercado y no extrapolar el perfil de ' + CNAME(ref) + '.');
+      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); las diferencias entre medias nacionales representan el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'se detectan diferencias entre países, pero una pequeña proporción de la variabilidad individual está asociada con el país; no demuestra equivalencia ni valida una estrategia común.' : 'se observan diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': no extrapole sin comprobación el perfil de ' + CNAME(ref) + '.');
       o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
         ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
@@ -870,7 +870,7 @@
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
     // titular del centro: cifra del país de referencia (la resaltada en el gráfico), con su nombre y el contraste con el conjunto
-    o.head = { big: fm(R0.e.m), small: CNAME(ref) + (gap ? ' · brecha ' + bs.toLowerCase() : cat ? ' · proporción' : ' · media'), chips: [(subset ? 'Conjunto' : 'Europa') + ': ' + fm(eu.m), 'posición puntual ' + rank + ' de ' + K, K + ' países', 'IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1])] };
+    o.head = { big: fm(eu.m), small: 'Conjunto seleccionado · ' + (gap ? 'brecha' : cat ? 'proporción' : 'media') + ' ponderada', chips: [list.map(function(q){return CNAME(q.c);}).join(', '), 'Referencia: ' + CNAME(ref) + ' · ' + fm(R0.e.m), 'IC 95 % de la referencia: ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1])] };
     // comparaciones por pares entre todos los países (Bonferroni sobre K(K−1)/2 contrastes): alimentan el modal de la matriz
     var MP = K * (K - 1) / 2, pairs = {}, psig = 0;
     for (var ia = 0; ia < K; ia++) for (var ib = ia + 1; ib < K; ib++) { var dd = S.diffIndep(list[ia].e, list[ib].e), pb2 = Math.min(1, dd.p * MP); pairs[ia + '_' + ib] = { diff: dd.d, p: dd.p, pb: pb2 }; if (pb2 < .05) psig++; }
@@ -1210,8 +1210,6 @@
     });
     var src = window.MEDIAESS_PROMPTS && window.MEDIAESS_PROMPTS[file]; if (src) show(src); else $('ptxt').innerHTML = 'No se pudo cargar el prompt. Consúltelo en <a href="' + file + '">' + file + '</a>.';
   }
-  $('promptbtn').addEventListener('click', function () { openPrompt('docs/prompt.md', 'Prompt para construir esta consola', 'mediaESS · prompt', 'Doce secciones: rol · contexto · objetivo · datos · funcionalidades · reglas · estilo · validación · criterios · restricciones · entrega'); });
-  $('promptbtn2').addEventListener('click', function () { openPrompt('docs/prompt_basico.md', 'Prompt básico', 'mediaESS · prompt', 'Bloques marcados: rol · contexto · tarea · datos · reglas · restricciones · formato de salida · verificación'); });
   $('credits').addEventListener('click', openCredits);
   // modal «residuo tipificado»
   function buildZres() {

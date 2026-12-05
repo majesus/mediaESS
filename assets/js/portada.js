@@ -110,7 +110,7 @@
     box.hidden = !list.length;
     if (!list.length) { $('asCase').innerHTML = '<option value="-1">Análisis personalizado</option>'; return; }
     host.innerHTML = list.map(function (p, i) {
-      var r = p.ci !== undefined ? cache[p.ci] : null, c = p.ci !== undefined ? CARDS[p.ci] : null;
+      var r = p.ci !== undefined && A.ctyIsAll() ? cache[p.ci] : null, c = p.ci !== undefined ? CARDS[p.ci] : null;
       return '<button type="button" class="case" data-i="' + i + '"><span class="tag">' + esc(p.tag) + ' · ' + ('0' + (i + 1)).slice(-2) + '</span>' + (r ? '<span class="num">' + esc(leadOf(c, r)) + '<small>Europa · 30 países</small></span>' : '') + '<b>' + esc(p.title) + '</b><span class="d">' + esc(p.desc) + '</span></button>';
     }).join('');
     sel.innerHTML = '<option value="-1">Análisis personalizado</option>' + list.map(function (p, i) { return '<option value="' + i + '">' + esc(p.tag + ' · ' + p.title) + '</option>'; }).join('');
@@ -143,6 +143,7 @@
   }
   function refresh() {
     active = loaded && snap === state() ? list.indexOf(loaded) : -1;
+    $('proposals').hidden = active < 0 || !list.length;
     document.querySelectorAll('#cases .case').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-i') === active); });
     var sel = $('asCase'); if (sel) sel.value = String(active);
     var p = active >= 0 ? list[active] : null, w = $('caseWhy');
@@ -156,6 +157,6 @@
     if (!booted && st.meta.ess && PROPS.cty && PROPS.cty.length && A.hasDesign()) { booted = true; st.mode = 'cty'; render(); load(0); }
   });
   EXT.after.push(sync);
-  EXT.reset.push(function () { var h = $('headline'); if (h) h.hidden = true; });
-  window.__essCards = { load: load, enter: function () { render(); if (list.length) load(0); }, reset: function () {}, list: function () { return list; } };
+  EXT.reset.push(function () { var h = $('headline'); if (h) h.hidden = true; refresh(); });
+  window.__essCards = { load: load, enter: function () { render(); if (list.length) load(0); else refresh(); }, reset: function () {}, list: function () { return list; } };
 })();

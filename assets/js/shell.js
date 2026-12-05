@@ -5,17 +5,23 @@
   var TABS = [
     { n: '01', l: 'Asistente', m: 'auto' }, { n: '02', l: 'Chi-cuadrado', m: 'manual', t: 'chi' }, { n: '03', l: 'Binomial', m: 'manual', t: 'bin' },
     { n: '04', l: 't de Student', m: 'manual', t: 't' }, { n: '05', l: 'ANOVA', m: 'manual', t: 'anova' }, { n: '06', l: 'Dos factores', m: 'manual', t: 'two' },
-    { n: '07', l: 'Correlación', m: 'manual', t: 'cor' }, { n: '08', l: 'Países · diseño muestral', m: 'cty' }, { n: '09', l: 'Clusterización', m: 'clu' }, { n: '10', l: 'Regresión', m: 'reg' }
+    { n: '07', l: 'Correlación', m: 'manual', t: 'cor' }, { n: '08', l: 'Países · diseño muestral', m: 'cty' }, { n: '09', l: 'Clusterización', m: 'clu' }, { n: '10', l: 'Regresión', m: 'reg' }, { n: '11', l: 'Inferencia avanzada', special: 'survey2' }, { n: '12', l: 'Valores culturales · Schwartz', special: 'schwartz' }
   ];
-  var nav = $('mtabs');
+  var nav = $('mtabs'), special = null;
   nav.innerHTML = TABS.map(function (t, i) { return '<button type="button" data-i="' + i + '"><em>' + t.n + '</em>' + esc(t.l) + '</button>'; }).join('');
   function sync() {
     var cur = st.mode === 'auto' ? 0 : st.mode === 'manual' ? 1 + ['chi', 'bin', 't', 'anova', 'two', 'cor'].indexOf(st.tab) : st.mode === 'cty' ? 7 : st.mode === 'clu' ? 8 : 9;
     var cty = document.querySelector('#modeseg [data-m=cty]');
-    nav.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('on', i === cur); b.disabled = i === 7 && !!(cty && cty.disabled); });
+    if (special) cur = TABS.findIndex(function (t) { return t.special === special; });
+    nav.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', String(i === cur)); b.disabled = i === 7 && !!(cty && cty.disabled); });
+    document.querySelector('main.layout').hidden = !!special;
+    document.querySelector('.toolbar').hidden = special === 'schwartz';
+    $('survey2').hidden = special !== 'survey2'; $('schwartz').hidden = special !== 'schwartz';
   }
   nav.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return; var t = TABS[+b.getAttribute('data-i')];
+    if (t.special) { special = t.special; sync(); return; }
+    special = null;
     if (window.__essCards) window.__essCards.reset();
     if (t.m !== 'manual') { if (st.mode !== t.m) document.querySelector('#modeseg [data-m=' + t.m + ']').click(); }
     else {

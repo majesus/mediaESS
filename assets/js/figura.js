@@ -37,8 +37,7 @@
   function countryNames() {
     if (!st.full || !st.full.byK.cntry) return '';
     var cs = codesNow(), all = A.ctyAll();
-    if (!cs || cs.length === all.length) return 'los ' + all.length + ' países participantes';
-    return cs.length <= 8 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países (' + cs.map(function (c) { return c; }).join(', ') + ')';
+    return (cs || all).map(function (c) { return A.CNAME(c); }).join(', ');
   }
   function popText() {
     if (!st.meta.ess) return 'No definida en el archivo cargado: las cifras describen únicamente las filas del CSV, sin inferencia a una población.';
@@ -52,7 +51,7 @@
   function chipsFor(o) {
     var ess = st.meta.ess, n = '';
     if (ess && st.full && st.full.byK.cntry) { var cs = codesNow(), all = A.ctyAll(); n = cs.length === all.length ? all.length + ' países' : cs.length <= 3 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países'; }
-    var dis = ess ? (st.mode === 'cty' ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar') : 'Sin ponderar';
+    var dis = ess ? (st.mode === 'cty' || (st.mode === 'reg' && st.sel.design) ? 'Ponderado (anweight) · diseño muestral' : 'Sin ponderar') : 'Sin ponderar';
     return [['Población', ess ? 'Residentes 15+ · ' + (n || 'ESS11') : 'Filas del archivo'], ['Muestra', 'n = ' + f(o.n, 0) + (st.mode === 'clu' && st.sel.unit === 'cty' ? ' países' : ess ? ' personas' : ' filas')], ['Estimación', dis]];
   }
   function fichaFor(o) {
@@ -70,7 +69,7 @@
   }
   function resultsFor(o) {
     var k = o.key && o.key.length ? o.key : [o.verdict].concat((o.three || []).map(function (q) { return q[0] + ': ' + q[1]; }));
-    return k.map(function (t) { return trunc(t, 240); }).filter(Boolean).slice(0, 4);
+    return k.map(plain).filter(Boolean).slice(0, 4);
   }
   function tweetFor(o, fig) {
     var head = fig.results[0] || plain(o.verdict), body = fig.results[1] || '';
@@ -80,19 +79,22 @@
   }
   var searches = new Map();
   function render(o) {
+    var scope = countryNames();
+    $('chart-scope').textContent = $('result-scope').textContent = scope ? 'Ámbito seleccionado: ' + scope : '';
     var recipe = { dataset: st.meta.id, source: dataText(), countries: codesNow().slice(), mode: st.mode, tab: st.tab, settings: JSON.parse(JSON.stringify(st.sel)) };
     var signature = JSON.stringify(recipe);
     if (!searches.has(signature)) searches.set(signature, {recipe:recipe, time:new Date().toISOString()});
     o.recipe = recipe;
     if (o.exploratory) { cur = null; $('figx').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; return; }
-    var fig = { title: plain(o.cap || o.test), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o), chips: chipsFor(o) };
+    var fig = { title: plain(o.cap || o.test).replace(/^La inmigración mejora el país/i, 'Opinión sobre si la inmigración mejora el país'), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o), chips: chipsFor(o), scope: scope };
     fig.tweet = tweetFor(o, fig); fig.o = o; cur = fig;
     $('fxres').innerHTML = fig.results.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     $('fxfic').innerHTML = fig.ficha.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
     $('figx').style.display = ''; document.querySelector('.fx-act').style.display = '';
   }
   EXT.after.push(render);
-  EXT.reset.push(function () { cur = null; $('figx').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; });
+  EXT.reset.push(function () { cur = null; $('chart-scope').textContent = $('result-scope').textContent = ''; $('figx').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; });
+  $('ficheDetails').open = window.matchMedia('(min-width: 861px)').matches;
 
   // ---------------------------------------------------------------- composición de la imagen
   function wrap(text, px, size, bold) {
@@ -102,44 +104,23 @@
   }
   var FONT = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif", FONTD = "'Bebas Neue', Impact, 'Arial Narrow', sans-serif";
   function T(x, y, s, o) { o = o || {}; return '<text x="' + x + '" y="' + y + '" font-family="' + (o.d ? FONTD : FONT) + '" font-size="' + (o.s || 16) + '" font-weight="' + (o.w || 500) + '" fill="' + (o.c || DARK) + '"' + (o.ls ? ' letter-spacing="' + o.ls + '"' : '') + (o.a ? ' text-anchor="' + o.a + '"' : '') + (o.op ? ' fill-opacity="' + o.op + '"' : '') + '>' + esc(s) + '</text>'; }
+  // Composición editorial: gráfico a todo el ancho, sin comprimir la ficha completa en una imagen.
   function figureSVG(fig) {
-    var Wd = 1600, Hd = 900, cx = 48, cy = 150, cw = 1010, ch = 676, rx = 1092, rw = 460, o = fig.o, curH = parseFloat($('svg').getAttribute('viewBox').split(' ')[3]) || 340;
-    var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Wd + '" height="' + Hd + '" viewBox="0 0 ' + Wd + ' ' + Hd + '"><rect width="' + Wd + '" height="' + Hd + '" fill="' + CREAM + '"/><rect width="' + Wd + '" height="10" fill="' + RED + '"/>';
-    s += T(48, 52, 'MEDIAESS · ' + fig.kicker.toUpperCase().slice(0, 96), { s: 17, w: 800, c: RED, ls: 2 });
-    var tl = wrap(fig.title, 1500, 36, true).slice(0, 2); tl.forEach(function (l, i) { s += T(48, 96 + i * 42, l, { s: 36, w: 800 }); });
-    var ybase = tl.length > 1 ? 152 : 110, chips = fig.chips || [], cwid = (1504 - 16 * (chips.length - 1)) / Math.max(1, chips.length);
-    chips.forEach(function (c, i) {
-      var x0 = 48 + i * (cwid + 16), ln = wrap(c[1], cwid - 24, 15, true).slice(0, 1);
-      s += '<rect x="' + x0.toFixed(1) + '" y="' + ybase + '" width="' + cwid.toFixed(1) + '" height="40" fill="#fff" stroke="' + DARK + '" stroke-opacity=".18"/><rect x="' + x0.toFixed(1) + '" y="' + ybase + '" width="5" height="40" fill="' + RED + '"/>';
-      s += T(x0 + 16, ybase + 15, c[0].toUpperCase(), { s: 10, w: 800, c: RED, ls: 1.6 }) + T(x0 + 16, ybase + 32, ln[0] || '', { s: 15, w: 700 });
-    });
-    var ytop = ybase + (chips.length ? 56 : 20), hh = Hd - 78 - ytop; cy = ytop;
-    s += '<rect x="' + cx + '" y="' + cy + '" width="' + cw + '" height="' + hh + '" fill="#fff" stroke="#1a1a1a" stroke-opacity=".14"/>';
-    var sc = Math.min((cw - 24) / 600, (hh - 24) / curH), gw = 600 * sc, gh = curH * sc;
-    s += '<svg x="' + (cx + (cw - gw) / 2).toFixed(1) + '" y="' + (cy + (hh - gh) / 2).toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" viewBox="0 0 600 ' + curH + '">' + o.svg + '</svg>';
-    // columna derecha: se reduce el cuerpo de letra hasta que todo cabe
-    var avail = hh, best = null, size;
-    for (size = 19; size >= 12; size -= 1) {
-      var rl = fig.results.map(function (t) { return wrap(t, rw - 34, size); }), fl = fig.ficha.map(function (r) { return wrap(r[1], rw, size - 3); });
-      var hres = 30 + rl.reduce(function (a, l) { return a + l.length * size * 1.32 + 9; }, 0), hf = 30 + fl.reduce(function (a, l) { return a + 19 + l.length * (size - 3) * 1.3 + 7; }, 0);
-      if (hres + hf + 14 <= avail || size === 12) { best = { size: size, rl: rl, fl: fl, hres: hres }; break; }
-    }
-    var y = cy + 16; s += T(rx, y + 6, 'PRINCIPALES RESULTADOS', { s: 14, w: 800, c: RED, ls: 2 }); y += 30;
-    best.rl.forEach(function (lines, i) {
-      s += T(rx, y + best.size, String(i + 1), { s: best.size + 8, w: 400, c: RED, d: true });
-      lines.forEach(function (l, j) { s += T(rx + 30, y + best.size + j * best.size * 1.32, l, { s: best.size, w: i === 0 ? 700 : 500 }); }); y += lines.length * best.size * 1.32 + 9;
-    });
-    y += 8; s += '<line x1="' + rx + '" y1="' + y + '" x2="' + (rx + rw) + '" y2="' + y + '" stroke="' + DARK + '" stroke-width="2"/>'; y += 24;
-    s += T(rx, y, 'FICHA TÉCNICA', { s: 14, w: 800, c: RED, ls: 2 }); y += 20;
-    var fs = best.size - 3;
-    fig.ficha.forEach(function (r, i) {
-      y += 5; s += T(rx, y + 2, r[0].toUpperCase(), { s: Math.max(9, fs - 3), w: 800, op: .55, ls: 1 }); y += 14;
-      best.fl[i].forEach(function (l, j) { s += T(rx, y + fs + j * fs * 1.3, l, { s: fs, w: 500 }); }); y += best.fl[i].length * fs * 1.3 + 7;
-    });
-    s += '<line x1="48" y1="' + (Hd - 56) + '" x2="' + (Wd - 48) + '" y2="' + (Hd - 56) + '" stroke="' + DARK + '" stroke-width="2"/>';
-    s += T(48, Hd - 28, 'Fuente: ' + (st.meta.ess ? 'European Social Survey, ronda 11 (ed. 4.2), doi:10.21338/ess11e04_2. Datos CC BY-NC-SA 4.0.' : fig.ficha[fig.ficha.length - 2][1]) + ' Asociación no implica causalidad.', { s: 14, op: .7 });
-    s += T(Wd - 48, Hd - 28, 'majesus.github.io/mediaESS', { s: 18, w: 800, c: RED, a: 'end' });
-    return s + '</svg>';
+    var W=1600, pad=64, width=W-2*pad, vb=$('svg').getAttribute('viewBox').split(/\s+/).map(Number), ratio=vb[3]/vb[2], gh=Math.round(width*ratio), y=68, s='';
+    function lines(t,size,weight,color){wrap(t,width,size,weight>=700).forEach(function(l){s+=T(pad,y,l,{s:size,w:weight,c:color});y+=Math.round(size*1.24);});}
+    lines('MEDIAESS · '+fig.kicker.toUpperCase(),22,800,RED); y+=12;
+    lines(fig.title,44,800,DARK); y+=10;
+    if(fig.scope) lines('Países: '+fig.scope,25,600,DARK);
+    lines(fig.chips.map(function(c){return c[0]+': '+c[1];}).join('  ·  '),23,600,DARK); y+=18;
+    s+='<rect x="'+pad+'" y="'+y+'" width="'+width+'" height="'+gh+'" fill="#fff"/>';
+    s+='<svg x="'+pad+'" y="'+y+'" width="'+width+'" height="'+gh+'" viewBox="'+vb.join(' ')+'">'+fig.o.svg+'</svg>'; y+=gh+42;
+    if(fig.results.length){lines('LECTURA DEL RESULTADO',20,800,RED); y+=4; fig.results.slice(0,3).forEach(function(t){lines(t,25,600,DARK);y+=5;});}
+    y+=12;
+    s+='<line x1="'+pad+'" y1="'+y+'" x2="'+(W-pad)+'" y2="'+y+'" stroke="'+DARK+'" stroke-width="2"/>';y+=32;
+    lines(st.meta.ess?'Fuente: ESS11, ed. 4.2 · DOI 10.21338/ess11e04_2 · CC BY-NC-SA 4.0 · datos adaptados.':'Fuente: '+dataText(),22,600,DARK);
+    lines('No implica causalidad. Ficha técnica y condiciones de uso: majesus.github.io/mediaESS',21,600,DARK);
+    var H=Math.max(900,y+24);
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="100%" height="100%" fill="'+CREAM+'"/><rect width="100%" height="12" fill="'+RED+'"/>'+s+'</svg>';
   }
   function slug() { var t = (cur ? cur.kicker : 'analisis').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40); return 'mediaESS_' + t + '_' + new Date().toISOString().slice(0, 10); }
   function download(blob, name) { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
@@ -148,11 +129,11 @@
     var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
     download(new Blob([JSON.stringify(payload,null,2)], {type:'application/json'}), slug() + '-ficha.json');
   });
-  function say(t) { var h = $('fxhint'); h.textContent = t; setTimeout(function () { h.textContent = 'Imagen 1600 × 900 px (16:9) con el gráfico, los resultados y la ficha técnica, lista para publicar.'; }, 3500); }
+  function say(t) { var h = $('fxhint'); h.textContent = t; setTimeout(function () { h.textContent = 'Imagen editorial con gráfico, ámbito y fuente. Consulte la ficha técnica completa antes de publicar.'; }, 3500); }
   $('dlsvg').addEventListener('click', function () { if (!cur) return; download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + figureSVG(cur)], { type: 'image/svg+xml' }), slug() + '.svg'); say('SVG descargado.'); });
   $('dlpng').addEventListener('click', function () {
     if (!cur) return; var svg = figureSVG(cur), img = new Image(), u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
-    img.onload = function () { var c = document.createElement('canvas'); c.width = 3200; c.height = 1800; var g = c.getContext('2d'); g.fillStyle = CREAM; g.fillRect(0, 0, 3200, 1800); g.drawImage(img, 0, 0, 3200, 1800); URL.revokeObjectURL(u); c.toBlob(function (b) { if (b) { download(b, slug() + '.png'); say('PNG descargado (3200 × 1800 px).'); } else say('No se pudo generar el PNG; use la descarga SVG.'); }, 'image/png'); };
+    img.onload = function () { var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; var g = c.getContext('2d'); g.drawImage(img, 0, 0); URL.revokeObjectURL(u); c.toBlob(function (b) { if (b) { download(b, slug() + '.png'); say('PNG descargado ('+c.width+' × '+c.height+' px).'); } else say('No se pudo generar el PNG; use la descarga SVG.'); }, 'image/png'); };
     img.onerror = function () { URL.revokeObjectURL(u); say('No se pudo generar el PNG; use la descarga SVG.'); };
     img.src = u;
   });

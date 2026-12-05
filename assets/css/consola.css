@@ -303,3 +303,15 @@ h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
 .results #post{overflow-x:auto}
 .results table.res{font-size:11px}
 .case .num small{display:block;font:600 10px 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin-top:1px}
+[hidden]{display:none!important}
+.scope{font-size:12px;line-height:1.45;margin:4px 0 8px;overflow-wrap:anywhere;color:var(--dark)}
+.fx-fic{display:block;font-size:12px;line-height:1.45}
+.fx-fic dt{margin-top:10px;white-space:normal}
+.fx-fic dd{margin:2px 0 0;overflow-wrap:anywhere}
+.layout:has(.proposals[hidden]){grid-template-areas:"ctl mid res"}
+.tabs10{grid-template-columns:repeat(6,minmax(0,1fr))}
+#bmodal .eb-box{min-width:0;max-width:100%;overflow:auto;overflow-wrap:anywhere;box-sizing:border-box;max-height:90dvh}
+#bm-body{min-width:0;max-width:100%;overflow-x:auto}
+@media(max-width:1280px){.layout:has(.proposals[hidden]){grid-template-areas:"ctl mid" "ctl res"}}
+@media(max-width:860px){.tabs10{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.tabs10{grid-template-columns:repeat(2,minmax(0,1fr))}select,details.msel>summary{font-size:12px}#bmodal{padding:10px}#bmodal .eb-box,#bmodal.sm .eb-box{padding:18px 12px 14px}#bmodal h3,#bmodal.sm h3{font-size:25px;padding-right:24px}#bmodal .eb-sum{font-size:12px}#bmodal td{font-size:12px;min-width:60px}.headline .big small{display:block;margin:6px 0 0;line-height:1.25}.layout>*{min-width:0}}
