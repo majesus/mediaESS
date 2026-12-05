@@ -249,14 +249,15 @@
   }
   function useDataset(ds, meta, text, fname_, href) {
     cache = {}; st.full = ds; st.meta = meta; ds.text = text; st.ctyIdx = null;
-    if (st.mode === 'cty' && !ds.byK.anweight) st.mode = 'auto';
+    if (st.mode === 'cty' && !hasDesign()) st.mode = 'auto';
     renderCtySelect(); cache = {};
     var sel = $('ds'); if (meta.id === 'up') { var o = sel.querySelector('option[value="up"]'); o.hidden = false; o.textContent = 'Archivo propio · ' + meta.name; sel.value = 'up'; } else sel.value = String(DATASETS.indexOf(meta));
     if (st.blobUrl) { URL.revokeObjectURL(st.blobUrl); st.blobUrl = null; }
     var dl = $('dl'); if (href) dl.setAttribute('href', href); else { st.blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); dl.setAttribute('href', st.blobUrl); }
     dl.setAttribute('download', fname_ || 'datos.csv');
     $('src').innerHTML = meta.src;
-    applyCountry(); st.mode = hasDesign() ? 'cty' : 'auto'; st.saved = {}; setDefaults(); renderAll();
+    // La carga de datos no cambia de módulo: el modo inicial es Asistente.
+    applyCountry(); st.saved = {}; setDefaults(); renderAll();
     EXT.onData.forEach(function (fn) { fn(); });
   }
   function renderPreview() {
