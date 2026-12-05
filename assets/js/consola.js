@@ -538,7 +538,7 @@
   function relevance(p, eff, what) {
     if (p >= .05) return 'No hay evidencia suficiente para actuar sobre ' + what + '. Antes de concluir que «no hay diferencia», recuerde que una muestra pequeña puede no detectarla: no significativo no equivale a igual.';
     if (eff === 'despreciable' || eff === 'pequeño') return 'La diferencia es estadísticamente detectable pero ' + (eff === 'despreciable' ? 'mínima' : 'pequeña') + ': valore si compensa el coste de actuar sobre ' + what + ' antes de tomar una decisión.';
-    return 'La diferencia es detectable bajo los supuestos del contraste y de magnitud ' + eff + '. Evalúe su relevancia y valide cualquier uso predictivo antes de decidir.';
+    return 'La diferencia es detectable bajo los supuestos del contraste y con un efecto ' + eff + '. Evalúe su relevancia y valide cualquier uso predictivo antes de decidir.';
   }
   function vd(p, yes, no) { return p < .05 ? yes + ' (p < 0,05)' : no; }
   var V_YES = 'Se rechaza H₀: hay asociación', V_NO = 'No se rechaza H₀: sin evidencia de asociación';
@@ -546,7 +546,7 @@
     xl = xl.toLowerCase();
     if (!st.meta.ess) return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
     if (p >= .05) return ' <strong>Para el planificador</strong>: estos datos no aportan evidencia suficiente de asociación con «'+xl+'». No demuestra ausencia de asociación; consulte magnitud e incertidumbre.';
-    return ' <strong>Para el planificador</strong>: asociación detectable bajo el contraste clásico, de magnitud '+eff+'. Es exploratoria, sin ajuste por diseño ESS; no acredita generalización ni utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
+    return ' <strong>Para el planificador</strong>: asociación detectable bajo el contraste clásico, con un efecto '+eff+'. Es exploratoria, sin ajuste por diseño ESS; no acredita generalización ni utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
   }
   function dupes(cols) { var idx = []; for (var i = 0; i < cols[0].length; i++) { var ok = true; for (var j = 0; j < cols.length; j++) if (cols[j][i] === null || cols[j][i] === undefined) { ok = false; break; } if (ok) idx.push(i); } return idx; }
   function head() {
@@ -878,7 +878,7 @@
       var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
       o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Bonferroni)', sig0b + ' / ' + K], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
-      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
+      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
       o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
         ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Bonferroni).'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
@@ -920,7 +920,7 @@
     code += 'des <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n';
     if (gap) code += 'est <- function(d) {\n  b <- svyby(~y, ~g, subset(d, !is.na(g)), svymean, na.rm = TRUE, covmat = TRUE)\n  k <- svycontrast(b, c(1, -1))\n  c(est = unname(coef(k)), ee = unname(SE(k)), gl = degf(d))\n}\n';
     else code += 'est <- function(d) {\n  e <- svymean(~y, d, na.rm = TRUE, deff = "replace")\n  c(est = unname(coef(e)), ee = unname(SE(e)), deff = unname(deff(e)), gl = degf(d))\n}\n';
-    code += 'est(des)                                   # ' + bn.replace('conjunto ESS11', 'conjunto ESS11') + '\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
+    code += 'est(des)                                   # ' + bn + '\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
     code += 'q <- qt(0.975, tab[, "gl"])\n' + (cat && !gap ? 'm <- tab[, "est"]; h <- q * tab[, "ee"] / (m * (1-m))\ntab <- cbind(tab, li = plogis(qlogis(m)-h), ls = plogis(qlogis(m)+h))\n' : 'tab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n');
     if (gap) code += 'tab <- cbind(tab, p = 2 * pt(-abs(tab[, "est"] / tab[, "ee"]), tab[, "gl"]))   # brecha ≠ 0\n';
     code += 'round(tab[order(-tab[, "est"]), ], 4)\n# Wald de igualdad entre países (muestras independientes: estratos disjuntos)\nw <- 1 / tab[, "ee"]^2; mb <- sum(w * tab[, "est"]) / sum(w)\nX2 <- sum(w * (tab[, "est"] - mb)^2)\nc(X2 = X2, gl = nrow(tab) - 1, p = pchisq(X2, nrow(tab) - 1, lower.tail = FALSE))\n';
