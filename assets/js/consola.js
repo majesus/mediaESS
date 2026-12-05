@@ -567,11 +567,11 @@
   function lab(fa) { return fa.codes.map(function (c) { return c === null ? null : fa.levels[c]; }); }
   function dsgSetup() { return 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n'; }
   function dsgNote(r, classic) {
-    return '<p class="hint"><b>Inferencia con diseño muestral del ESS.</b> Ponderación <code>anweight</code>, estratos y conglomerados (linealización de Taylor); ' + (Number.isFinite(r.df) ? f(r.df, 0) + ' gl de diseño' : 'gl de residuo del modelo con diseño') + '. El contraste clásico, sin diseño, se muestra solo como referencia: ' + classic + '.</p>';
+    return '<p class="design-note">Ponderación <code>anweight</code>, estratos y conglomerados (linealización de Taylor); ' + (Number.isFinite(r.df) ? f(r.df, 0) + ' gl de diseño' : 'gl de residuo del modelo con diseño') + '. Es la inferencia que se publica: sus estadísticos y valores p son los de las secciones anteriores.</p><p class="design-ref"><b>Contraste clásico sin diseño (solo referencia)</b> ' + classic + '. Supone muestreo aleatorio simple sin ponderar; no sustituye al contraste con diseño.</p>';
   }
   function dsgDone(o, D, classicNote) {
     o.dsg = D.r; o.exploratory = false; o.pLabel = 'Valor p (diseño)';
-    o.post = dsgNote(D.r, classicNote) + (o.post || '');
+    o.designNote = dsgNote(D.r, classicNote);
   }
   function dsgFinish(o, D, code, rcode) {
     if (D && D.ok) { o.code = head() + rcode + '\n\n# --- Contraste clásico, sin diseño (solo orientativo) ---\n' + code.replace(head(), ''); return o; }
@@ -1317,10 +1317,28 @@
   }
   // Cifras de la barra lateral: estadísticos no usados como cifra principal ni como chip de la tarjeta
   // (n, p, IC), magnitud cualitativa, gl de diseño y chips secundarios de o.head (cobertura, referencia…).
+  // Resumen visible de Bonferroni: cuántos pares difieren y los de mayor diferencia, con el botón a la matriz.
+  function pairsSummary(btn) {
+    var rows = [], m = 0, sig = 0, pct = false, kk = 1;
+    if (/id="bbtn"/.test(btn) && window.__bonf) {
+      var d = window.__bonf; m = d.an.m || d.an.pairs.length;
+      d.an.pairs.forEach(function (q) { if (q.pb < .05) { sig++; var hi = q.diff >= 0 ? q.j : q.i, lo = hi === q.j ? q.i : q.j; rows.push({ a: d.labs[hi], b: d.labs[lo], d: Math.abs(q.diff), p: q.pb }); } });
+    } else if (/id="cbtn"/.test(btn) && window.__ctyb) {
+      var c = window.__ctyb; m = c.m; sig = c.psig; pct = c.pct; kk = c.kk;
+      Object.keys(c.pairs).forEach(function (k) { var q = c.pairs[k], ij = k.split('_').map(Number); if (q.pb < .05) { var A0 = c.list[ij[0]], B0 = c.list[ij[1]], hi = q.diff >= 0 ? A0 : B0, lo = hi === A0 ? B0 : A0; rows.push({ a: CNAME(hi.c), b: CNAME(lo.c), d: Math.abs(q.diff) * kk, p: q.pb }); } });
+    }
+    rows.sort(function (x, y) { return y.d - x.d; });
+    var top = rows.slice(0, 6), unit = pct ? ' p.p.' : '';
+    var h = '<p class="pairs-big"><b>' + sig + '</b> de ' + m + ' pares difieren de forma significativa <span>(p<sub>Bonf</sub> &lt; 0,05)</span></p>';
+    if (top.length) h += '<table class="res pairs-top"><thead><tr><th>Mayor − menor</th><th class="r">Δ</th><th class="r">p<sub>Bonf</sub></th></tr></thead><tbody>' + top.map(function (r) { return '<tr><td>' + esc(r.a) + ' − ' + esc(r.b) + '</td><td class="r">' + f(r.d, 2) + unit + '</td><td class="r s">' + fp(r.p) + '</td></tr>'; }).join('') + '</tbody></table>' + (rows.length > top.length ? '<p class="hint">Se muestran los ' + top.length + ' pares significativos con mayor diferencia; la matriz contiene los ' + m + '.</p>' : '');
+    else h += '<p class="hint">Ningún par supera la corrección de Bonferroni: el contraste global no permite señalar qué grupos difieren.</p>';
+    // El botón ya no repite el recuento: solo abre la matriz completa.
+    return h + btn.replace(/<span>[\s\S]*?<\/span>/, '<span><b>Matriz completa</b>Δ y p<sub>Bonf</sub> de los ' + m + ' pares</span>');
+  }
   function complementCells(o) {
     var out = [], seen = {};
     function add(l, v) { l = plainTxt(l); v = plainTxt(v); if (!l || !v || v === '—' || seen[l.toLowerCase()]) return; seen[l.toLowerCase()] = 1; out.push([l, v]); }
-    (o.stats || []).forEach(function (q, j) { if (j === o.bigIdx) return; var l = plainTxt(q[0]); if (/^n( válido)?$/i.test(l) || /^IC 95/i.test(l)) return; add(l, q[1]); });
+    (o.stats || []).forEach(function (q, j) { if (j === o.bigIdx) return; var l = plainTxt(q[0]); if (/^n( válido)?$/i.test(l) || /^IC 95/i.test(l) || (/^pares sig/i.test(l) && /id="[bc]btn"/.test(o.post || ''))) return; add(l, q[1]); });
     if (o.dsg && Number.isFinite(o.dsg.df) && !out.concat([(o.stats || [])[o.bigIdx] || ['', '']]).some(function (q) { return /\bgl\b|\(\d+;\s*\d+\)/.test(plainTxt(q[0])); })) add('gl de diseño', f(o.dsg.df, 0));
     (o.more || []).forEach(function (q) { add(q[0], q[1]); });
     if (typeof o.eff === 'string' && !o.noP) add('Magnitud del efecto', o.eff.charAt(0).toUpperCase() + o.eff.slice(1));
@@ -1341,7 +1359,7 @@
       window.__mediaESS = null;
       $('msg').innerHTML = '<div class="err">' + esc(o.error) + '</div>';
       document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.remove('on'); b.disabled = st.mode === 'auto'; });
-      ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; EXT.reset.forEach(function (fn) { fn(); }); return;
+      ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'pairs', 'design', 'descr', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; EXT.reset.forEach(function (fn) { fn(); }); return;
     }
     // Conservar el contraste de origen antes de restringir la inferencia poblacional.
     // Un p clásico no es un p ajustado por diseño; solo sirve como evidencia condicional.
@@ -1373,14 +1391,23 @@
     $('test').textContent = o.test; $('why').textContent = o.why;
     var cells = complementCells(o);
     $('stat').innerHTML = cells.map(function (q) { return '<div><span>' + esc(q[0]) + '</span><b>' + esc(String(q[1])) + '</b></div>'; }).join('');
-    $('stat').hidden = !cells.length;
     // Una estimación descriptiva no tiene decisión de contraste: su «veredicto» repetiría la cifra de la tarjeta.
     var v = $('verdict'); v.hidden = !!(o.noP && o.head); v.innerHTML = '<b>Decisión</b> ' + esc(o.verdict); v.classList.toggle('ns', o.weak !== undefined ? !!o.weak : o.p >= .05);
     var steps = o.three.filter(function (q) { return q[0] !== o.leadKey; });
     $('read').innerHTML = st.mode === 'auto' || st.mode === 'manual' ? '' : (o.read || '');
     $('three').innerHTML = steps.map(function (q) { return '<div><b>' + esc(q[0]) + '</b>' + esc(q[1]) + '</div>'; }).join('');
     $('threeWrap').style.display = steps.length || $('read').innerHTML ? '' : 'none';
-    $('post').innerHTML = descriptivePost(o) + (o.post || '');
+    // Columna derecha jerarquizada: 01 contraste y decisión; 02 comparaciones por pares (si las hay);
+    // 03 cifras del contraste; 04 inferencia con diseño; 05 tablas de detalle; después, plegados.
+    var post = o.post || '', pairsBtn = '', mb = post.match(/<button type="button" class="bbtn" id="[bc]btn">[\s\S]*?<\/button>/);
+    if (mb) { pairsBtn = mb[0]; post = post.replace(mb[0], ''); }
+    $('pairs').innerHTML = pairsBtn ? pairsSummary(pairsBtn) : '';
+    $('secPairs').hidden = !pairsBtn;
+    $('design').innerHTML = o.designNote || ''; $('secDesign').hidden = !o.designNote;
+    $('post').innerHTML = post; $('secPost').hidden = !post.replace(/<[^>]+>/g, '').trim();
+    $('descr').innerHTML = descriptivePost(o);
+    $('secStats').hidden = !cells.length;
+    var num = 0; ['secTest', 'secPairs', 'secStats', 'secDesign', 'secPost'].forEach(function (id) { var e = $(id); if (!e.hidden) e.querySelector('.rsec-h em').textContent = String(++num).padStart(2, '0'); });
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);
     var bb = $('bbtn'); if (bb) bb.addEventListener('click', function () { openModal('Laboratorio ESS · ANOVA · comparaciones post hoc', 'Comparaciones por pares (Bonferroni)', buildBonf()); });
