@@ -166,7 +166,11 @@
   $('asCase') && $('asCase').addEventListener('change', function () { var i = +this.value; if (i >= 0) load(i); });
   EXT.onData.push(function () {
     build();
-    if (!booted && st.meta.ess && PROPS.cty && PROPS.cty.length && A.hasDesign()) { booted = true; st.mode = 'cty'; render(); load(0); }
+    if (!booted) {
+      booted = true;
+      if (st.mode === 'auto' && list.length) load(0);
+      else refresh();
+    } else refresh();
   });
   EXT.after.push(sync);
   EXT.reset.push(function () { var h = $('headline'); if (h) h.hidden = true; refresh(); });
