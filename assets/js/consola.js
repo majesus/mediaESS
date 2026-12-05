@@ -589,6 +589,7 @@
       var cnt = fx.levels.map(function () { return 0; }), n = 0; fx.codes.forEach(function (c) { if (c !== null) { cnt[c]++; n++; } });
       var g = S.chisqGof(cnt);
       o.test = 'χ² de bondad de ajuste'; o.why = '1 variable categórica · proporciones iguales'; o.p = g.p; o.n = n;
+      o.editorialClassic={kind:'gof',x:cx.l,low:g.low,cells:cnt.length};
       o.stats = [['χ² (gl ' + g.df + ')', f(g.stat, 2)], ['celdas E < 5', g.low], ['n', f(n, 0)]];
       var T0 = fx.levels.map(function (l, j) { return [cnt[j]]; });
       o.svg = chartStack(['Observado'], [cnt], fx.levels, [g.stdres]); window.__zres = { kind: 'gof', z: g.stdres, lv: fx.levels, O: cnt, E: g.E, pr: g.probs, N: n, k: cnt.length }; o.cap = cx.l + ' · distribución observada';
@@ -606,6 +607,7 @@
     if (rl.length < 2 || cl.length < 2) return err('La tabla de contingencia necesita al menos dos filas y dos columnas con datos.');
     var c = S.chisqTest(tb, s.yates), eff = S.magnitude(c.V, [.1, .2, .3]);
     o.test = c.yates ? 'χ² de independencia (Yates)' : 'χ² de independencia'; o.why = 'X categórica · Y categórica'; o.p = c.p; o.n = c.N;
+    o.editorialClassic={kind:'chi',x:cx.l,y:cy.l,v:c.V,low:c.low,cells:c.cells};
     o.treeRow = rl.length === 2 && cl.length === 2 ? 1 : 2;
     o.stats = [['χ² (gl ' + c.df + ')', f(c.stat, 2)], ['V de Cramér', f(c.V, 3)], ['celdas E < 5', c.low + ' / ' + c.cells]];
     o.svg = chartStack(rl, tb, cl, c.stdres); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
@@ -630,6 +632,7 @@
     fv.codes.forEach(function (c) { if (c !== null) { n++; if (c === li) x++; } });
     var b = S.binomTest(x, n, s.p0, s.alt), eff = S.magnitude(b.h, [.2, .5, .8]), o = { tree: 'bin', n: n };
     o.test = 'Prueba binomial exacta'; o.why = '1 proporción · frente a un valor de referencia'; o.p = b.p;
+    o.editorialClassic={kind:'bin',y:cv.l,level:s.lv,reference:s.p0,alternative:s.alt,estimate:b.est,ci:b.ci};
     o.stats = [['éxitos / n', f(x, 0) + ' / ' + f(n, 0)], ['proporción', f(b.est * 100, 1) + ' %'], ['IC 95 %', f(b.ci[0] * 100, 1) + '–' + f(b.ci[1] * 100, 1) + ' %']];
     o.svg = chartBinom(n, s.p0, x, s.alt); o.cap = cv.l + ' = «' + s.lv + '» frente a p₀ = ' + f(s.p0 * 100, 1) + ' %';
     var inCI = s.p0 >= b.ci[0] && s.p0 <= b.ci[1];
@@ -653,6 +656,7 @@
     if (gs[0].length < 2 || gs[1].length < 2) return err('Cada grupo necesita al menos dos observaciones.');
     var t = S.tTest(gs[0], gs[1], !s.welch), eff = S.magnitude(t.d, [.2, .5, .8]), o = { tree: 't', n: gs[0].length + gs[1].length };
     o.test = s.welch ? 't de Student (Welch)' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
+    o.editorialClassic={kind:'t',y:cy.l,x:cx.l,groups:[{label:s.l1,mean:t.g[0].m},{label:s.l2,mean:t.g[1].m}],diff:t.diff,ci:t.ci,d:t.d};
     o.stats = [['t (gl ' + f(t.df, 1) + ')', f(t.t, 3)], ['d de Cohen', f(t.d, 2)], ['Δ medias', f(t.diff, 2)]];
     var gi = t.g.map(function (g) { var h = S.qt(.975, g.n - 1) * g.sd / Math.sqrt(g.n); return { n: g.n, m: g.m, ci: [g.m - h, g.m + h] }; });
     var all = gs[0].concat(gs[1]);
@@ -674,6 +678,7 @@
     if (gs.length < 2) return err('Se necesitan al menos dos grupos con más de una observación.');
     var a = S.anovaOneWay(gs), eff = S.magnitude(a.eta2, [.01, .06, .14]), o = { tree: 'anova', n: gs.reduce(function (z, g) { return z + g.length; }, 0) };
     o.test = 'ANOVA de un factor'; o.why = 'X ≥ 3 grupos · Y numérica'; if (gs.length === 2) o.why = 'X 2 grupos · Y numérica (F = t²)'; o.p = a.p;
+    o.editorialClassic={kind:'anova',y:cy.l,x:cx.l,eta2:a.eta2,groups:labs.map(function(l,i){return {label:l,mean:a.st[i].m};}),pairs:a.pairs.map(function(q){return {a:labs[q.i],b:labs[q.j],p:q.pb};})};
     o.stats = [['F (' + a.d1 + '; ' + a.d2 + ')', f(a.F, 2)], ['η²', f(a.eta2, 3)], ['pares sig.', a.pairs.filter(function (q) { return q.pb < .05; }).length + ' / ' + a.m]];
     a.st.forEach(function (g) { var h = 1.96 * g.sd / Math.sqrt(g.n); g.ci = [g.m - h, g.m + h]; });
     o.svg = chartMeans(labs, a.st, a.gm, 'Media y IC 95 % · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
@@ -712,6 +717,7 @@
     var cmp = S.compareModels(mA, S.lmSequential(y, terms.slice(0, 2))), rowB = m.rows[1], rowI = s.inter ? m.rows[2] : null;
     var o = { tree: 'two', n: y.length };
     o.test = 'ANOVA de dos factores'; o.why = 'X1 y X2 categóricas · Y numérica (secuencial)'; o.p = rowB.p;
+    o.editorialClassic={kind:'two',y:cy.l,a:ca.l,b:cb.l,eta2:rowB.eta2p,r2:m.r2,interactionP:rowI?rowI.p:null};
     o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rowB.df + '; ' + m.res.df + ')', f(rowB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rowB.p)], ['R² del modelo', f(m.r2, 3)]];
     var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length);
     o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }), { note: 'Media por cruce de grupos · barras: IC 95 % · líneas no paralelas sugieren interacción' }); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
@@ -733,6 +739,7 @@
     if (xs.length < 4) return err('Se necesitan al menos 4 pares completos.');
     var r = S.corTest(xs, ys), eff = S.magnitude(r.r, [.1, .3, .5]), o = { tree: 'cor', n: xs.length };
     o.test = 'Correlación r de Pearson'; o.why = 'X numérica · Y numérica'; o.p = r.p;
+    o.editorialClassic={kind:'cor',x:cx.l,y:cy.l,r:r.r,ci:r.ci};
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
     o.verdict = vd(r.p, V_YES, V_NO); o.tree = 'r';
@@ -1133,12 +1140,15 @@
       document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.remove('on'); b.disabled = st.mode === 'auto'; });
       ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; EXT.reset.forEach(function (fn) { fn(); }); return;
     }
+    // Conservar el contraste de origen antes de restringir la inferencia poblacional.
+    // Un p clásico no es un p ajustado por diseño; solo sirve como evidencia condicional.
+    o.editorialInference={p:!o.noP&&Number.isFinite(o.p)?o.p:null,n:o.n,controlled:false};
     if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
     if (st.mode === 'cty') o.post = (o.post || '') + distributionPost();
     if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
       var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
-      else { o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
+      else { o.editorialInference.controlled=true; o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
     }
     var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : (st.mode === 'cty' || st.mode === 'clu' || st.mode === 'reg') ? null : st.tab;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });
