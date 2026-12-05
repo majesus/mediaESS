@@ -12,7 +12,7 @@ const an={test:'ANOVA de un factor',n:1823,noP:true,exploratory:true,p:.00001,ed
 const dr=C.main(dn,{...c,mode:'manual'});verify(dr);
 assert.doesNotMatch(dr[0].text,/Entre los encuestados|exploratorio/);assert.match(dr[0].text,/^En España, /);
 assert.match(dr[1].text,/diseño muestral del ESS/);assert.match(dr[1].text,/no establece causas/);assert.doesNotMatch(dr[1].text,/exploratorio|sin ajuste por diseño/);
-assert.match(dr[2].text,/Contraste con el diseño muestral del ESS: p < 0,001/);assert.match(dr[3].text,/bajo el diseño muestral/);
+assert.match(dr[2].text,/F Wald \(2; 410\) = 46,96; p < 0,001 \(contraste con el diseño muestral\)/);assert.match(dr[2].text,/La media observada más baja es 5,00/);assert.match(dr[3].text,/bajo el diseño muestral/);
 const dc=C.main({test:'χ² con diseño',n:900,p:.2,editorialInference:{p:.2,n:900,controlled:false,design:true},editorialClassic:{kind:'chi',x:'Sexo',y:'Fuma',v:.04,low:0,cells:4}},{...c,mode:'manual'});verify(dc);
 assert.match(dc[0].text,/^En España, /);assert.match(dc[1].text,/no detecta una asociación estadísticamente significativa/);}
 const ac={...c,mode:'auto'};

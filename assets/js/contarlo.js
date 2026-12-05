@@ -94,7 +94,10 @@
     else if(c.mode==='reg')title=regressionTitle(o,c,true);
     else if(c.mode==='clu'){let v=clean((o.stats||[]).find(q=>/^Grupos$/i.test(clean(q[0])))?.[1]).match(/^(\d+)(?:\s*\+\s*(\d+)\s+ruido)?/);title=scope(v?'el algoritmo agrupa las observaciones en '+v[1]+' perfiles'+(v[2]?' y deja '+v[2]+' sin clasificar':''):'no se identifica una clasificación concluyente');}
     else title=scope(has?(sig?'se obtiene evidencia estadística sobre '+topic(ty):'no se obtiene evidencia estadística suficiente sobre '+topic(ty)):'no hay un resultado estadístico concluyente sobre '+topic(ty));
-    return pack(title,join(body,specific,controls,caveat),join(test,stats,has?''+(des?'Contraste con el diseño muestral del ESS: ':'Contraste bajo los supuestos del modelo: ')+p(pv)+' ('+qualifier+')':'',controls,caveat),warning,c,n);
+    // Redacción académica completa: procedimiento, estadísticos con su valor p y, después, las cifras
+    // sustantivas (medias, diferencias, intervalos, pares) que el texto divulgativo expresa en llano.
+    const report=(test?test+'. ':'')+(stats?stats.replace(/:\s/g,' = ')+(has?'; ':'. '):'')+(has?p(pv)+(des?' (contraste con el diseño muestral)':' (bajo los supuestos del modelo, sin ajuste por diseño)')+'.':'');
+    return pack(title,join(body,specific,controls,caveat),join(report,specific,controls,caveat),warning,c,n);
   }
   function main(o,c){
     const q=quoted(c.y||o.cap), x=quoted(c.x||'las variables seleccionadas'), stats=(o.stats||[]).filter(r=>r&&clean(r[0])&&clean(r[1])&&clean(r[1])!=='—').map(r=>clean(r[0])+': '+clean(r[1])).join('; '), test=clean(o.test), span=c.countries||'la selección', valid=!o.exploratory&&c.ess, tested=!o.noP&&Number.isFinite(o.p), ns=tested&&o.p>=.05;

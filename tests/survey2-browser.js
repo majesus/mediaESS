@@ -20,7 +20,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#survey2').isHidden());
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
-    assert.equal(await page.locator('#ficheDetails').getAttribute('open'),null);
+    assert.equal(await page.locator('#figxWrap').getAttribute('open'),null);
     await page.locator('#headline .contarlo-btn').click();
     const titular=await page.locator('.editorial-copy section').nth(0).locator('p').textContent();
     assert.equal(titular,'En España, las personas de 15 a 29 años se identifican más con la búsqueda de diversión y placer que las de 75 años o más');
@@ -59,11 +59,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     const countries=['Finlandia','Islandia','Noruega','Suecia'];
     for (const country of countries) {
       assert((await page.locator('#headline').textContent()).includes(country));
-      assert((await page.locator('#result-scope').textContent()).includes(country));
+      assert((await page.locator('#chart-scope').textContent()).includes(country));
       assert((await page.evaluate(()=>window.__essFigura.svg())).includes(country));
     }
     assert((await page.locator('#headline .big').textContent()).includes('Conjunto seleccionado'));
-    await page.locator('#ficheDetails summary').click();
+    await page.locator('#figxWrap summary').click();
     assert(await page.locator('#fxfic').isVisible());
     await page.locator('#cbtn').click();
     assert(await page.locator('#bmodal').isVisible());

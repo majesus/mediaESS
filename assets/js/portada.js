@@ -128,28 +128,44 @@
     A.renderAll(); loaded = p; snap = state(); refresh();
   }
   function trunc(t, n) { t = plain(t); if (t.length <= n) return t; var c = t.slice(0, n - 1), i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c) + '…'; }
-  // El titular se deriva siempre del resultado actual: cambia con cualquier control y nombra a qué país, grupo o contraste se refiere la cifra.
+  // Contexto editorial común a la tarjeta, al modal «Cómo contarlo» y al pie de la imagen descargable.
+  function universeFor(o) {
+    var names = st.full && st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';
+    return st.meta.ess ? 'Personas de 15 o más años residentes en hogares privados ' + (names ? 'de ' + names : 'de los países de la ESS') + ' · ESS11 (2023–24).' + (o.exploratory ? ' Población objetivo; el análisis solo describe la muestra.' : (o.dsg ? ' Inferencia para esa población con la ponderación y el diseño muestral del ESS, sobre respuestas válidas.' : ' Estimación sobre respuestas válidas; no es un recuento poblacional.')) : 'Archivo importado: universo no documentado; no extrapolar las cifras.';
+  }
+  function ctxFor(o) {
+    var s = st.sel, label = function (k) { return st.ds.byK[k] ? st.ds.byK[k].l : ''; }, names = st.full && st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';
+    return { mode: st.mode, ess: !!st.meta.ess, design: st.mode === 'reg' && s.design && s.model !== 'ord' && A.hasDesign(), y: label(s.y || s.v), x: label(s.x || s.a), countries: names, count: st.ctys.length, gap: !!s.gx, cat: !!(st.ds.byK[s.y] && st.ds.byK[s.y].type === 'cat'), a: s.ga, b: s.gb, level: s.lv, scope: universeFor(o), source: st.meta.ess ? 'Fuente: European Social Survey ERIC (2026), ESS11 integrated file, edición 4.2 (trabajo de campo 2023–24), Sikt. DOI: 10.21338/ess11e04_2. Elaboración: mediaESS.' : 'Fuente: archivo importado ' + st.meta.name + '; procedencia y universo por verificar.' };
+  }
+  function editorialRows(o) {
+    if (!o || !window.MediaESSContarlo) return null;
+    if (o.editorialRows === undefined) { try { o.editorialRows = window.MediaESSContarlo.main(o, ctxFor(o)); } catch (e) { o.editorialRows = null; } }
+    return o.editorialRows;
+  }
+  A.editorialTitle = function (o) { var r = editorialRows(o); return r && r[0] ? r[0].text : ''; };
+  // Tarjeta negra: nivel superior de la jerarquía. Pregunta, cifra principal, titular redactado y frase de
+  // magnitud; solo n, p e IC como chips. El estadístico del contraste, los gl, la decisión formal y los
+  // demás valores se muestran una sola vez en la barra lateral («Cifras complementarias»).
   function headline(o) {
     var h = $('headline'); if (!h || !o) return;
-    var hd = o.head, ST = o.stats || [], q = ST[0];
-    if (!hd) for (var pi = 0, PR = [/^proporci/i, /Δ medias/i, /^r$/, /V de Cram/i, /η²/, /pseudo|R²/i]; pi < PR.length; pi++) { var hit = ST.filter(function (z) { return PR[pi].test(plain(z[0])); })[0]; if (hit) { q = hit; break; } }
-    var kick = plain(o.test) + (o.cap && plain(o.cap).toLowerCase().indexOf(plain(o.test).toLowerCase().slice(0, 12)) < 0 ? ' · ' + trunc(o.cap, 90) : ''),
-      big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', body = hd && hd.body ? hd.body : plain(o.verdict), fine = hd && hd.fine ? hd.fine : plain(o.why || ''), chips = hd ? hd.chips.slice() : [];
-    var tested=!o.noP && Number.isFinite(o.p), ns=tested&&o.p>=.05;
-    if (ns) { chips.unshift(small+': '+big+' (estimación puntual)'); big='No concluyente'; small='Evidencia insuficiente en el contraste global'; body='No se demuestra ausencia de diferencia ni equivalencia.'; }
-    if(o.exploratory){chips.unshift(small+': '+big);big='Exploratorio';small='Describe la muestra; no permite inferencia poblacional';body='No publicar como evidencia sobre la población.';}
-    if(!hd && !o.exploratory && !ns) { var clean=plain(o.verdict); body=clean.replace(/\s*\(p\s*[^)]*\)\s*$/i,''); }
-    if(!hd) { ST.filter(function(z){return z!==q&&!/^n$|^n válido$/i.test(plain(z[0]))&&!(/^R²/.test(plain(z[0]))&&/^R²/.test(small));}).slice(0,2).forEach(function(z){chips.push(plain(z[0])+': '+plain(z[1]));}); }
+    var hd = o.head, ST = o.stats || [], bi = o.bigIdx !== undefined ? o.bigIdx : 0, q = bi >= 0 ? ST[bi] : null;
+    var kick = trunc(o.cap || o.test, 120),
+      big = hd ? hd.big : q ? plain(q[1]) : '', small = hd ? hd.small : q ? plain(q[0]) : '', chips = hd ? hd.chips.filter(function (t) { return /^IC 95/i.test(plain(t)); }) : [];
+    var sizeRow = o.leadKey ? (o.three || []).filter(function (z) { return z[0] === o.leadKey; })[0] : null;
+    var body = sizeRow ? plain(sizeRow[1]) : hd && hd.body ? hd.body : '', fine = hd && hd.fine ? hd.fine : '';
+    if (sizeRow && hd && hd.fine) fine = hd.fine;
+    var tested = !o.noP && Number.isFinite(o.p), ns = tested && o.p >= .05;
+    if (ns) { chips.unshift(small + ': ' + big + ' (estimación puntual)'); big = 'No concluyente'; small = 'Evidencia insuficiente en el contraste global'; fine = (fine ? fine + ' ' : '') + 'No se demuestra ausencia de diferencia ni equivalencia.'; }
+    if (o.exploratory) { chips.unshift(small + ': ' + big); big = 'Exploratorio'; small = 'Describe la muestra; no permite inferencia poblacional'; fine = 'No publicar como evidencia sobre la población.'; }
     chips.unshift('n = ' + f(o.n, 0));
-    if(tested) chips.push((o.pLabel || 'Valor p')+' '+A.fp(o.p));
-    var names=st.full&&st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';
-    var universe=st.meta.ess?'Personas de 15 o más años residentes en hogares privados '+(names?'de '+names:'de los países de la ESS')+' · ESS11 (2023–24).'+(o.exploratory?' Población objetivo; el análisis solo describe la muestra.':(o.dsg?' Inferencia para esa población con la ponderación y el diseño muestral del ESS, sobre respuestas válidas.':' Estimación sobre respuestas válidas; no es un recuento poblacional.')):'Archivo importado: universo no documentado; no extrapolar las cifras.';
+    if (tested) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p));
+    var title = A.editorialTitle(o);
     h.className = 'headline';
-    h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big'+(ns||o.exploratory?' caution':'')+'">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div><p class="universe"><strong>Universo:</strong> '+esc(universe)+'</p>';
-    h.insertAdjacentHTML('beforeend','<div class="editorial-action"><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div>');
-    h.querySelector('.contarlo-btn').addEventListener('click',function(){
-      var s=st.sel, label=k=>st.ds.byK[k]?st.ds.byK[k].l:'', c={mode:st.mode,ess:!!st.meta.ess,design:st.mode==='reg'&&s.design&&s.model!=='ord'&&A.hasDesign(),y:label(s.y||s.v),x:label(s.x||s.a),countries:names,count:st.ctys.length,gap:!!s.gx,cat:!!(st.ds.byK[s.y]&&st.ds.byK[s.y].type==='cat'),a:s.ga,b:s.gb,level:s.lv,scope:universe,source:st.meta.ess?'Fuente: European Social Survey ERIC (2026), ESS11 integrated file, edición 4.2 (trabajo de campo 2023–24), Sikt. DOI: 10.21338/ess11e04_2. Elaboración: mediaESS.':'Fuente: archivo importado '+st.meta.name+'; procedencia y universo por verificar.'};
-      window.MediaESSContarlo.open(A,window.MediaESSContarlo.main(o,c));
+    h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big' + (ns || o.exploratory ? ' caution' : '') + '">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div>' + (title ? '<p class="lead">' + esc(title) + '</p>' : '') + (body ? '<p>' + esc(body) + '</p>' : '') + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div><p class="universe"><strong>Universo:</strong> ' + esc(universeFor(o)) + '</p>';
+    h.insertAdjacentHTML('beforeend', '<div class="editorial-action"><span class="hint-dark">Texto divulgativo, redacción académica y límites de interpretación</span><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div>');
+    h.querySelector('.contarlo-btn').addEventListener('click', function () {
+      var rows = editorialRows(o) || window.MediaESSContarlo.main(o, ctxFor(o));
+      window.MediaESSContarlo.open(A, rows);
     });
     h.hidden = false;
   }

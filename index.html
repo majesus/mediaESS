@@ -54,10 +54,13 @@
     <figure class="chart panel chartcard" id="chartCard">
       <div class="panelhead"><span class="overline">Visualización</span><span><button type="button" class="link" id="svgx">SVG ↓</button> <button type="button" class="link" id="pngx">PNG ↓</button></span></div>
       <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><p class="scope" id="chart-scope"></p><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
-      <div class="figx" id="figx">
-        <div class="fx-col"><b class="fx-h">Principales resultados</b><ol class="fx-res" id="fxres"></ol></div>
-        <details class="fx-col three-wrap" id="ficheDetails"><summary>Ficha técnica</summary><dl class="fx-fic" id="fxfic"></dl></details>
-      </div>
+      <details class="figx-wrap three-wrap" id="figxWrap"><summary>Pie de la imagen descargable · resultados y ficha técnica</summary>
+        <p class="hint">Texto que acompaña al gráfico en el PNG y el SVG para que la imagen se entienda sin la consola; resume lo que ya figura arriba.</p>
+        <div class="figx" id="figx">
+          <div class="fx-col"><b class="fx-h">Principales resultados</b><ol class="fx-res" id="fxres"></ol></div>
+          <div class="fx-col"><b class="fx-h">Ficha técnica</b><dl class="fx-fic" id="fxfic"></dl></div>
+        </div>
+      </details>
       <div class="fx-act"><button type="button" class="btn red" id="dlpng">Descargar PNG</button><button type="button" class="btn" id="dlsvg">Descargar SVG</button><button type="button" class="btn" id="cptw">Copiar texto para X</button><button type="button" class="btn" id="dlrecipe">Ficha reproducible JSON</button><span class="hint" id="fxhint">Imagen con el gráfico y la ficha técnica. Compruebe los límites metodológicos y las condiciones de uso antes de publicar.</span></div>
     </figure>
     <details class="panel d" id="codebox"><summary>Código de R equivalente</summary>
@@ -68,16 +71,19 @@
   </section>
 
   <aside class="panel d results" id="res" aria-live="polite">
-    <div class="overline" style="color:var(--accent)">Resultados</div>
-    <p class="scope" id="result-scope"></p>
-    <span class="why" id="why">—</span>
-    <h2 class="test" id="test">—</h2>
-    <div class="stat" id="stat"></div>
-    <div class="verdict" id="verdict">—</div>
-    <div id="post"></div>
     <div id="msg"></div>
-    <details class="three-wrap result-fold"><summary>Lectura metodológica</summary><p class="read" id="read"></p></details>
-    <details id="threeWrap" class="three-wrap result-fold" style="display:none"><summary>Lectura en tres pasos</summary><div class="three" id="three"></div></details>
+    <div class="overline" style="color:var(--accent)">Cifras complementarias</div>
+    <p class="hint res-lead">Completan la tarjeta principal: estadístico del contraste, grados de libertad, magnitud y otros valores que no aparecen allí.</p>
+    <p class="scope" id="result-scope" hidden></p>
+    <div class="stat" id="stat"></div>
+    <div class="method">
+      <span class="overline">Contraste aplicado</span>
+      <h2 class="test" id="test">—</h2>
+      <span class="why" id="why">—</span>
+      <p class="verdict" id="verdict">—</p>
+    </div>
+    <div id="post"></div>
+    <details id="threeWrap" class="three-wrap result-fold" style="display:none"><summary>Lectura metodológica</summary><p class="read" id="read"></p><div class="three" id="three"></div></details>
   </aside>
 </main>
 
