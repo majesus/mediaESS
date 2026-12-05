@@ -84,12 +84,12 @@
     <section class="rsec" id="secDesign" hidden><h3 class="rsec-h"><em></em>Inferencia y diseño muestral</h3><div id="design"></div></section>
     <section class="rsec" id="secPost" hidden><h3 class="rsec-h"><em></em>Tablas de detalle</h3><div id="post"></div></section>
     <p class="scope" id="result-scope" hidden></p>
-    <div id="descr"></div>
-    <details id="threeWrap" class="three-wrap result-fold" style="display:none"><summary>Lectura metodológica</summary><p class="read" id="read"></p><div class="three" id="three"></div></details>
+    <div class="folds"><div id="descr"></div>
+    <details id="threeWrap" class="three-wrap result-fold" style="display:none"><summary>Lectura metodológica</summary><p class="read" id="read"></p><div class="three" id="three"></div></details></div>
   </aside>
 </main>
 
-<section class="panel d" id="survey2" hidden style="margin-top:24px;padding:20px">
+<section class="panel d" id="survey2" hidden>
   <div class="overline">Investigación y periodismo · diseño ESS</div>
   <h2>Inferencia avanzada</h2>
   <p class="hint">Utiliza la selección de países superior, los pesos, estratos y PSU. Seleccione el método y las variables; los análisis son exploratorios salvo protocolo previo e independencia de la confirmación.</p>
@@ -98,7 +98,7 @@
   <details><summary>Guía y límites</summary><p>Rao–Scott F para dos variables categóricas; Pearson ponderado con IC delta en escala Fisher; medias y contrastes de Wald con ajuste Holm de los valores p e IC simultáneos de Bonferroni; posiciones nacionales mediante diferencias simultáneas; comparación de brechas brutas y estandarizadas por país. El promedio de países asigna igual masa a cada país; el promedio de personas usa anweight. No se estiman estratos solitarios.</p><p>Los intervalos describen incertidumbre muestral, no errores de medición, no respuesta ni comparabilidad de escalas. Consulte la pregunta original, el universo y la licencia antes de publicar.</p></details>
 </section>
 
-<section class="panel d" id="schwartz" hidden style="margin-top:24px;padding:20px">
+<section class="panel d" id="schwartz" hidden>
   <div class="overline">Valores humanos · PVQ-21</div>
   <h2>Schwartz · prioridades motivacionales</h2>
   <p>Importe los CSV de las rondas originales con los 21 ítems. Las puntuaciones se calculan aquí, en su navegador. No se combinan con el archivo ESS11 4.2 de la consola.</p>
