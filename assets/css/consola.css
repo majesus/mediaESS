@@ -197,11 +197,16 @@ footer.pie .pl button.lnk{padding:0;font-size:10px}
 #bmodal pre.pre{margin:0;background:#fff;border:1px solid rgba(26,26,26,.12);border-left:3px solid var(--accent);padding:12px 14px;max-height:58vh;overflow:auto;white-space:pre-wrap;word-wrap:break-word;font:400 10.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 
 /* desplegable con casillas (selección múltiple) */
-details.msel{position:relative;width:100%}
-details.msel>summary{list-style:none;cursor:pointer;font:600 13px 'Inter',sans-serif;color:var(--dark);background:var(--cream);border:1px solid rgba(26,26,26,.3);border-left:4px solid var(--accent);padding:5px 26px 5px 6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-details.msel>summary::-webkit-details-marker{display:none}
-details.msel>summary::after{content:'▾';position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:12px}
-details.msel[open]>summary::after{content:'▴'}
+details.msel,details.ssel{position:relative;width:100%}
+details.msel>summary,details.ssel>summary{list-style:none;cursor:pointer;font:600 13px 'Inter',sans-serif;color:var(--dark);background:var(--cream);border:1px solid rgba(26,26,26,.3);border-left:4px solid var(--accent);padding:5px 26px 5px 6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.msel>summary::-webkit-details-marker,details.ssel>summary::-webkit-details-marker{display:none}
+details.msel>summary::after,details.ssel>summary::after{content:'▾';position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:12px}
+details.msel[open]>summary::after,details.ssel[open]>summary::after{content:'▴'}
+.ssel-native{position:absolute!important;opacity:0;pointer-events:none;width:1px!important;height:1px!important;padding:0!important;border:0!important;overflow:hidden}
+details.ssel.dis>summary{opacity:.55;pointer-events:none}
+.ms-grp{font:800 9px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding:6px 2px 2px}
+.ms-list input[type=radio]{border-radius:50%}
+details.ssel>summary{white-space:normal;text-overflow:clip;min-height:30px;line-height:1.25}
 .ms-pop{position:absolute;z-index:60;left:0;right:0;min-width:260px;margin-top:2px;background:var(--white);border:1px solid var(--dark);border-top:4px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.22);padding:8px;display:flex;flex-direction:column;gap:6px}
 .ms-pop .ms-q{width:100%;font:600 12px 'Inter',sans-serif;padding:4px 6px}
 .ms-act{display:flex;flex-wrap:wrap;gap:4px}
@@ -327,7 +332,7 @@ h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
 #bm-body{min-width:0;max-width:100%;overflow-x:auto}
 @media(max-width:1280px){.layout:has(.proposals[hidden]){grid-template-areas:"ctl mid" "ctl res"}}
 @media(max-width:860px){.tabs10{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:560px){.tabs10{grid-template-columns:repeat(2,minmax(0,1fr))}select,details.msel>summary{font-size:12px}#bmodal{padding:10px}#bmodal .eb-box,#bmodal.sm .eb-box{padding:18px 12px 14px}#bmodal h3,#bmodal.sm h3{font-size:25px;padding-right:24px}#bmodal .eb-sum{font-size:12px}#bmodal td{font-size:12px;min-width:60px}.headline .big small{display:block;margin:6px 0 0;line-height:1.25}.layout>*{min-width:0}}
+@media(max-width:560px){.tabs10{grid-template-columns:repeat(2,minmax(0,1fr))}select,details.msel>summary,details.ssel>summary{font-size:12px}#bmodal{padding:10px}#bmodal .eb-box,#bmodal.sm .eb-box{padding:18px 12px 14px}#bmodal h3,#bmodal.sm h3{font-size:25px;padding-right:24px}#bmodal .eb-sum{font-size:12px}#bmodal td{font-size:12px;min-width:60px}.headline .big small{display:block;margin:6px 0 0;line-height:1.25}.layout>*{min-width:0}}
 /* Jerarquía de resultados: 1) tarjeta negra (titular, cifra principal, magnitud, n, p, IC); 2) barra lateral con cifras
    complementarias y el contraste aplicado; 3) desplegables con tablas y lectura; 4) pie de la imagen descargable. */
 .headline .lead{font:800 clamp(17px,1.9vw,21px)/1.32 'Inter',sans-serif;margin:10px 0 0;max-width:880px;letter-spacing:-.005em}

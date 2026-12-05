@@ -20,6 +20,17 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#survey2').isHidden());
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
+    // selectores de elección única: mismo desplegable que «marque los países», con radio y cierre al elegir
+    assert.equal(await page.locator('#asCase + details.ssel').count(),1);
+    assert.equal(await page.locator('#ds + details.ssel .ms-list label').count(),0);
+    await page.locator('#asCase + details.ssel > summary').click();
+    assert(await page.locator('#asCase + details.ssel input[type=radio]').count()>1);
+    assert.equal(await page.locator('#asCase + details.ssel input[type=radio]:checked').count(),1);
+    await page.locator('#asCase + details.ssel input[type=radio]:not(:checked)').first().check({force:true});
+    await page.waitForFunction(()=>document.querySelector('#asCase').value!=='0');
+    assert.equal(await page.locator('#asCase + details.ssel').getAttribute('open'),null);
+    await page.selectOption('#asCase','0');
+    await page.waitForFunction(()=>document.querySelector('#asCase + details.ssel .ms-sum').textContent.includes('edad'));
     assert.equal(await page.locator('#figxWrap').getAttribute('open'),null);
     await page.locator('#headline .contarlo-btn').click();
     const titular=await page.locator('.editorial-copy section').nth(0).locator('p').textContent();
