@@ -78,6 +78,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert((await page.locator('#headline').textContent()).includes('compatible con ausencia de diferencia'));
     assert(!((await page.locator('#headline').textContent()).includes('disminuye')));
     assert.equal(await page.locator('.descriptives .descriptive-variable').count(),5);
+    const age=page.locator('.descriptive-variable').filter({hasText:'Edad (años)'}), education=page.locator('.descriptive-variable').filter({hasText:'Nivel de estudios'}), sex=page.locator('.descriptive-variable').filter({hasText:'Sexo'});
+    assert((await age.textContent()).includes('MAD')&&(await age.textContent()).includes('RIC'));
+    assert((await education.textContent()).includes('Mediana (categoría)'));
+    assert(!((await education.textContent()).includes('Desviación típica'))&&!((await education.textContent()).includes('MAD')));
+    assert(!((await sex.textContent()).includes('Mediana'))&&!((await sex.textContent()).includes('Media')));
     await page.locator('#headline .contarlo-btn').click();
     const editorial=await page.locator('#bm-body').textContent();
     assert(editorial.includes('no se detecta una asociación estadísticamente significativa'));
@@ -116,10 +121,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.selectOption('#sv2-y','polintr');
     await page.click('#sv2-run');
     assert((await page.locator('#sv2-result').textContent()).includes('Modelo de odds proporcionales'), await page.locator('#sv2-result').textContent());
-    const data=['cntry,essround,anweight,stratum,psu,actitud'];
-    for(let r=10;r<=11;r++)for(let p=1;p<=8;p++)for(let i=0;i<4;i++)data.push(['ES',r,1,1,p,2+(r-10)+p/10+i/5].join(','));
+    const data=['cntry,essround,anweight,stratum,psu,actitud,respondent_id,codigo_grupo'];
+    for(let r=10;r<=11;r++)for(let p=1;p<=8;p++)for(let i=0;i<4;i++)data.push(['ES',r,1,1,p,2+(r-10)+p/10+i/5,10000+data.length,i%2].join(','));
     await page.locator('#file').setInputFiles({name:'rondas.csv',mimeType:'text/csv',buffer:Buffer.from(data.join('\n'))});
     await page.waitForFunction(()=>document.querySelector('#sv2-method')?.value==='trend');
+    assert(await page.locator('#variable-types').isVisible());
+    assert(await page.evaluate(()=>window.__ess.st.full.byK.respondent_id.hidden&&window.__ess.st.full.byK.codigo_grupo.type==='cat'&&window.__ess.st.full.byK.actitud.hidden));
+    await page.selectOption('#variable-type-list [data-measure="actitud"]','quantitative');
+    await page.waitForFunction(()=>window.__ess.st.full.byK.actitud.type==='num'&&!window.__ess.st.full.byK.actitud.hidden);
     assert((await page.locator('#msg').textContent()).includes('varias rondas'));
     await page.selectOption('#sv2-y','actitud');
     await page.check('#sv2-comparable');

@@ -408,16 +408,43 @@
     }
     return { n:n, missing:y.length-n, kish:sw2 ? sw*sw/sw2 : NaN, levels:Array.from(counts.values()).map(function (r) { return {value:r.value,n:r.n,prop:r.weight/sw}; }) };
   }
+  // El formato numérico no acredita nivel de medida. Los códigos sin metadatos
+  // se excluyen de análisis métricos hasta que el usuario declare su significado.
+  function measurementType(name, d, numeric, declared) {
+    d=d||{};var k=String(name).replace(/([a-z])([A-Z])/g,'$1_$2').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+    var id=d.type==='id'||/(^|_)(id|idno|identificador|identifier|uuid|guid|dni|nif|nie|matricula|passport|serial)(_|$)/.test(k)||/^(respondentid|userid|personid|customerid|participantid|caseid|recordid|interviewid|numero_de_registro|numero_registro)$/.test(k);
+    var role=d.role||(/^(anweight|dweight|pspwght|pweight|psu|stratum|strata|survey_weight|peso_muestral|essround|edition|fieldwork|mode)$/.test(k)?k:null);
+    if(id||declared==='id')return {measure:'id',type:'cat',hidden:true,role:role,locked:id};
+    if(role)return {measure:'design',type:d.type==='cat'||!numeric&&d.type!=='num'?'cat':'num',hidden:true,role:role,locked:true};
+    if(d.type==='num')return {measure:d.unit?'quantitative':/^v_/.test(k)?'scale':'ordinal',type:'num',hidden:false,locked:true};
+    if(d.type==='cat')return {measure:/^(edad_t|estudios|ingresos)$/.test(k)?'ordinal':'nominal',type:'cat',hidden:false,locked:true};
+    if(/^(cntry|country|pais)$/.test(k))return {measure:'nominal',type:'cat',hidden:false,locked:true};
+    if(declared==='quantitative'&&numeric)return {measure:'quantitative',type:'num',hidden:false,locked:false};
+    if(declared==='ordinal'&&numeric)return {measure:'ordinal',type:'cat',hidden:false,locked:false};
+    if(declared==='nominal')return {measure:'nominal',type:'cat',hidden:false,locked:false};
+    if(declared==='unknown'&&numeric)return {measure:'unknown',type:'cat',hidden:true,locked:false};
+    if(!numeric||/(^|_)(sexo|gender|sex|categoria|category|tipo|type|grupo|group|codigo|code|postal|zip|region|provincia|estado|status|gndr)(_|$)/.test(k))return {measure:'nominal',type:'cat',hidden:false,locked:false};
+    return {measure:'unknown',type:'cat',hidden:true,locked:false};
+  }
   // Cuantiles de la distribución empírica ponderada (inversa de la CDF).
   // DE descriptiva de la distribución, no error típico ni estimador insesgado.
   function weightedSummary(y, w) {
     var d = weightedDistribution(y.map(function(v){return typeof v === 'number' && isFinite(v) ? v : null;}), w);
     var a = d.levels.sort(function(x,z){return x.value-z.value;});
     if (!a.length) return null;
-    function q(p){var c=0; for(var i=0;i<a.length;i++){c+=a[i].prop;if(c+1e-12>=p)return a[i].value;}return a[a.length-1].value;}
-    var m=a.reduce(function(s,r){return s+r.value*r.prop;},0), q1=q(.25), q3=q(.75), iqr=q3-q1;
+    function q(p, rows){rows=rows||a;var c=0; for(var i=0;i<rows.length;i++){c+=rows[i].prop;if(c+1e-12>=p)return rows[i].value;}return rows[rows.length-1].value;}
+    var m=a.reduce(function(s,r){return s+r.value*r.prop;},0), q1=q(.25), q3=q(.75), iqr=q3-q1, med=q(.5), dev=a.map(function(r){return {value:Math.abs(r.value-med),prop:r.prop};}).sort(function(x,z){return x.value-z.value;});
     var inside=a.filter(function(r){return r.value>=q1-1.5*iqr && r.value<=q3+1.5*iqr;});
-    return {n:d.n,missing:d.missing,mean:m,sd:Math.sqrt(a.reduce(function(s,r){return s+r.prop*Math.pow(r.value-m,2);},0)),min:a[0].value,max:a[a.length-1].value,q1:q1,med:q(.5),q3:q3,low:inside[0].value,high:inside[inside.length-1].value,extremes:a.filter(function(r){return r.value<inside[0].value||r.value>inside[inside.length-1].value;}).map(function(r){return r.value;})};
+    return {n:d.n,missing:d.missing,mean:m,sd:Math.sqrt(a.reduce(function(s,r){return s+r.prop*Math.pow(r.value-m,2);},0)),min:a[0].value,max:a[a.length-1].value,q1:q1,med:med,q3:q3,iqr:iqr,mad:q(.5,dev),low:inside[0].value,high:inside[inside.length-1].value,extremes:a.filter(function(r){return r.value<inside[0].value||r.value>inside[inside.length-1].value;}).map(function(r){return r.value;})};
+  }
+  function ordinalSummary(levels, order){
+    var pos=new Map((order||[]).map(function(v,i){return [String(v),i];})), a=levels.slice();
+    if(pos.size&&a.every(r=>pos.has(String(r.value))))a.sort((x,y)=>pos.get(String(x.value))-pos.get(String(y.value)));
+    else if(a.every(r=>String(r.value).trim()!==''&&Number.isFinite(Number(r.value)))&&new Set(a.map(r=>Number(r.value))).size===a.length)a.sort((x,y)=>Number(x.value)-Number(y.value));
+    else return null;
+    if(!a.length)return null;
+    function q(p){var total=0;for(var r of a){total+=r.prop;if(total+1e-12>=p)return r.value;}return a[a.length-1].value;}
+    return {q1:q(.25),med:q(.5),q3:q(.75),levels:a};
   }
   /** Diferencia de medias ponderadas entre dos dominios del mismo diseño (A − B), con su error típico de diseño. */
   function svyGap(y, w, h, c, g, conf) {
@@ -449,7 +476,7 @@
   }
 
   return {
-    svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, weightedSummary: weightedSummary, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
+    svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, weightedSummary: weightedSummary, measurementType:measurementType, ordinalSummary:ordinalSummary, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,

@@ -31,6 +31,8 @@
   <div class="row"><label class="btn" for="file" style="cursor:pointer">Importar CSV</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" class="sr"><a class="btn primary" id="dl" href="#" download>CSV de origen ↓</a></div>
 </div>
 
+<details class="panel d" id="variable-types" hidden><summary>Tipos de variables importadas</summary><p class="hint">Los números pueden ser medidas, categorías o identificadores. Las columnas numéricas sin metadatos quedan excluidas hasta que confirme su significado; no se deduce el tipo por la cantidad de valores distintos. Los identificadores y las variables técnicas no se analizan.</p><div id="variable-type-list"></div></details>
+
 <main class="layout">
   <aside class="panel ctl-col" aria-label="Configuración">
     <div class="panelhead"><span class="overline">Configuración</span><button type="button" class="link" id="reset">Restablecer</button></div>
