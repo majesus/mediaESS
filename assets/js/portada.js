@@ -143,7 +143,7 @@
     chips.unshift('n = ' + f(o.n, 0));
     if(tested) chips.push((o.pLabel || 'Valor p')+' '+A.fp(o.p));
     var names=st.full&&st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';
-    var universe=st.meta.ess?'Personas de 15 o más años residentes en hogares privados '+(names?'de '+names:'de los países de la ESS')+' · ESS11 (2023–24).'+(o.exploratory?' Población objetivo; el análisis solo describe la muestra.':' Estimación sobre respuestas válidas; no es un recuento poblacional.'):'Archivo importado: universo no documentado; no extrapolar las cifras.';
+    var universe=st.meta.ess?'Personas de 15 o más años residentes en hogares privados '+(names?'de '+names:'de los países de la ESS')+' · ESS11 (2023–24).'+(o.exploratory?' Población objetivo; el análisis solo describe la muestra.':(o.dsg?' Inferencia para esa población con la ponderación y el diseño muestral del ESS, sobre respuestas válidas.':' Estimación sobre respuestas válidas; no es un recuento poblacional.')):'Archivo importado: universo no documentado; no extrapolar las cifras.';
     h.className = 'headline';
     h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big'+(ns||o.exploratory?' caution':'')+'">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div><p>' + esc(body) + '</p>' + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div><p class="universe"><strong>Universo:</strong> '+esc(universe)+'</p>';
     h.insertAdjacentHTML('beforeend','<div class="editorial-action"><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div>');
