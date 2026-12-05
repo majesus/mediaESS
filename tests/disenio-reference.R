@@ -16,6 +16,22 @@ for(nm in names(j)){
     near(as.numeric(ct$statistic),o[[k[1]]]$F,what=paste(nm,k[1],"F")); near(ct$p.value,o[[k[1]]]$p,what=paste(nm,k[1],"p"))
     near(as.numeric(ct$parameter[1]),o[[k[1]]]$df1,what=paste(nm,k[1],"df1")); near(as.numeric(ct$parameter[2]),o[[k[1]]]$df2,what=paste(nm,k[1],"df2"))
   }
+  # Bondad de ajuste a proporciones iguales: F de Wald de H0: p_j = 1/k, gl = degf(des)
+  m <- svymean(~factor(estudios), des, na.rm=TRUE); k <- length(coef(m)); b <- (coef(m)-1/k)[-k]; W <- as.numeric(t(b) %*% solve(vcov(m)[-k,-k]) %*% b)
+  near(W/(k-1),o$gof$F,what=paste(nm,"gof F")); near(pf(W/(k-1),k-1,df,lower.tail=FALSE),o$gof$p,what=paste(nm,"gof p"))
+  # Tercera variable: svyglm(y ~ z + x [+ x:z]) y F de Wald por término (gl de residuo del modelo)
+  ctl <- function(key,f1,f0z,f0x,tx,tz,inter){
+    vs <- all.vars(as.formula(f1)); dd <- des; des <- subset(dd, complete.cases(dd$variables[,vs]))   # misma muestra para todos los modelos
+    ff <- svyglm(as.formula(f1),des); r <- o[[key]]
+    near(as.numeric(regTermTest(ff,as.formula(paste0("~",tx)))$Ftest),r$xGivenZ$F,what=paste(nm,key,"x|z F"))
+    near(as.numeric(regTermTest(svyglm(as.formula(f0x),des),as.formula(paste0("~",tx)))$Ftest),r$xAlone$F,what=paste(nm,key,"x F"))
+    near(as.numeric(regTermTest(svyglm(as.formula(f0z),des),as.formula(paste0("~",tz)))$Ftest),r$z$F,what=paste(nm,key,"z F"))
+    near(as.numeric(regTermTest(ff,as.formula(paste0("~",tx)))$p),r$xGivenZ$p,what=paste(nm,key,"x|z p"))
+    if(inter){fi <- svyglm(as.formula(paste0(f1,"+",tx,":",tz)),des); near(as.numeric(regTermTest(fi,as.formula(paste0("~",tx,":",tz)))$Ftest),r$inter$F,what=paste(nm,key,"int F"))}
+  }
+  ctl("ctlA","stflife~factor(sexo)+factor(estudios)","stflife~factor(sexo)","stflife~factor(estudios)","factor(estudios)","factor(sexo)",TRUE)
+  ctl("ctlB","stflife~ppltrst+edad","stflife~ppltrst","stflife~edad","edad","ppltrst",TRUE)
+  ctl("ctlC","stflife~factor(sexo)+edad","stflife~factor(sexo)","stflife~edad","edad","factor(sexo)",FALSE)
   # Dos grupos: diferencia Mujer − Hombre, t con gl de diseño (equivale al F de Wald)
   by <- svyby(~stflife,~sexo,des,svymean,na.rm=TRUE,covmat=TRUE)
   cf <- svycontrast(by,c(Hombre=-1,Mujer=1)); diff <- as.numeric(coef(cf)); se <- as.numeric(SE(cf))
@@ -59,4 +75,4 @@ for(nm in names(j)){
   ci <- svyciprop(~ind,d2,method="logit",na.rm=TRUE); cc <- as.numeric(confint(ci))
   near(cc[1],o$bin$ci[[1]],what=paste(nm,"bin lo")); near(cc[2],o$bin$ci[[2]],what=paste(nm,"bin hi"))
 }
-cat("Referencia R survey: χ² de Rao–Scott, t, F de Wald (1 y 2 factores), correlación y proporción con diseño coinciden.\n")
+cat("Referencia R survey: χ² de Rao–Scott, t, F de Wald (1 y 2 factores), bondad de ajuste, tercera variable, correlación y proporción con diseño coinciden.\n")

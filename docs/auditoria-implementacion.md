@@ -66,4 +66,4 @@ Con datos ESS, los contrastes χ² de independencia, *t*, ANOVA de uno y dos fac
 | Código de R que genera la consola | Ejecutado en R y comparado con las cifras de la aplicación (χ², t, ANOVA, correlación, proporción) |
 | Texto de «Cómo contarlo» | `tests/contarlo.test.js` y `tests/survey2-browser.js` |
 
-Sin versión con diseño, y por tanto exploratorios: bondad de ajuste, control por una tercera variable (que se calcula sin diseño y se rotula así), clusterización y regresión sin la casilla de diseño. El contraste clásico se conserva en cada resultado como referencia.
+La bondad de ajuste (F de Wald de H0: proporciones iguales) y el control por una tercera variable en *t*, ANOVA y correlación (`svyglm(Y ~ Z + X [+ X:Z])` con F de Wald por término) usan el diseño y están validados frente a R `survey`. Sin versión con diseño, y por tanto exploratorios: el control en tablas χ² (CMH), la clusterización (descriptiva, sin distribución muestral) y la regresión sin la casilla de diseño. El contraste clásico se conserva en cada resultado como referencia.

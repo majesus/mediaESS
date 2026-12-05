@@ -47,7 +47,10 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     for(const k of ['chi','cor','t','an','bin','two'])assert(dis[k].dsg&&!dis[k].fail,k+' '+dis[k].fail);
     assert(Math.abs(dis.chi.p-5.495880251424092e-7)<1e-12&&Math.abs(dis.cor.p-0.6321104681794742)<1e-9&&Math.abs(dis.t.p-0.4642449519205112)<1e-9&&Math.abs(dis.bin.p-0.004816813139395169)<1e-9);
     assert(/svychisq\(~sexo \+ fuma, des, statistic = "F"\)/.test(dis.chi.code)&&/regTermTest\(fit, ~estudios, df = degf\(des\)\)/.test(dis.an.code)&&/svyciprop/.test(dis.bin.code)&&/survey.lonely.psu = "fail"/.test(dis.t.code));
-    assert(!dis.gof.dsg&&dis.gof.fail);
+    // La bondad de ajuste y el control por una tercera variable (t, ANOVA, correlación) también usan el diseño.
+    const gz=await page.evaluate(()=>{const A=window.__ess,st=A.st;const g=A.calc.chi({x:'estudios',gof:true});A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'sexo',zi:false});A.renderAll();return {g:{dsg:!!g.dsg,p:g.p,code:g.code},post:document.getElementById('post').innerText,code:document.getElementById('rcode').textContent};});
+    assert(gz.g.dsg&&gz.g.p<1e-10&&/pf\(W\/\(k - 1\)/.test(gz.g.code));
+    assert(/Con el diseño del ESS: Wald F/.test(gz.post)&&!/contraste clásico, sin diseño muestral; es exploratorio/.test(gz.post)&&/regTermTest\(fit, ~estudios\)/.test(gz.code));
     await page.locator('#mtabs button[data-i="7"]').click();
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');
     await page.locator('#ctysel summary').click();

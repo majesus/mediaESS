@@ -628,7 +628,22 @@
       o.verdict = vd(g.p, 'Se rechaza H₀: las categorías no son equiprobables', 'No se rechaza H₀: compatible con proporciones iguales');
       o.three = [['Evidencia', 'χ² = ' + f(g.stat, 2) + ', gl = ' + g.df + ', p ' + (g.p < .001 ? '< 0,001' : '= ' + f(g.p, 3)) + '.'], ['Tamaño', 'Frecuencias observadas: ' + fx.levels.map(function (l, j) { return l + ' ' + cnt[j] + ' (' + f(cnt[j] / n * 100, 1) + ' %)'; }).join(' · ') + '.'], ['Relevancia', g.p < .05 ? 'La distribución no es uniforme; compare con la composición esperada antes de interpretar.' : 'No hay evidencia de desequilibrio; la muestra es compatible con una distribución uniforme.']];
       o.post = '<button type="button" class="lnk" id="zbtn" style="padding:0">¿Qué es un residuo tipificado? Ver explicación ▸</button>'; code += (fx.binned ? rFactor(fx) + '\n' : rFactor(fx) + '\n') + 'chisq.test(table(' + rRef(fx) + '))';
-      if (dsg('chi', { x: [], y: [] })) o.dsgFail = 'la bondad de ajuste a proporciones iguales no tiene versión con diseño; use «Países · diseño muestral» o Inferencia avanzada.';
+      var DG = dsg('gof', { x: lab(fx), lv: fx.levels });
+      if (DG && DG.ok) {
+        var rg = DG.r, big = 0; rg.props.forEach(function (q, j) { if (Math.abs(q - 1 / rg.k) > Math.abs(rg.props[big] - 1 / rg.k)) big = j; });
+        o.test = 'Bondad de ajuste · F de Wald (diseño ESS)'; o.p = rg.p; o.n = rg.n; o.tree = 'chi';
+        o.stats = [['F de Wald (' + rg.q + '; ' + f(rg.df, 0) + ')', f(rg.F, 2)], ['proporción esperada', f(100 / rg.k, 1) + ' %'], ['gl de diseño', f(rg.df, 0)]];
+        o.verdict = vd(rg.p, 'Se rechaza H₀: las categorías no son equiprobables', 'No se rechaza H₀: compatible con proporciones iguales');
+        o.three = [['Evidencia', 'F de Wald = ' + f(rg.F, 2) + ', gl = ' + rg.q + '; ' + f(rg.df, 0) + ', p ' + (rg.p < .001 ? '< 0,001' : '= ' + f(rg.p, 3)) + '. Con ' + f(rg.n, 0) + ' casos válidos, ponderados con anweight y con errores de diseño.'],
+          ['Tamaño', 'Proporciones ponderadas: ' + rg.levels.map(function (l, j) { return l + ' ' + f(rg.props[j] * 100, 1) + ' %'; }).join(' · ') + '. Mayor desviación de lo esperado: «' + rg.levels[big] + '» (' + f(rg.props[big] * 100, 1) + ' % frente a ' + f(100 / rg.k, 1) + ' %).'],
+          ['Relevancia', rg.p < .05 ? 'La distribución poblacional no es uniforme; compare con la composición esperada antes de interpretar.' : 'No hay evidencia de desequilibrio; es compatible con una distribución uniforme en la población.']];
+        o.editorialClassic = { kind: 'gof', x: cx.l, low: 0, cells: rg.k };
+        o.post = o.post.replace(/<button[^]*$/, '') + '<p class="hint">El gráfico y los residuos muestran frecuencias de la muestra sin ponderar.</p>';
+        dsgDone(o, DG, 'χ² = ' + f(g.stat, 2) + ', gl = ' + g.df + ', p ' + (g.p < .001 ? '< 0,001' : '= ' + f(g.p, 3)));
+        o.p = rg.p;
+        return dsgFinish(o, DG, code, rFactor(fx) + '\n' + dsgSetup() + 'm <- svymean(~' + fname(fx) + ', des, na.rm = TRUE)\nk <- length(coef(m)); b <- (coef(m) - 1/k)[-k]\nW <- as.numeric(t(b) %*% solve(vcov(m)[-k, -k]) %*% b)\npf(W/(k - 1), k - 1, degf(des), lower.tail = FALSE)   # F de Wald, H0: proporciones iguales');
+      }
+      if (DG) o.dsgFail = DG.why;
       return finish(o, code);
     }
     var cy = st.ds.byK[s.y], fy = factorOf(cy);
@@ -1083,7 +1098,31 @@
     if (!Z.num && Z.fac.levels.length > ZMAX + 4 && zc.type === 'cat') return err('«' + zc.l + '» tiene demasiados niveles (' + Z.fac.levels.length + ') para usarla como control.');
     var fn = tab === 't' || tab === 'anova' ? (Z.num ? ctlAncova : ctlTwoWay) : tab === 'cor' ? (Z.num ? ctlPartial : ctlModCor) : tab === 'chi' ? ctlStrata : null;
     if (!fn) return err('Este contraste no admite tercera variable.');
-    return fn(o, s, b, Z, tab);
+    var r = fn(o, s, b, Z, tab);
+    if (r.error || tab === 'chi') return r;
+    try { return ctlDesign(r, s, b, Z, tab); } catch (e) { r.dsgFail = e.message; return r; }
+  }
+  // Tercera variable con el diseño del ESS: svyglm(Y ~ Z + X [+ X:Z]) y F de Wald por término (gl de residuo del modelo).
+  function ctlDesign(r, s, b, Z, tab) {
+    var cy = st.ds.byK[b.y], cx = st.ds.byK[b.x], zc = Z.col, X, fx = null, XR, xName;
+    if (tab === 'cor') { X = { t: 'num', v: cx.v }; xName = rn(cx.k); XR = ''; }
+    else { var g = grpSetup(b, tab); fx = g.fx; X = { t: 'cat', v: lab(fx), lv: fx.levels }; xName = tab === 't' ? 'G' : fname(factorOf(cx)); XR = rFactor(factorOf(cx)) + '\n' + (tab === 't' ? 'datos$G <- factor(' + rRef(factorOf(cx)) + ', levels = ' + rv([b.l1, b.l2]) + ')   # solo los dos grupos comparados\n' : ''); }
+    var zv = Z.num ? { t: 'num', v: zc.v } : { t: 'cat', v: lab(Z.fac), lv: Z.fac.levels }, zName = Z.num ? rn(zc.k) : fname(factorOf(zc));
+    var D = dsg('ctl', { y: cy.v, x: X, z: zv, inter: !!s.zi });
+    if (!D) return r; if (!D.ok) { r.dsgFail = D.why; return r; }
+    var q = D.r, xl = esc(cx.k), zl = esc(zc.k), gl = function (t) { return t.q + '; ' + f(t.df, 0); };
+    var cl = classify({ pB: q.xAlone.p, pA: q.xGivenZ.p, pI: q.inter ? q.inter.p : NaN, eB: q.xAlone.eta2p, eA: q.xGivenZ.eta2p, xl: cx.l, zl: zc.l });
+    var rows = [{ c: [xl + ' sola', gl(q.xAlone), f(q.xAlone.F, 2), fp(q.xAlone.p), f(q.xAlone.eta2p, 3)], sig: { 3: q.xAlone.p < .05 } },
+      { c: [zl + (Z.num ? ' <i>(covariable)</i>' : ''), gl(q.z), f(q.z.F, 2), fp(q.z.p), f(q.z.eta2p, 3)], sig: { 3: q.z.p < .05 } },
+      { c: [xl + ' <i>tras ' + zl + '</i>', gl(q.xGivenZ), f(q.xGivenZ.F, 2), fp(q.xGivenZ.p), f(q.xGivenZ.eta2p, 3)], sig: { 3: q.xGivenZ.p < .05 }, cls: 'key' }];
+    if (q.inter) rows.push({ c: [xl + ' × ' + zl, gl(q.inter), f(q.inter.F, 2), fp(q.inter.p), f(q.inter.eta2p, 3)], sig: { 3: q.inter.p < .05 } });
+    if (q.rPartial !== undefined) rows.push({ c: ['r parcial ponderada de «' + xl + '» con «' + esc(cy.k) + '»', '', f(q.rPartial, 3), '', ''] });
+    r.n = q.n; r.dsg = true; r.cl = cl;
+    r.post = ctlCard(zc.l, ['Término', 'gl', 'F', 'p', 'η² parcial'], rows, cl, 'Con el diseño del ESS: Wald F de «' + zl + '» y «' + xl + '» en <code>svyglm</code> (ponderación, estratos y conglomerados). Los gráficos muestran la muestra sin ponderar.');
+    r.three = ['Control', 'Con diseño, sin controlar, «' + cx.k + '»: F = ' + f(q.xAlone.F, 2) + ', ' + pTxt(q.xAlone.p) + '. Tras «' + zc.k + '»: F = ' + f(q.xGivenZ.F, 2) + ', ' + pTxt(q.xGivenZ.p) + (q.inter ? '; interacción: ' + pTxt(q.inter.p) : '') + '. ' + cl.t];
+    var base = dsgSetup() + 'des <- subset(des, !is.na(' + rn(cy.k) + ') & !is.na(' + xName + ') & !is.na(' + zName + '))   # misma muestra para todos los modelos\n';
+    r.code = XR + rFactor(factorOf(zc)) + '\n' + base + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + zName + ' + ' + xName + (s.zi ? ' + ' + xName + ':' + zName : '') + ', des)\nregTermTest(fit, ~' + xName + ')   # X tras Z\n' + (s.zi ? 'regTermTest(fit, ~' + xName + ':' + zName + ')   # interacción\n' : '') + 'regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + xName + ', des), ~' + xName + ')   # X sola\nregTermTest(svyglm(' + rn(cy.k) + ' ~ ' + zName + ', des), ~' + zName + ')   # Z\n\n# --- Control clásico, sin diseño (solo orientativo) ---\n' + r.code;
+    return r;
   }
   function grpSetup(b, tab) { // Y numérica, X factor (en t, restringido a los dos grupos elegidos)
     var cy = st.ds.byK[b.y], cx = st.ds.byK[b.x], fx = factorOf(cx);
@@ -1284,7 +1323,7 @@
     if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
       var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
-      else { o.editorialInference.controlled=true; if (o.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
+      else { o.editorialInference.controlled=true; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.svg = c.svg; o.cap = c.cap; o.n = c.n; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
     }
     var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : (st.mode === 'cty' || st.mode === 'clu' || st.mode === 'reg') ? null : st.tab;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });

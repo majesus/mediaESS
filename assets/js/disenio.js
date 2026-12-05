@@ -102,7 +102,48 @@
     return out;
   }
 
-  const kinds={chi,groups,two,cor,bin,anova2};
+  /* Bondad de ajuste a proporciones iguales: F de Wald de H0: p_j = 1/k (j = 1..k−1) con la covarianza linealizada
+   * de las proporciones ponderadas (regTermTest sobre svymean(~factor), gl = degf(des)). x son etiquetas, lv los niveles. */
+  function gof(c){
+    const d=des(c), lv=c.lv.filter(l=>c.x.includes(l)), k=lv.length;
+    if(k<2) fail('La bondad de ajuste necesita al menos dos categorías con datos.');
+    const ind=lv.map(l=>c.x.map(v=>v===null||v===undefined||v===''?null:Number(v===l))), r=M.means(d,ind.slice(0,k-1));
+    const b=r.m.map(q=>q-1/k), w=ML.wald(b,r.V,b.map((_,i)=>i),d.df);
+    if(w.error) fail(w.error);
+    const all=M.means(d,ind);
+    return {kind:'gof',F:w.stat,q:w.q,df:d.df,p:w.p,n:r.n[0],k,levels:lv,props:all.m,se:all.V.map((row,i)=>Math.sqrt(row[i]))};
+  }
+
+  /* Tercera variable (control e interacción) con diseño: svyglm(Y ~ Z + X [+ X:Z]) y F de Wald por término (regTermTest,
+   * gl de residuo del modelo). x y z son {t:'cat'|'num', v:[...], lv:[niveles]}; y numérica. Una variable categórica entra con
+   * dummies respecto al primer nivel con datos. η² parcial desde las devianzas ponderadas; r parcial = signo · √η² parcial (X numérica). */
+  function ctl(c){
+    const d=des(c), sh=c.h.map((v,i)=>JSON.stringify([c.c[i],v])), ix=[], ok=(sp,i)=>sp.t==='num'?num(sp.v[i]):sp.v[i]!=null&&sp.v[i]!=='';
+    for(let i=0;i<d.n;i++) if(num(c.y[i])&&ok(c.x,i)&&ok(c.z,i)) ix.push(i);
+    const lvx=c.x.t==='cat'?c.x.lv.filter(l=>ix.some(i=>c.x.v[i]===l)):null, lvz=c.z.t==='cat'?c.z.lv.filter(l=>ix.some(i=>c.z.v[i]===l)):null;
+    if((lvx&&lvx.length<2)||(lvz&&lvz.length<2)) fail('Cada variable categórica necesita al menos dos niveles con datos.');
+    const col=(sp,lv)=>i=>sp.t==='num'?[sp.v[i]]:lv.slice(1).map(l=>Number(sp.v[i]===l)), cx=col(c.x,lvx), cz=col(c.z,lvz);
+    const fit=f=>{
+      const X=ix.map(i=>[1,...f(i)]), r=ML.glm(ix.map(i=>c.y[i]),X,{family:'gaussian',w:ix.map(i=>c.w[i]),strata:ix.map(i=>sh[i]),psu:ix.map(i=>c.p[i]),fullStrata:sh,fullPsu:c.p});
+      if(r.error||!Number.isFinite(r.df)) fail(r.error||'Modelo con diseño no estimable.');
+      return r;
+    };
+    const qx=cx(ix[0]).length, qz=cz(ix[0]).length, rng=(a,k)=>Array.from({length:k},(_,i)=>a+i);
+    const wald=(r,idx)=>{const w=ML.wald(r.coef.map(q=>q.b),r.V,idx,r.df);if(w.error)fail(w.error);return {F:w.stat,q:w.q,df:w.df,p:w.p};};
+    const fX=fit(cx), fZ=fit(cz), fXZ=fit(i=>[...cz(i),...cx(i)]);
+    const out={kind:'ctl',n:ix.length,lvx,lvz,
+      xAlone:{...wald(fX,rng(1,qx)),eta2p:1-fX.deviance/fit(()=>[]).deviance},
+      z:{...wald(fZ,rng(1,qz)),eta2p:NaN}, xGivenZ:{...wald(fXZ,rng(1+qz,qx)),eta2p:(fZ.deviance-fXZ.deviance)/fZ.deviance}};
+    out.z.eta2p=1-fZ.deviance/fit(()=>[]).deviance;
+    if(c.x.t==='num') out.rPartial=Math.sign(fXZ.coef[1+qz].b)*Math.sqrt(Math.max(0,out.xGivenZ.eta2p));
+    if(c.inter){
+      const fI=fit(i=>{const a=cz(i),b=cx(i),x=[];a.forEach(u=>b.forEach(v=>x.push(u*v)));return [...a,...b,...x];});
+      out.inter={...wald(fI,rng(1+qz+qx,qz*qx)),eta2p:(fXZ.deviance-fI.deviance)/fXZ.deviance};
+    }
+    return out;
+  }
+
+  const kinds={chi,groups,two,cor,bin,anova2,gof,ctl};
   function test(kind,ctx){const f=kinds[kind];if(!f)fail('Contraste sin versión con diseño.');return f(ctx);}
-  return {test,chi,groups,two,cor,bin,anova2};
+  return {test,chi,groups,two,cor,bin,anova2,gof,ctl};
 });

@@ -15,6 +15,11 @@ for(const [name,cs] of Object.entries(sets)){
   o.chi3=D.chi({...b,x:v.cv('estudios'),y:v.cv('habitat')});
   o.two=D.two({...b,y:v.nv('stflife'),g:v.cv('sexo'),a:'Mujer',b:'Hombre'});
   o.groups=D.groups({...b,y:v.nv('stflife'),g:v.cv('estudios')});
+  o.gof=D.gof({...b,x:v.cv('estudios'),lv:['Básicos','Medios','Superiores']});assert(o.gof.k===3&&o.gof.q===2&&Math.abs(o.gof.props.reduce((x,y)=>x+y,0)-1)<1e-12);
+  o.ctlA=D.ctl({...b,y:v.nv('stflife'),x:{t:'cat',v:v.cv('estudios'),lv:['Básicos','Medios','Superiores']},z:{t:'cat',v:v.cv('sexo'),lv:['Hombre','Mujer']},inter:true});
+  o.ctlB=D.ctl({...b,y:v.nv('stflife'),x:{t:'num',v:v.nv('edad')},z:{t:'num',v:v.nv('ppltrst')},inter:true});
+  o.ctlC=D.ctl({...b,y:v.nv('stflife'),x:{t:'num',v:v.nv('edad')},z:{t:'cat',v:v.cv('sexo'),lv:['Hombre','Mujer']},inter:false});
+  assert(o.ctlA.inter.q===2&&o.ctlB.xGivenZ.q===1&&Math.abs(o.ctlB.rPartial)<1&&o.ctlC.inter===undefined);
   o.cor=D.cor({...b,x:v.nv('edad'),y:v.nv('ppltrst')});
   o.bin=D.bin({...b,ind:v.cv('fuma').map(x=>x===null?null:Number(x==='Sí')),p0:.25,alt:'two.sided'});
   o.binG=D.bin({...b,ind:v.cv('fuma').map(x=>x===null?null:Number(x==='Sí')),p0:.25,alt:'greater'});
