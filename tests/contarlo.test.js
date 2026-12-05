@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'), C=require('../assets/js/contarlo.js');
+const c={mode:'reg',ess:true,y:'Valoración de la inmigración',countries:'España',scope:'Residentes 15+ de España',source:'ESS11, DOI 10.21338/ess11e04_2'};
+const o={test:'Regresión lineal',n:1511,p:.0001,stats:[['R² ajustado','0,036']],editorial:{model:'lm',focal:'Edad',form:'lin',controls:['Sexo','Estudios','Ingresos'],predictors:['Edad','Sexo','Estudios','Ingresos'],contrasts:[{from:24,to:75,eta:-.18,lo:-.5,hi:.14}]}};
+let r=C.main(o,c);assert.equal(r.length,4);assert.match(r[1].text,/no se detecta una asociación estadísticamente significativa/);assert.match(r[1].text,/Sexo.*Estudios.*Ingresos/);assert.match(r[2].text,/-0,18/);assert.match(r[2].text,/p < 0,001/);assert.match(r[1].text,/España/);
+o.editorial.contrasts[0].hi=-.1;r=C.main(o,c);assert.match(r[1].text,/se detecta una asociación estadística/);assert.doesNotMatch(r[1].text,/no se detecta/);
+o.exploratory=true;r=C.main(o,c);assert.match(r[0].text,/exploratorio/);assert.doesNotMatch(r[1].text,/se detecta una asociación estadística/);
+const nc={...c,mode:'cty',count:1};r=C.main({n:1809,test:'Estimación nacional',noP:true,head:{big:'5,88',chips:['IC 95 % 5,77 a 6,00']},stats:[]},nc);assert.match(r[1].text,/no un contraste de hipótesis/);assert.match(r[2].text,/5,77 a 6,00/);
+const e={m:1.2,lo:.3,hi:2.1}, ctx={...c,x:'Edad',a:'A',b:'B',z:'Z'};
+const cases={corr:{...e,p:.01},cross:{F:2,df1:1,df2:20,p:.2,v:.1},groups:{test:{p:.1,stat:2},rows:[{label:'A',...e}]},countries:{population:e,equal:e},gap:{raw:e,equal:e},adjusted:{gap:e},ordinal:{diagnostic:{p:.01},oddsRatio:2,orLo:1,orHi:3},holdout:{rmse:1,baselineRMSE:2,train:30,test:10},cluster:{median:.5,min:.3,max:.7,k:2,replicates:12},trend:{pairs:[{...e,country:'ES',from:10,to:11,pHolm:.02}]},claim:{verdict:'No concluyente',estimate:e,threshold:1,margin:.1,lo:.9,hi:1.5,level:95}};
+for(const [method,result] of Object.entries(cases)){let rows=C.advanced(method,result,ctx);assert.equal(rows.length,4,method);assert(rows.every(r=>r.text&&!r.text.includes('undefined')),method);}
+r=C.advanced('ordinal',cases.ordinal,ctx);assert.doesNotMatch(r[2].text,/OR por una DE/);assert.match(r[2].text,/No interpretar la OR común/);
+r=C.pvq([{round:11,edition:'4.2',country:'ES',n:10,eligible:12,design:false,values:[{label:'Autodirección',m:.5,lo:null,hi:null}]}],{...ctx,name:k=>k},true);assert.match(r[1].text,/Descriptivo sin inferencia de diseño/);assert.match(r[1].text,/mayor estimación puntual/);
+console.log('Cómo contarlo: inferencia, alcance y redacción de los módulos comprobados.');
