@@ -29,6 +29,12 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // D3: el módulo avanzado muestra el estado de fiabilidad y la familia Holm con el contrato único
     await page.locator('#mtabs button[data-i="10"]').click();
     await page.waitForSelector('#sv2-method');
+    // Regresión (selector móvil): cada método debe poder elegirse con el desplegable real, no solo el primero
+    for(const v of (await page.$$eval('#sv2-method option',o=>o.map(x=>[x.value,x.textContent]))).slice(1)){
+      await page.locator('#sv2-method + details.ssel > summary').click();
+      await page.locator('#sv2-method + details.ssel .ms-list label',{hasText:v[1]}).click();
+      await page.waitForFunction(m=>document.querySelector('#sv2-method')?.value===m&&document.querySelector('#sv2-method + details.ssel > summary')?.textContent===document.querySelector('#sv2-method').selectedOptions[0].textContent,v[0]);
+    }
     await page.selectOption('#sv2-method','groups');
     await page.selectOption('#sv2-x','estudios');
     await page.selectOption('#sv2-y','stflife');

@@ -122,7 +122,8 @@
       $('sv2-export').disabled=false;
     }catch(e){out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
   }
-  ctl.addEventListener('change',e=>{last=null;out.textContent='';if(e.target.id!=='sv2-comparable')draw();});
+  ctl.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
+    last=null;out.textContent='';if(e.target.id!=='sv2-comparable')draw();});
   ctl.addEventListener('click',e=>{
     if(e.target.id==='sv2-run')calculate();
     if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
