@@ -42,6 +42,16 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(/Control por «Sexo»[^.]*interacción «[^»]+» × «Sexo»: p/.test(modal));
     assert(/Al tener en cuenta «Sexo»/.test(modal));
     await page.keyboard.press('Escape');
+    // H03: el control por una tercera variable no sustituye el gráfico ni el n del resultado base
+    const ctl=await page.evaluate(()=>{const A=window.__ess,st=A.st,sv={mode:st.mode,tab:st.tab,sel:Object.assign({},st.sel)};A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'',zi:false});A.renderAll();const base=window.__mediaESS.result.n;st.sel.z='sexo';A.renderAll();const r=window.__mediaESS.result;const out={base,n:r.n,ch:(r.charts2||[]).filter(c=>/^Control por/.test(c.title)).length};st.mode=sv.mode;st.tab=sv.tab;st.sel=sv.sel;A.renderAll();return out;});
+    assert.equal(ctl.n,ctl.base);assert.equal(ctl.ch,1);
+    // H17: CSV con filas descuadradas o cabeceras repetidas se rechaza con mensaje claro
+    const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());d.dismiss();});
+    await page.setInputFiles('#file',{name:'malo.csv',mimeType:'text/csv',buffer:Buffer.from('a,b,c\n1,2,3\n4,5\n')});
+    await page.waitForFunction(()=>true);await page.waitForTimeout(200);
+    await page.setInputFiles('#file',{name:'dup.csv',mimeType:'text/csv',buffer:Buffer.from('a,a\n1,2\n')});
+    await page.waitForTimeout(200);
+    assert(dialogs.length===2&&/fila 3 tiene 2 campos/.test(dialogs[0])&&/repetida/.test(dialogs[1]),JSON.stringify(dialogs));
     await page.selectOption('select[data-k="z"]','');
     await page.waitForFunction(()=>!document.querySelector('#headline .ctl-line'));
     assert.equal(await page.locator('#figxWrap').getAttribute('open'),null);

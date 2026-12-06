@@ -20,4 +20,17 @@ assert.equal(dist.n,2);
 assert.equal(dist.missing,1);
 assert.deepEqual(dist.levels.map(r=>r.prop),[.25,.75]);
 assert.equal(ML.auc([1,0,1],[.5,.5,.9],[2,3,1]),2/3);
+// H11: pF con dominio inválido es no estimable (NaN), nunca p = 1; F = 0 sí da p = 1
+assert(Number.isNaN(S.pF(5, 0, 10)) && Number.isNaN(S.pF(5, 3, 0)) && Number.isNaN(S.pF(5, -1, 10)) && Number.isNaN(S.pF(NaN, 3, 10)));
+assert.equal(S.pF(0, 3, 10), 1);
+assert(Math.abs(S.pF(4.1, 2, 30) - 0.02635) < 1e-3);
+// H04/H09: los cortes de las escalas 1-5 en el diccionario coinciden con el código (≥ 4,5 = alta)
+['es', 'europa'].forEach(k => {
+  const dic = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'data/ess11_' + k + '_diccionario.json'), 'utf8'));
+  ['v_ape', 'v_pro', 'v_con', 'v_tra'].forEach(v => {
+    const d = dic.variables.find(x => x.k === v);
+    assert.deepEqual(d.cutLabels, ['Baja (< 3,5)', 'Media (3,5 a menos de 4,5)', 'Alta (4,5 o más)'], k + ' ' + v);
+  });
+  assert(/Internet/.test(dic.variables.find(x => x.k === 'netustm').universe), 'netustm universo');
+});
 console.log('Auditoría: casos límite comprobados.');

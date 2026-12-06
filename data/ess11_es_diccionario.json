@@ -122,8 +122,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ]
   },
   {
@@ -141,8 +141,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ]
   },
   {
@@ -160,8 +160,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ]
   },
   {
@@ -179,8 +179,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ]
   },
   {
@@ -631,6 +631,7 @@
     "2 a 5 h",
     "5 h o más"
    ],
+   "universe": "solo personas usuarias de Internet (quienes no lo usan quedan fuera del cálculo)",
    "unit": "min"
   },
   {
