@@ -4,7 +4,7 @@
   var S = window.Stats;
   var RED = '#C8102E', GOLD = '#D69E2E', SLATE = '#3F4A5A', DARK = '#1A1A1A';
   var PALETTE = [RED, SLATE, GOLD, DARK, '#7A8B99', '#8B0B1F'];
-  var W = 600, H = 340, curH = 340;
+  var W = 600, H = 340, curH = 340, curK = null;
 
   var DATASETS = [
     { id: 'ess11_europa', ess: true, name: 'ESS ronda 11 · 30 países (n = 50.116)', csv: 'data/ess11_europa.csv', dic: 'data/ess11_europa_diccionario.json',
@@ -431,7 +431,7 @@
   function tf(v, span) { return f(v, span >= 20 ? 0 : span >= 2 ? 1 : 2); }
 
   function chartMeans(labels, groups, gm, note) {
-    var L = 150, R = 74, T = 30, B = 40, pw = W - L - R, rowH = 44, hh = T + rowH * labels.length + B, lo = Infinity, hi = -Infinity; curH = hh;
+    var L = 150, R = 74, T = 30, B = 40, pw = W - L - R, rowH = 44, hh = T + rowH * labels.length + B, lo = Infinity, hi = -Infinity; curH = hh; curK = 'means';
     groups.forEach(function (g) { lo = Math.min(lo, g.ci[0], g.m); hi = Math.max(hi, g.ci[1], g.m); });
     var pad = (hi - lo) * 0.12 || 0.5; lo -= pad; hi += pad;
     var X0 = function (v) { return L + (v - lo) / (hi - lo) * pw; }, s = '', yEnd = T + rowH * labels.length, tk = ticks(lo, hi, 5);
@@ -448,7 +448,7 @@
     return s + txt(L, hh - 8, note || 'Media e IC 95 %', { s: 9.5, op: .6, w: 700 });
   }
   function chartStack(rowsL, tab, colsL, res) {
-    var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = 42, hh = T + rowH * n + B - 8; curH = hh; var cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
+    var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = 42, hh = T + rowH * n + B - 8; curH = hh; curK = 'stack'; var cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
     var s = '', lx = L;
     colsL.forEach(function (c, j) { if (lx > W - 60) return; s += '<rect x="' + lx + '" y="8" width="11" height="11" fill="' + cols[j % cols.length] + '" fill-opacity=".85"/>' + txt(lx + 15, 17.5, c.length > 24 ? c.slice(0, 23) + '…' : c, { s: 10, w: 700 }); lx += 30 + Math.min(c.length, 24) * 5.6; });
     var tot = colsL.map(function (_, j) { var a = 0; tab.forEach(function (r) { a += r[j]; }); return a; }), all = tab.concat([tot]), labs = rowsL.concat(['Total']);
@@ -467,6 +467,7 @@
     return s + txt(L, hh - 6, '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
   }
   function chartBinom(n, p0, x, alt) {
+    curK = 'binom';
     var L = 46, R = 16, T = 22, B = 44, pw = W - L - R, ph = H - T - B, sd = Math.sqrt(n * p0 * (1 - p0)), m = n * p0;
     var a = Math.max(0, Math.floor(Math.min(m - 4.2 * sd, x - 2 * sd - 2))), b = Math.min(n, Math.ceil(Math.max(m + 4.2 * sd, x + 2 * sd + 2)));
     var pmf = [], mx = 0, d0 = S.dbinom(x, n, p0), k;
@@ -480,6 +481,7 @@
     return s + txt(L, H - 8, 'Distribución B(n = ' + n + ', p₀ = ' + f(p0, 3) + ') bajo H₀ · en rojo: resultados al menos tan extremos que el observado (p)', { s: 9.5, op: .6, w: 700 });
   }
   function chartScatter(xs, ys, cr, xl, yl, note) {
+    curK = 'scatter';
     var L = 58, R = 16, T = 16, B = 42, pw = W - L - R, ph = H - T - B;
     var xlo = Math.min.apply(null, xs), xhi = Math.max.apply(null, xs), ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys);
     var py = (yhi - ylo) * .04 || 1, px = (xhi - xlo) * .02 || 1; ylo -= py; yhi += py; xlo -= px; xhi += px;
@@ -493,7 +495,7 @@
   }
   // líneas por niveles de un moderador (gráfico clásico de interacción): puntos con IC 95 %, ligeramente desplazados
   function chartLines(xL, series, o) {
-    o = o || {}; curH = H;
+    o = o || {}; curH = H; curK = 'lines';
     var L = 58, R = 138, T = 22, B = 50, pw = W - L - R, ph = H - T - B, lo = Infinity, hi = -Infinity, pct = !!o.pct;
     series.forEach(function (sr) { sr.pts.forEach(function (c) { if (c && c.n) { lo = Math.min(lo, isFinite(c.lo) ? c.lo : c.m, c.m); hi = Math.max(hi, isFinite(c.hi) ? c.hi : c.m, c.m); } }); });
     var pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad; if (pct) { lo = Math.max(0, lo); hi = Math.min(1, hi); }
@@ -518,7 +520,7 @@
   }
   // rectas por grupo (o pendientes simples) sobre la nube de puntos
   function chartSlopes(groups, xl, yl, note) {
-    curH = H;
+    curH = H; curK = 'slopes';
     var L = 58, R = 138, T = 16, B = 44, pw = W - L - R, ph = H - T - B, xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity;
     groups.forEach(function (g) { g.xs.forEach(function (v, i) { xlo = Math.min(xlo, v); xhi = Math.max(xhi, v); ylo = Math.min(ylo, g.ys[i]); yhi = Math.max(yhi, g.ys[i]); }); });
     var py = (yhi - ylo) * .04 || 1, px = (xhi - xlo) * .02 || 1; ylo -= py; yhi += py; xlo -= px; xhi += px;
@@ -937,7 +939,7 @@
     return h;
   }
   function chartCountries(list, ref, eu, o) {
-    var L = 150, R = 70, T = 30, B = 34, rowH = 19, pw = W - L - R, hh = T + rowH * list.length + B, lo = Infinity, hi = -Infinity, k = (o.pct || o.pp) ? 100 : 1; curH = hh;
+    var L = 150, R = 70, T = 30, B = 34, rowH = 19, pw = W - L - R, hh = T + rowH * list.length + B, lo = Infinity, hi = -Infinity, k = (o.pct || o.pp) ? 100 : 1; curH = hh; curK = 'countries';
     list.forEach(function (q) { lo = Math.min(lo, q.e.ci[0]); hi = Math.max(hi, q.e.ci[1]); });
     if (o.gap) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
     lo = Math.min(lo, eu.m); hi = Math.max(hi, eu.m);
@@ -960,7 +962,7 @@
   }
   function chartNationalBox(d,e) {
     var lo=Math.min(d.min,e.ci[0]), hi=Math.max(d.max,e.ci[1]), pad=(hi-lo||1)*.06;lo-=pad;hi+=pad;
-    var X=function(v){return 45+(W-90)*(v-lo)/(hi-lo);}, s='', H=208;curH=H;
+    var X=function(v){return 45+(W-90)*(v-lo)/(hi-lo);}, s='', H=208;curH=H;curK='national';
     function line(x1,y1,x2,y2,c,w){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+w+'"/>';}
     function circle(v,y,r,c){return '<circle cx="'+X(v)+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';}
     s+=txt(12,21,'Distribución de respuestas · ponderada (anweight)',{s:12,w:800});
@@ -1360,7 +1362,7 @@
   function renderAll() {
     if (!st.ds) return;
     renderControls();
-    curH = H;
+    curH = H; curK = null;
     var o; try {
       if (st.full.byK.essround && st.full.byK.essround.nuniq > 1) o = err('Archivo con varias rondas: utilice Inferencia avanzada → Evolución. Las pruebas de esta zona no mezclan rondas.');
       else o = calc[key()](st.sel);
@@ -1394,7 +1396,7 @@
       o.verdict = 'Resultado exploratorio: ' + o.verdict;
       o.noP = true;
     }
-    $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
+    o.chartKind = o.chartKind || curK;     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
     // Jerarquía de resultados. La tarjeta negra (portada.js) muestra el titular, la cifra principal, la
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
     // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
@@ -1519,7 +1521,7 @@
   MB.addEventListener('click', function (e) { if (e.target === MB || e.target.closest('.eb-x')) closeBonf(); });
   document.addEventListener('keydown', function (e) { if (!MB.classList.contains('open'))return; if(e.key==='Escape'){e.preventDefault();closeBonf();}else if(e.key==='Tab'){var a=Array.from(MB.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')).filter(function(x){return x.getClientRects().length;});if(!a.length)return;var first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}} });
 
-  window.__ess = { openModal: openModal, st: st, calc: calc, EXT: EXT, S: S, f: f, fp: fp, esc: esc, rs: rs, rn: rn, rv: rv, CNAME: CNAME, txt: txt, ticks: ticks, tf: tf, W: W, setH: function (h) { curH = h; }, factorOf: factorOf, levelsOf: levelsOf, mselHTML: mselHTML, mselSync: mselSync, MS: MS, renderAll: renderAll, setCountries: setCountries,
+  window.__ess = { setK: function (k) { curK = k; }, openModal: openModal, st: st, calc: calc, EXT: EXT, S: S, f: f, fp: fp, esc: esc, rs: rs, rn: rn, rv: rv, CNAME: CNAME, txt: txt, ticks: ticks, tf: tf, W: W, setH: function (h) { curH = h; }, factorOf: factorOf, levelsOf: levelsOf, mselHTML: mselHTML, mselSync: mselSync, MS: MS, renderAll: renderAll, setCountries: setCountries,
     ctyAll: ctyAll, ctyIsAll: ctyIsAll, ctyOne: ctyOne, ctyLabel: ctyLabel, hasDesign: hasDesign, finish: finish, err: err, head: head, setDefaults: setDefaults, openModal: openModal, GROUPS: GROUPS, overlap: overlap, PARENT: PARENT, PALETTE: PALETTE, RED: RED, GOLD: GOLD, SLATE: SLATE, DARK: DARK, ctyIndex: ctyIndex, levelSelect: levelSelect, chk: chk, ctyYCols: ctyYCols, ctyGCols: ctyGCols, planning: planning };
   // arranque
   init();
