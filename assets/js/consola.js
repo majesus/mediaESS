@@ -692,6 +692,10 @@
     var c = S.chisqTest(tb, s.yates), eff = S.magnitude(c.V, [.1, .2, .3]);
     o.test = c.yates ? 'χ² de independencia (Yates)' : 'χ² de independencia'; o.why = 'X categórica · Y categórica'; o.p = c.p; o.n = c.N;
     o.editorialClassic={kind:'chi',x:cx.l,y:cy.l,v:c.V,low:c.low,cells:c.cells};
+    // Mayor desviación observada: la celda cuyo porcentaje dentro de la fila más se aparta del porcentaje de su columna en el total (cifras reales de la tabla).
+    (function () { var tot = 0, colT = cl.map(function () { return 0; }); tb.forEach(function (r) { r.forEach(function (v, j) { tot += v; colT[j] += v; }); });
+      var best = null; tb.forEach(function (r, i) { var rt = S.sum(r); if (rt < 1) return; r.forEach(function (v, j) { var d = v / rt - colT[j] / tot; if (!best || Math.abs(d) > Math.abs(best.d)) best = { d: d, row: rl[i], col: cl[j], rowPct: v / rt, allPct: colT[j] / tot }; }); });
+      if (best) o.editorialClassic.top = best; })();
     o.treeRow = rl.length === 2 && cl.length === 2 ? 1 : 2;
     o.stats = [['χ² (gl ' + c.df + ')', f(c.stat, 2)], ['V de Cramér', f(c.V, 3)], ['celdas E < 5', c.low + ' / ' + c.cells]];
     o.svg = chartStack(rl, tb, cl, c.stdres); o.cap = cy.l + ' según ' + cx.l.toLowerCase();

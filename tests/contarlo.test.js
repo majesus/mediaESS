@@ -46,3 +46,16 @@ assert.match(rr[1].text,/se aprecia asociación con «Estudios»; no se aprecia 
 assert.match(rr[2].text,/Edad \(\+1 DE\): −0,06 \(IC 95 % −0,18 a 0,05; p = 0,267\)/);assert.match(rr[2].text,/Estudios: «Superiores» frente a «Básicos»: \+0,97/);
 ra.editorial.design=true;assert.match(C.main(ra,c)[1].text,/diseño muestral del ESS/);
 ra.editorial.items[1].sig=false;assert.match(C.main(ra,c)[0].text,/ningún predictor muestra una asociación estadística clara/);}
+
+// Orden periodístico en todos los módulos: diferencia observada → evidencia → relevancia
+{const order=(t,...res)=>{const ix=res.map(x=>t.search(x));assert(ix.every(i=>i>=0),t+' :: '+ix.join(','));for(let i=1;i<ix.length;i++)assert(ix[i-1]<ix[i],'orden '+res.join(' < ')+' en: '+t);};
+ const base={mode:'manual',ess:true,y:'Opinión',countries:'España',scope:'Residentes 15+ de España',source:'ESS11, DOI 10.21338/ess11e04_2'};
+ let rr=C.main({test:'χ² de independencia',n:500,p:.001,exploratory:true,stats:[['V de Cramér','0,21']],editorialClassic:{kind:'chi',x:'Estudios',y:'Opinión',v:.21,low:0,cells:6,top:{row:'Superiores',col:'De acuerdo',rowPct:.62,allPct:.45}}},base);
+ order(rr[1].text,/mayor desviación observada/,/asociación estadísticamente significativa/,/intensidad de la asociación/);
+ rr=C.main({test:'Binomial exacta',n:500,p:.003,exploratory:true,editorialClassic:{kind:'bin',y:'Fuma',level:'Sí',reference:.25,alternative:'two.sided',estimate:.31,ci:[.27,.35]}},base);
+ order(rr[1].text,/representa el 31,0 %/,/estadísticamente distinta de la referencia/,/no equivale a importancia práctica/);
+ rr=C.advanced('groups',{test:{p:.001},rows:[{label:'A',m:4},{label:'B',m:3}],pairs:[]},{...base,x:'Edad',y:'Valor'});
+ order(rr[1].text,/media estimada más baja/,/diferencias estadísticamente significativas/,/no equivale a importancia práctica/);
+ rr=C.advanced('groups',{test:{p:NaN},rows:[{label:'A',m:4},{label:'B',m:3}],pairs:[]},{...base,x:'Edad',y:'Valor'});
+ assert.match(rr[1].text,/no es estimable/);assert.doesNotMatch(rr[1].text,/No se detectan diferencias/);
+ console.log('Orden diferencia → evidencia → relevancia comprobado en chi, binomial y grupos.');}
