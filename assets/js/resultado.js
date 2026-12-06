@@ -8,6 +8,8 @@
   'use strict';
   var ALPHA = 0.05, MIN_N = 30, MIN_PSU = 2;
   function decision(p, alpha) { return !Number.isFinite(p) ? 'noEst' : p < (alpha || ALPHA) ? 'sig' : 'ns'; }
+  /** Elige el texto según la decisión; un p no estimable nunca cae en la rama «no significativo». */
+  function elige(p, sig, ns, noEst, alpha) { var d = decision(p, alpha); return d === 'sig' ? sig : d === 'ns' ? ns : (noEst === undefined ? 'El contraste no es estimable: no puede concluirse ni que haya ni que no haya diferencias.' : noEst); }
   /** Recuento de una familia de contrastes con p ajustado: m planificados, estimables, significativos y no estimables. */
   function familia(adjP, metodo) {
     var m = adjP.length, est = adjP.filter(Number.isFinite), sig = est.filter(function (p) { return p < ALPHA; }).length;
@@ -25,5 +27,5 @@
     if (i.noInference || (!i.noP && i.p !== undefined && !Number.isFinite(i.p))) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
     return why.length ? { state: 'warn', label: 'Interpretar con cautela', why: why } : { state: 'ok', label: 'Estimable', why: [] };
   }
-  return { ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, decision: decision, familia: familia, fiabilidad: fiabilidad };
+  return { ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, decision: decision, elige: elige, familia: familia, fiabilidad: fiabilidad };
 });
