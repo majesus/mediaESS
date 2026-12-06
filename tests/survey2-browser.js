@@ -126,6 +126,22 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForFunction(()=>!document.querySelector('#headline .hl-items'));
     assert((await page.locator('#headline').textContent()).includes('compatible con ausencia de diferencia'));
     assert(!((await page.locator('#headline').textContent()).includes('disminuye')));
+    // gráficos clave apilados bajo el principal y gráficos de apoyo en el modal
+    assert.equal(await page.locator('#chartsKey .subchart').count(),1);
+    assert.match(await page.locator('#chartsKey figcaption').innerText(),/Coeficientes del modelo/i);
+    await page.locator('#chartsMoreBtn').click();
+    await page.waitForSelector('#bmodal.open .subchart');
+    assert.equal(await page.locator('#bmodal .subchart').count(),3);
+    assert.match(await page.locator('#bmodal').innerText(),/residuos frente a valores ajustados/i);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('#bmodal.open'));
+    await page.selectOption('select[data-k="focal"]','*');
+    await page.waitForFunction(()=>document.querySelectorAll('#chartsKey .subchart').length===0);
+    assert(await page.locator('#chartsMoreBtn').isVisible());
+    // el pie de descarga ocupa poco en móvil
+    assert((await page.locator('.fx-act').boundingBox()).height<130);
+    await page.selectOption('select[data-k="focal"]','edad');
+    await page.waitForFunction(()=>!document.querySelector('#headline .hl-items')&&document.querySelectorAll('#chartsKey .subchart').length===1);
     assert.equal(await page.locator('.descriptives .descriptive-variable').count(),5);
     assert((await page.locator('#fxfic').textContent()).includes('anweight'));assert(!(await page.locator('#fxfic').textContent()).includes('Sin ponderar'));
     const age=page.locator('.descriptive-variable').filter({hasText:'Edad (años)'}), education=page.locator('.descriptive-variable').filter({hasText:'Nivel de estudios'}), sex=page.locator('.descriptive-variable').filter({hasText:'Sexo'});

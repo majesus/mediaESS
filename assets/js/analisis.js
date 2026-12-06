@@ -268,7 +268,6 @@
       h += '<b class="post-h" style="margin-top:2px">Gráfico y forma de la relación</b>';
       h += selH('focal', 'Predictor focal (eje X)', [['*', '— ninguno: todos los predictores —']].concat(xsOk.map(function (c) { return [c.k, c.l]; })), fk);
       if (all) h += '<p class="hint">Sin predictor focal, la tarjeta resume cada predictor (efecto, IC 95 % y p) y el gráfico es el diagrama de coeficientes con todos ellos' + (s.std ? ', en unidades de DE para que sean comparables' : '; sin tipificar, los coeficientes están en unidades distintas y no son comparables entre sí') + '.</p>';
-      else h += selH('view', 'Gráfico', [['effect', 'Efectos: curva ajustada con banda IC 95 %'], ['forest', 'Coeficientes (diagrama de bosque)']], s.view === 'forest' ? 'forest' : 'effect');
       if (fc && fc.type === 'num') {
         h += selH('form', 'Forma de la relación', [['lin', 'Lineal'], ['poly2', 'Polinomio de grado 2 (cuadrática)'], ['poly3', 'Polinomio de grado 3 (cúbica)'], ['lspline', 'Recta segmentada (spline lineal)'], ['rcs', 'Spline cúbico restringido (flexible)']], fm);
         if (fm === 'lspline') h += selH('knots', 'Puntos de corte', [['1', '1 (mediana)'], ['2', '2 (terciles)'], ['3', '3 (cuartiles)']], ['1', '2', '3'].indexOf(String(s.knots)) >= 0 ? s.knots : '1');
@@ -353,6 +352,33 @@
     return { svg: s, h: Hh, curves: curves };
   }
   function termLabel(c, lv) { return lv ? c.k + ': ' + lv : c.k; }
+
+  // ---- gráficos pequeños de diagnóstico (viewBox 600 × h): nube, línea suavizada por tramos, puntos por tramos y referencia
+  function chartDiag(o) {
+    var Wd = A.W, Hh = o.h || 300, L = 58, R = 18, T = 32, B = 46, pw = Wd - L - R, ph = Hh - T - B, pts = o.pts || [], big = o.big || [], line = o.line || [], lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], s = '';
+    pts.concat(big, line).forEach(function (q) { lo[0] = Math.min(lo[0], q.x); hi[0] = Math.max(hi[0], q.x); lo[1] = Math.min(lo[1], q.y); hi[1] = Math.max(hi[1], q.y); });
+    if (o.ref === 'diag') { var a = Math.min(lo[0], lo[1]), b = Math.max(hi[0], hi[1]); lo = [a, a]; hi = [b, b]; }
+    if (o.ref === 'zero') { lo[1] = Math.min(lo[1], 0); hi[1] = Math.max(hi[1], 0); }
+    [0, 1].forEach(function (d) { var pd = (hi[d] - lo[d]) * .05 || 1; lo[d] -= pd; hi[d] += pd; });
+    var X0 = function (v) { return L + (v - lo[0]) / (hi[0] - lo[0]) * pw; }, Y0 = function (v) { return T + ph - (v - lo[1]) / (hi[1] - lo[1]) * ph; }, fx = o.fx || function (v) { return A.tf(v, hi[0] - lo[0]); }, fy = o.fy || function (v) { return A.tf(v, hi[1] - lo[1]); };
+    A.ticks(lo[1], hi[1], 5).forEach(function (v) { var y = Y0(v); s += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (Wd - R) + '" y2="' + y.toFixed(1) + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + A.txt(L - 6, y + 3.5, fy(v), { a: 'end', s: 10, op: .6 }); });
+    A.ticks(lo[0], hi[0], 6).forEach(function (v) { var x = X0(v); s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (T + ph) + '" stroke="#1a1a1a" stroke-opacity=".05"/>' + A.txt(x, T + ph + 15, fx(v), { a: 'middle', s: 10, op: .6 }); });
+    if (o.ref === 'zero') s += '<line x1="' + L + '" y1="' + Y0(0).toFixed(1) + '" x2="' + (Wd - R) + '" y2="' + Y0(0).toFixed(1) + '" stroke="' + A.DARK + '" stroke-width="1.4"/>';
+    if (o.ref === 'diag') s += '<line x1="' + X0(lo[0]).toFixed(1) + '" y1="' + Y0(lo[1]).toFixed(1) + '" x2="' + X0(hi[0]).toFixed(1) + '" y2="' + Y0(hi[1]).toFixed(1) + '" stroke="' + A.DARK + '" stroke-width="1.4" stroke-dasharray="5 4"/>';
+    pts.forEach(function (q) { s += '<circle cx="' + X0(q.x).toFixed(1) + '" cy="' + Y0(q.y).toFixed(1) + '" r="2.2" fill="#7A8B99" fill-opacity=".25"/>'; });
+    if (line.length > 1) s += '<polyline points="' + line.map(function (q) { return X0(q.x).toFixed(1) + ',' + Y0(q.y).toFixed(1); }).join(' ') + '" fill="none" stroke="' + A.RED + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    big.forEach(function (q) { s += '<circle cx="' + X0(q.x).toFixed(1) + '" cy="' + Y0(q.y).toFixed(1) + '" r="4.6" fill="#fff" stroke="' + A.RED + '" stroke-width="2"/>'; });
+    s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (Wd - R) + '" y2="' + (T + ph) + '" stroke="' + A.DARK + '" stroke-width="1.5"/>';
+    s += A.txt(L, T - 14, o.ylab, { s: 10.5, w: 800, c: A.DARK }) + A.txt(L + pw / 2, Hh - 10, o.xlab, { a: 'middle', s: 10.5, op: .75, w: 700 });
+    return { svg: s, h: Hh };
+  }
+  // tramos por cuantiles de x: media (ponderada si hay pesos) de x e y en cada uno
+  function binMeans(x, y, w, nb) {
+    var ord = x.map(function (_, i) { return i; }).sort(function (u, v) { return x[u] - x[v]; }), out = [], per = ord.length / nb;
+    for (var b = 0; b < nb; b++) { var seg = ord.slice(Math.round(b * per), Math.round((b + 1) * per)); if (seg.length < 5) continue; var sw = 0, sx = 0, sy = 0; seg.forEach(function (i) { var wi = w ? w[i] : 1; sw += wi; sx += wi * x[i]; sy += wi * y[i]; }); out.push({ x: sx / sw, y: sy / sw }); }
+    return out;
+  }
+  function thin(arr, max) { var st0 = Math.max(1, Math.ceil(arr.length / max)); return arr.filter(function (_, i) { return i % st0 === 0; }); }
 
   calc.reg = function (s) {
     var cy = colOf(s.y); if (!cy) return A.err('Elija la variable resultado.');
@@ -448,7 +474,7 @@
       return { name: g.name, k: g.k, tag: g.tag, w: w };
     });
     // ---- gráfico de efectos: predicciones marginales (resto de predictores en su media) con IC 95 % por el método delta
-    var view = s.view === 'forest' || !F.k ? 'forest' : 'effect', E = null, effSent = [], formTxt = 'lineal', testTxt = '';
+    var view = F.k ? 'effect' : 'forest', E = null, effSent = [], formTxt = 'lineal', testTxt = '';
     function tst(w) { return w.error ? 'no estimable' : (w.kind === 'F' ? 'F(' + w.q + '; ' + f(w.df, 0) + ') = ' + f(w.stat, 2) : 'χ²(' + w.q + ') = ' + f(w.stat, 1)) + ', ' + pTxt(w.p); }
     var jNL = joint.filter(function (j) { return j.tag === 'nl'; })[0], jInt = joint.filter(function (j) { return j.tag === 'int'; })[0];
     if (F.k) {
@@ -515,7 +541,25 @@
       if (isFinite(res.df)) { var Fv = W / p; gp = S.pF(Fv, p, res.df); gtxt = 'F de Wald(' + p + '; ' + f(res.df, 0) + ') = ' + f(Fv, 2); } else { gp = S.pChi(W, p); gtxt = 'χ² de Wald(' + p + ') = ' + f(W, 1); }
     }
     var nU = idx.length, kind = { lm: 'Regresión lineal (MCO)', logit: 'Regresión logística binaria', pois: 'Regresión de Poisson (cuasi-Poisson)', ord: 'Regresión ordinal (odds proporcionales)' }[s.model] + (design ? ' · con diseño muestral' : '');
-    var chart = E ? chartEffect(E) : chartForest(terms, expo, expo ? (s.model === 'logit' ? 'Razón de odds (OR) e IC 95 % · escala logarítmica' : s.model === 'ord' ? 'OR acumulada e IC 95 % · escala logarítmica' : 'Razón de tasas (IRR) e IC 95 % · escala logarítmica') : 'Coeficiente e IC 95 % (unidades de Y' + (s.std ? ' por +1 DE de cada predictor numérico' : '') + ')');
+    var forestTerms = terms.filter(function (t, q) { var r = roles[q]; return /^país: /.test(t.name) ? false : !r || r.t === 'base' || (!F.k) || (r.t === 'focal' && form === 'lin' && !modK); });
+    var forestC = chartForest(forestTerms, expo, expo ? (s.model === 'logit' ? 'Razón de odds (OR) e IC 95 % · escala logarítmica' : s.model === 'ord' ? 'OR acumulada e IC 95 % · escala logarítmica' : 'Razón de tasas (IRR) e IC 95 % · escala logarítmica') : 'Coeficiente e IC 95 % (unidades de Y' + (s.std ? ' por +1 DE de cada predictor numérico' : '') + ')');
+    var chart = E ? chartEffect(E) : forestC;
+    // gráficos clave adicionales (pantalla principal) y diagnósticos (modal «Más gráficos»)
+    o.charts2 = E ? [{ title: 'Coeficientes del modelo (IC 95 %)' + (useFE ? ' · sin los efectos fijos de país' : ''), svg: forestC.svg, h: forestC.h }] : [];
+    o.extra = [];
+    if (s.model !== 'ord') {
+      var fit0 = X1.map(function (r) { var eta = 0; for (var jj = 0; jj < r.length; jj++) eta += r[jj] * bAll[jj]; return s.model === 'lm' ? eta : s.model === 'logit' ? 1 / (1 + Math.exp(-eta)) : Math.exp(eta); }), wv0 = wIdx || null, dn = design ? 'Con diseño muestral, los puntos se muestran sin ponderar y las medias por tramos, ponderadas.' : '';
+      if (s.model === 'lm') {
+        var sdr = res.sigma > 0 ? res.sigma : 1, rs0 = y.map(function (v, q) { return (v - fit0[q]) / sdr; }), tail = rs0.slice().sort(function (a, b) { return a - b; }), nq = tail.length, qq = [], zz = Math.max(1, Math.ceil(nq / 700));
+        for (var qi = 0; qi < nq; qi += zz) qq.push({ x: S.qnorm((qi + .5) / nq), y: tail[qi] });
+        var c1 = chartDiag({ pts: thin(fit0.map(function (v, q) { return { x: v, y: rs0[q] }; }), 900), line: binMeans(fit0, rs0, wv0, 10), ref: 'zero', xlab: 'Valor ajustado de «' + cy.l + '»', ylab: 'Residuo tipificado', h: 300 }),
+          c2 = chartDiag({ pts: qq, ref: 'diag', xlab: 'Cuantil teórico de la normal', ylab: 'Cuantil del residuo tipificado', h: 300 });
+        o.extra.push({ title: 'Residuos frente a valores ajustados', note: 'Una nube sin patrón y de dispersión constante apoya la linealidad y la homocedasticidad; la línea roja (media por tramos) debe ser plana. Una curva indica no linealidad; un abanico, heterocedasticidad. ' + dn, svg: c1.svg, h: c1.h });
+        o.extra.push({ title: 'Normalidad de los residuos (gráfico Q-Q)', note: 'Los puntos deben seguir la diagonal. Con muestras grandes, las desviaciones moderadas en las colas afectan poco a la inferencia sobre los coeficientes; sí limitan las predicciones individuales.', svg: c2.svg, h: c2.h });
+      }
+      var cal = binMeans(fit0, y, wv0, 10), pctC = s.model === 'logit', c3 = chartDiag({ big: cal, ref: 'diag', xlab: (s.model === 'logit' ? 'Probabilidad prevista' : s.model === 'pois' ? 'Recuento esperado' : 'Valor previsto') + ' (media por décimos)', ylab: (s.model === 'logit' ? 'Proporción observada' : s.model === 'pois' ? 'Recuento observado' : 'Valor observado') + ' (media por décimos)', h: 300, fx: pctC ? function (v) { return f(v * 100, 0) + ' %'; } : null, fy: pctC ? function (v) { return f(v * 100, 0) + ' %'; } : null });
+      o.extra.push({ title: s.model === 'logit' ? 'Calibración del modelo' : 'Observado frente a previsto', note: 'Cada círculo es un décimo de los casos ordenados por su valor previsto; deben quedar sobre la diagonal discontinua. ' + (s.model === 'logit' ? 'Es una comprobación sobre la muestra de ajuste, no una validación externa. ' : '') + dn, svg: c3.svg, h: c3.h });
+    }
     if (E) o.eff = { focal: F.k, form: form, knots: F.knots || null, groups: grp, curves: chart.curves, levels: E.levels, n: idx.length, joint: joint.map(function (j) { return { name: j.name, k: j.k, tag: j.tag, w: j.w }; }) };
     A.setH(chart.h); o.svg = chart.svg; o.n = nU; o.cap = cy.l + ' · ' + kind.split(' (')[0].toLowerCase() + ' · ' + xs.length + ' predictores';
     o.test = kind; o.why = 'Y «' + cy.l + '» · ' + xs.length + ' predictores · ' + f(nU, 0) + ' casos completos de ' + f(n0, 0);
