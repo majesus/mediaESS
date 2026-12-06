@@ -63,7 +63,7 @@
       var raw = [], numOk = 0, nn = 0, i;
       for (i = 1; i <= n; i++) { var s = (rows[i][j] === undefined ? '' : rows[i][j]).trim(); if (NA[s]) raw.push(null); else { raw.push(s); nn++; if (/^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) numOk++; } }
       var d = dmap[h] || {}, numeric=nn>0&&numOk===nn, m=S.measurementType(h,d,numeric,declared&&declared[h]);
-      var col = { k: h, l: d.l || h, type: m.type, measure: m.measure, numericCandidate:numeric, locked:m.locked, unit: d.unit, universe: d.universe, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden:m.hidden, role:m.role, g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
+      var col = { k: h, l: d.l || h, type: m.type, measure: m.measure, numericCandidate:numeric, locked:m.locked, unit: d.unit, universe: d.universe, metricNote: d.metricNote, cut: d.cut, cutLabels: d.cutLabels, dicLevels: d.levels, hidden:m.hidden, role:m.role, g: d.g, obs: !!(dic && dic.observable && dic.observable.indexOf(h) >= 0) };
       if (m.type==='num') col.v = raw.map(function (s) { if (s === null) return null; var x = Number(s.replace(',', '.')); return Number.isFinite(x) ? x : null; });
       else col.v = raw;
       var u = {}; col.v.forEach(function (x) { if (x !== null) u[x] = 1; }); col.nuniq = Object.keys(u).length;
@@ -97,6 +97,14 @@
       binned = true;
       var s = col.v.filter(function (x) { return x !== null; }).sort(function (a, b) { return a - b; });
       var q1 = S.quantile(s, 1 / 3), q2 = S.quantile(s, 2 / 3);
+      // D11: con diseño muestral los terciles son cuantiles ponderados (inversa de la CDF ponderada por anweight)
+      var aw = st.ds && st.ds.byK.anweight && st.ds.byK.anweight.v;
+      if (aw && hasDesign() && aw.length === col.v.length) {
+        var pr = []; col.v.forEach(function (x, i) { if (x !== null && aw[i] > 0) pr.push([x, aw[i]]); });
+        pr.sort(function (a, b) { return a[0] - b[0]; });
+        var tw = pr.reduce(function (z, r) { return z + r[1]; }, 0), wq = function (p) { var c = 0; for (var i = 0; i < pr.length; i++) { c += pr[i][1]; if (c / tw >= p - 1e-12) return pr[i][0]; } return pr[pr.length - 1][0]; };
+        q1 = wq(1 / 3); q2 = wq(2 / 3);
+      }
       if (q1 === q2) { // empates: dos terciles coinciden; dos grupos en lugar de un nivel vacío (cut() de R no admite cortes repetidos)
         levels = ['Bajo (≤ ' + f(q1, 2) + ')', 'Alto (> ' + f(q1, 2) + ')'];
         codes = col.v.map(function (x) { return x === null ? null : (x <= q1 ? 0 : 1); });
@@ -1052,7 +1060,7 @@
     var yl = cat ? '«' + cy.l + '» = ' + s.lv : cy.l, what = gap ? 'Brecha en ' + yl.toLowerCase() + ': ' + s.ga + ' − ' + s.gb : (cat ? '% ' + yl : yl);
     var deffs = list.map(function (q) { return q.e.deff; }).filter(isFinite).sort(function (a, b) { return a - b; }), dmed = deffs.length ? deffs[Math.floor(deffs.length / 2)] : NaN;
     var thinC = list.filter(function (q) { return q.e.n < 30 || q.e.nPsu < 2; }).map(function (q) { return CNAME(q.c) + ' (n = ' + q.e.n + ', ' + q.e.nPsu + ' PSU)'; });
-    var o = { tree: null, n: list.reduce(function (z, q) { return z + q.e.n; }, 0), p: wd.p, thin: thinC };
+    var o = { tree: null, n: list.reduce(function (z, q) { return z + q.e.n; }, 0), p: wd.p, thin: thinC, noInference: !isFinite(wd.p) };
     o.test = gap ? 'Brecha entre grupos por país · diseño muestral' : (cat ? 'Proporción' : 'Media') + ' por país · diseño muestral';
     o.why = 'Ponderación anweight · errores típicos de Taylor (psu, stratum) · ' + K + ' países';
     o.cap = what + ' · ' + K + ' países';
@@ -1331,6 +1339,20 @@
     if (st.sel.gx || rows.length > 30) return intro;
     return intro + '<details><summary>Distribución ponderada completa (respuestas válidas)</summary><div class="datawrap"><table><thead><tr><th>Respuesta</th><th>n</th><th>% ponderado</th></tr></thead><tbody>' + rows.map(function(r) { return '<tr><td>' + esc(String(r.value)) + '</td><td>' + r.n + '</td><td>' + f(r.prop*100,1) + ' %</td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Distribución descriptiva, sin intervalos simultáneos.</p></details>';
   }
+  // Estado de fiabilidad de tres niveles, independiente de la significación estadística:
+  // 'ok' = estimable; 'warn' = interpretar con cautela (con motivos); 'no' = no estimable.
+  function reliability(o) {
+    var s = st.sel || {}, ks = [s.y, s.x, s.v, s.z, s.a, s.b, s.gx].concat(s.xs || [], s.ys || [], s.vars || []), seen = {}, why = [];
+    ks.forEach(function (k) { var c = k && st.ds && st.ds.byK[k]; if (!c || seen[k]) return; seen[k] = 1;
+      if (c.type === 'num' && c.measure === 'ordinal') why.push('«' + c.l + '» es una escala ordinal de pocas categorías tratada como aproximadamente métrica');
+      if (c.universe) why.push('«' + c.l + '» solo describe a ' + c.universe.replace(/\s*\(.*$/, ''));
+    });
+    if (o.thin && o.thin.length) why.push('base escasa (menos de 30 casos o 2 PSU) en ' + o.thin.join(', '));
+    if (Number.isFinite(o.n) && o.n < 30) why.push('solo ' + f(o.n, 0) + ' casos');
+    if (o.exploratory) why.push('resultado exploratorio sin inferencia poblacional');
+    if (o.noInference) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
+    return why.length ? { state: 'warn', label: 'Interpretar con cautela', why: why } : { state: 'ok', label: 'Estimable', why: [] };
+  }
   function descriptivePost(o) {
     var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];
     var weighted=st.mode==='cty'||(st.mode==='reg'&&s.design&&s.model!=='ord'&&hasDesign())||(st.mode==='clu'&&s.unit==='cty'&&hasDesign())||(st.mode!=='reg'&&st.mode!=='clu'&&!!(o&&o.dsg)&&hasDesign());
@@ -1339,7 +1361,7 @@
       if(!['quantitative','scale','ordinal','nominal'].includes(c.measure))return;
       var d=S.weightedDistribution(c.v,w), metric=c.measure==='quantitative'||c.measure==='scale', num=metric?S.weightedSummary(c.v,w):null, ord=c.measure==='ordinal'?S.ordinalSummary(d.levels,c.dicLevels):null, rows=[],note='';
       usedMetric=usedMetric||metric;usedOrdinal=usedOrdinal||c.measure==='ordinal';
-      if(metric){note=c.measure==='scale'?'Índice compuesto: resumen métrico aproximado.':'Variable cuantitativa'+(c.unit?' ('+c.unit+')':'')+'.';
+      if(metric){note=c.measure==='scale'?(c.metricNote||'Índice compuesto: resumen métrico aproximado.'):'Variable cuantitativa'+(c.unit?' ('+c.unit+')':'')+'.';
         if(num){if(num.n===1||num.min===num.max)rows=[['Valor observado',f(num.min,2)]];else rows=[['Media',f(num.mean,2)],['Mediana',f(num.med,2)],['Desviación típica',f(num.sd,2)],['MAD · desviación absoluta mediana',f(num.mad,2)],['Q1 / Q3',f(num.q1,2)+' / '+f(num.q3,2)],['RIC · rango intercuartílico',f(num.iqr,2)],['Mín. / máx.',f(num.min,2)+' / '+f(num.max,2)]];if(num.n>1&&num.mad===0&&num.min!==num.max)note+=' MAD = 0 puede reflejar concentración o empates, no ausencia de variabilidad.';}
       }else{note=c.measure==='ordinal'?'Categorías ordenadas: no se presupone igualdad de distancias.':'Categorías sin distancias numéricas interpretables.';
         if(ord){rows.push(['Mediana (categoría)',String(ord.med)],['Q1 / Q3 (categorías)',String(ord.q1)+' / '+String(ord.q3)]);}
@@ -1424,7 +1446,9 @@
     if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
       var baseH = curH, baseK = curK; o.chartKind = o.chartKind || baseK; var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
-      else { o.editorialInference.controlled=true; o.ctl = ctlInfo(c, o.manual.tab, (st.ds.byK[o.manual.sel.y] || {}).l || 'la variable resultado'); o.editorialInference.control = o.ctl; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.charts2 = (o.charts2 || []).concat([{ kind: curK, title: 'Control por «' + st.ds.byK[st.sel.z].l + '» · ' + c.cap + ' · n = ' + f(c.n, 0), svg: c.svg, h: curH }]); curH = baseH; curK = baseK; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
+      else { o.editorialInference.controlled=true; o.ctl = ctlInfo(c, o.manual.tab, (st.ds.byK[o.manual.sel.y] || {}).l || 'la variable resultado');
+        if (o.ctl && Number.isFinite(c.n) && Number.isFinite(o.n) && c.n !== o.n) { var cmpTxt = ' El contraste inicial usa ' + f(o.n, 0) + ' casos y el control, ' + f(c.n, 0) + ' (los que tienen valor en la tercera variable)' + (c.dsg ? '; el «sin controlar» y el «tras controlar» se comparan sobre esos mismos casos, de modo que el cambio no se debe a la composición de la muestra.' : '; cambia la composición de la muestra, así que el cambio puede deberse en parte a ella.'); o.ctl.tech += cmpTxt; o.ctl.plain += cmpTxt; }
+        o.editorialInference.control = o.ctl; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.charts2 = (o.charts2 || []).concat([{ kind: curK, title: 'Control por «' + st.ds.byK[st.sel.z].l + '» · ' + c.cap + ' · n = ' + f(c.n, 0), svg: c.svg, h: curH }]); curH = baseH; curK = baseK; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
     }
     var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : (st.mode === 'cty' || st.mode === 'clu' || st.mode === 'reg') ? null : st.tab;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });
@@ -1442,6 +1466,7 @@
     // Jerarquía de resultados. La tarjeta negra (portada.js) muestra el titular, la cifra principal, la
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
     // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
+    o.reliab = reliability(o);
     o.bigIdx = bigIdx(o); o.leadKey = st.mode !== 'reg' && o.three.some(function (q) { return q[0] === 'Tamaño'; }) ? 'Tamaño' : null;
     $('test').textContent = o.test; $('why').textContent = o.why;
     var cells = complementCells(o);

@@ -69,3 +69,15 @@ assert(Number.isNaN(S.pF(-1, 2, 10)) && Number.isNaN(S.pF(-0.5, 3, 20)) && S.pF(
   assert(g.pairs.every(p => typeof p.thin === 'boolean'), 'pares heredan base escasa');
 }
 console.log('Reauditoría: casos límite comprobados.');
+// D1: clasificación de medida explícita en el diccionario (sin heurística) y justificación de la aproximación métrica
+['es', 'europa'].forEach(k => {
+  const dic = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'data/ess11_' + k + '_diccionario.json'), 'utf8'));
+  dic.variables.filter(v => v.type === 'num' && !['id', 'anweight', 'psu', 'stratum'].includes(v.k)).forEach(v => {
+    assert(['quantitative', 'scale', 'ordinal'].includes(v.measure), k + ' ' + v.k + ' sin medida');
+    if (v.measure === 'scale') assert(v.metricNote && v.metricNote.length > 40, k + ' ' + v.k + ' sin justificación métrica');
+    if (v.measure === 'quantitative') assert(v.unit, k + ' ' + v.k + ' cuantitativa sin unidad');
+  });
+  assert.equal(dic.variables.find(v => v.k === 'stflife').measure, 'scale');
+  assert.equal(dic.variables.find(v => v.k === 'polintr').measure, 'ordinal');
+});
+console.log('Medidas del diccionario: comprobadas.');
