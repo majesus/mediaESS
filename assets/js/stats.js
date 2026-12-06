@@ -481,8 +481,13 @@
     for (i = 0; i < ms.length; i++) mbar += wts[i] * ms[i] / sw;
     for (i = 0; i < ms.length; i++) x2 += wts[i] * (ms[i] - mbar) * (ms[i] - mbar);
     var df = ms.length - 1, out = { stat: x2, df: df, p: df > 0 ? pChi(x2, df) : NaN, mbar: mbar };
-    // H06: con gl de diseño por estimación (dfs) el contraste es un Wald F (gl del denominador = suma de gl de los países, muestras independientes); sin ellos, χ² asintótico.
-    if (dfs && dfs.length === ms.length && dfs.every(function (d) { return d >= 1 && isFinite(d); }) && df > 0) { out.ddf = sum(dfs); out.F = x2 / df; out.p = pF(out.F, df, out.ddf); out.kind = 'F'; }
+    // Con gl de diseño por estimación (dfs) el contraste es un F de Welch (1951) para K medias independientes con varianzas estimadas:
+    // F = [X²/(K−1)] / [1 + 2(K−2)/(K²−1)·Λ], gl del denominador (K²−1)/(3Λ), Λ = Σ (1 − wᵢ/W)²/glᵢ. La simulación (tests/sim_gl.js) mostró que
+    // F(K−1, Σ glᵢ) era liberal (error tipo I 7–12 % con gl pequeños) y que esta corrección lo deja en 4,6–5,7 %. Sin dfs, χ² asintótico.
+    if (dfs && dfs.length === ms.length && dfs.every(function (d) { return d >= 1 && isFinite(d); }) && df > 0) {
+      var W = sw, lam = 0, K = ms.length; for (i = 0; i < K; i++) lam += (1 - wts[i] / W) * (1 - wts[i] / W) / dfs[i];
+      out.ddf = (K * K - 1) / (3 * lam); out.F = (x2 / df) / (1 + 2 * (K - 2) / (K * K - 1) * lam); out.p = pF(out.F, df, out.ddf); out.kind = 'F'; out.method = 'Welch';
+    }
     return out;
   }
   /** Diferencia entre dos estimaciones independientes, contraste z bilateral. */
