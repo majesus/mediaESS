@@ -464,16 +464,20 @@
   }
   function pnormLower(x) { var q = 0.5 * gammq(0.5, x * x / 2); return x >= 0 ? 1 - q : q; }
   /** Contraste de Wald de igualdad entre estimaciones independientes (países: estratos disjuntos, covarianza nula). */
-  function waldEqual(ms, ses) {
+  function waldEqual(ms, ses, dfs) {
     var wts = ses.map(function (s) { return 1 / (s * s); }), sw = sum(wts), mbar = 0, i, x2 = 0;
     for (i = 0; i < ms.length; i++) mbar += wts[i] * ms[i] / sw;
     for (i = 0; i < ms.length; i++) x2 += wts[i] * (ms[i] - mbar) * (ms[i] - mbar);
-    var df = ms.length - 1; return { stat: x2, df: df, p: df > 0 ? pChi(x2, df) : NaN, mbar: mbar };
+    var df = ms.length - 1, out = { stat: x2, df: df, p: df > 0 ? pChi(x2, df) : NaN, mbar: mbar };
+    // H06: con gl de diseño por estimación (dfs) el contraste es un Wald F (gl del denominador = suma de gl de los países, muestras independientes); sin ellos, χ² asintótico.
+    if (dfs && dfs.length === ms.length && dfs.every(function (d) { return d >= 1 && isFinite(d); }) && df > 0) { out.ddf = sum(dfs); out.F = x2 / df; out.p = pF(out.F, df, out.ddf); out.kind = 'F'; }
+    return out;
   }
   /** Diferencia entre dos estimaciones independientes, contraste z bilateral. */
   function diffIndep(a, b) {
-    var d = a.m - b.m, se = Math.sqrt(a.se * a.se + b.se * b.se), z = d / se;
-    return { d: d, se: se, z: z, p: 2 * (1 - pnormLower(Math.abs(z))) };
+    var d = a.m - b.m, se = Math.sqrt(a.se * a.se + b.se * b.se), z = d / se, df = Math.min(a.df, b.df);
+    // H06: t con el menor gl de diseño de los dos países (conservador); z solo si no hay gl
+    return { d: d, se: se, z: z, df: df, p: df >= 1 && isFinite(df) ? pT2(z, df) : 2 * (1 - pnormLower(Math.abs(z))) };
   }
 
   return {

@@ -917,7 +917,21 @@
   };
 
   // ------------------------------------------------------------------ comparación entre países con diseño muestral
-  function hasDesign() { var F = st.full; return !!(F && F.byK.cntry && F.byK.anweight && F.byK.psu && F.byK.stratum); }
+  // H18: el diseño solo se certifica si las columnas existen Y son utilizables (peso numérico positivo, identificadores completos, ≥ 2 PSU).
+  function designIssue() {
+    var F = st.full; if (!F) return 'sin datos';
+    var K = ['cntry', 'anweight', 'psu', 'stratum'], miss = K.filter(function (k) { return !F.byK[k]; });
+    if (miss.length) return 'faltan las columnas ' + miss.join(', ');
+    if (F._dsgIssue !== undefined) return F._dsgIssue;
+    var w = F.byK.anweight, issue = '';
+    if (w.type !== 'num') issue = 'anweight no es numérico';
+    else if (w.v.some(function (x) { return x !== null && !(x > 0); })) issue = 'anweight contiene valores no positivos';
+    else if (w.v.every(function (x) { return x === null; })) issue = 'anweight está vacío';
+    else if (['cntry', 'psu', 'stratum'].some(function (k) { return F.byK[k].v.every(function (x) { return x === null; }); })) issue = 'una columna de diseño está vacía';
+    else if (F.byK.psu.nuniq < 2) issue = 'hay menos de dos PSU';
+    return (F._dsgIssue = issue);
+  }
+  function hasDesign() { return !designIssue(); }
   function levelsOf(col) { // niveles presentes en el conjunto completo, en el orden del diccionario
     var present = {}; col.v.forEach(function (x) { if (x !== null) present[x] = 1; });
     var lv = (col.dicLevels || []).filter(function (l) { return present[l]; });
@@ -1020,7 +1034,7 @@
       return finish({ editorialCountry:{estimate:e.m,cat:cat,gap:gap,a:s.ga,b:s.gb,x:gcol?gcol.l:'',level:s.lv,country:CNAME(one.c)}, tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], more:[['EE de diseño',Number.isFinite(e.se)?f(e.se*mul,cat?2:3)+unit1:''],['gl de diseño',Number.isFinite(e.df)?f(e.df,0):''],['Efecto de diseño (deff)',Number.isFinite(e.deff)?f(e.deff,2):''],['n efectivo de diseño (n / deff)',Number.isFinite(e.deff)&&e.deff>0?f(e.n/e.deff,0):'']], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:!cat&&!gap?chartNationalBox(S.weightedSummary(IX[one.c].map(function(i){return y[i];}),IX[one.c].map(function(i){return w[i];})),e):chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:gap?'Brecha ponderada':cat?'Proporción ponderada':'Media ponderada',body:gap?(e.p<.05?'Hay evidencia de diferencia entre grupos.':'Evidencia insuficiente de diferencia entre grupos.'):'Estimación descriptiva, no un contraste de hipótesis.',fine:gap?'Una diferencia no significativa no demuestra equivalencia.':(!cat?'La media no informa por sí sola de la proporción de respuestas positivas. La caja muestra la dispersión individual.':'El porcentaje se refiere a respuestas válidas, no a todas las personas entrevistadas.'),chips:['IC 95 % ' + ci1,'Cobertura: '+f(e.n/IX[one.c].length*100,1)+' %']} },code1);
     }
     var eu = est(eix), ref = list.some(function (q) { return q.c === s.ref; }) ? s.ref : (list.some(function (q) { return q.c === 'ES'; }) ? 'ES' : list[0].c); s.ref = ref;
-    var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }));
+    var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }), list.map(function (q) { return q.e.df; }));
     list.forEach(function (q) { if (q.c === ref) return; q.cmp = S.diffIndep(q.e, R0.e); q.pb = Math.min(1, q.cmp.p * (K - 1)); q.sig = q.pb < .05; });
     list.sort(function (a, b) { return b.e.m - a.e.m; });
     var rank = list.map(function (q) { return q.c; }).indexOf(ref) + 1, up = list.filter(function (q) { return q.sig && q.e.m > R0.e.m; }).length, dn = list.filter(function (q) { return q.sig && q.e.m < R0.e.m; }).length;
@@ -1034,10 +1048,10 @@
     var spread = list[0].e.m - list[K - 1].e.m;
     if (gap) {
       var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
-      o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Bonferroni)', sig0b + ' / ' + K], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
+      o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Bonferroni)', sig0b + ' / ' + K], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
       o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
-      o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
+      o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
         ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Bonferroni).'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
         ['Diseño', 'Las estimaciones ponderan con anweight y sus errores típicos incorporan estratos y conglomerados. Los contrastes clásicos del modo docente suponen muestreo aleatorio simple sin ponderar y son más optimistas; aquí no se aplican.']];
@@ -1046,10 +1060,10 @@
       var bv = 0, bw = 0; list.forEach(function (q) { bw += q.e.sumW; bv += q.e.sumW * (q.e.m - eu.m) * (q.e.m - eu.m); });
       var eta2 = tv > 0 ? (bv / bw) / (tv / tw) : NaN, eff = S.magnitude(eta2, [.01, .06, .14]);
       o.eff = eff;
-      o.stats = [[bs + ' (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], ['Wald χ² (gl ' + wd.df + ')', f(wd.stat, 1)]];
+      o.stats = [[bs + ' (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: los países difieren', 'No se rechaza H₀: compatible con un mismo valor en todos los países');
       o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); las diferencias entre medias nacionales representan el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'se detectan diferencias entre países, pero una pequeña proporción de la variabilidad individual está asociada con el país; no demuestra equivalencia ni valida una estrategia común.' : 'se observan diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': no extrapole sin comprobación el perfil de ' + CNAME(ref) + '.');
-      o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
+      o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
         ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
         ['Diseño', 'Efecto de diseño mediano ' + f(dmed, 2) + ': la varianza real es ' + f(dmed, 1) + ' veces la de una muestra aleatoria simple del mismo tamaño (n efectiva ≈ n / deff). Los contrastes 01–06 no lo incorporan.']];
@@ -1324,7 +1338,15 @@
       }
       blocks.push('<div class="descriptive-variable"><b>'+esc(c.l)+' <small>('+esc(k)+')</small></b><p class="hint">'+f(d.n,0)+' válidos · '+f(st.ds.n-d.n,0)+' sin valor válido o peso. '+esc(note)+'</p>'+(rows.length?'<dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl>':'<p class="hint">Sin respuestas válidas.</p>')+'</div>');
     });
-    return blocks.length?'<details class="three-wrap descriptives"><summary>Estadísticos descriptivos</summary><p class="hint">Base: selección de países, respuestas válidas de cada variable por separado (no necesariamente los casos completos del modelo). '+(weighted?'Ponderación anweight; n sin ponderar.':'Sin ponderar.')+(usedMetric?' La DE describe dispersión, no incertidumbre de la media. MAD = mediana de |valor − mediana|, sin factor de normalización; RIC = Q3 − Q1.':'')+(usedMetric||usedOrdinal?' Medianas y cuartiles por distribución empírica.':'')+' Porcentajes sobre respuestas válidas.'+(usedOrdinal?' Las medias de códigos ordinales que aparezcan en modelos requieren asumir una escala aproximadamente métrica.':'')+'</p>'+blocks.join('')+'</details>':'';
+    // H08: cobertura por país; la ponderación no corrige la no respuesta a la propia pregunta
+    var cov=[], cc0=st.ds.byK.cntry;
+    if(cc0&&st.ctys.length>1)[...seen].forEach(function(k){var c=st.ds.byK[k];if(!c||c.hidden||!c.v||k==='cntry')return;var tot={},val={};cc0.v.forEach(function(g,i){if(g===null)return;tot[g]=(tot[g]||0)+1;if(c.v[i]!==null)val[g]=(val[g]||0)+1;});
+      var low=Object.keys(tot).filter(function(g){return (val[g]||0)/tot[g]<.8;}).map(function(g){return CNAME(g)+' '+f(100*(val[g]||0)/tot[g],0)+' %';});
+      if(low.length)cov.push('«'+c.l+'»: '+low.join(', '));});
+    var covTxt=cov.length?'<p class="hint"><b>Cobertura por país (respuestas válidas &lt; 80 %)</b>: '+esc(cov.join(' · ')).replace(/&amp;lt;/g,'&lt;')+'. La ponderación no corrige la no respuesta a la propia pregunta: interprete esos países con cautela.</p>':'';
+    var ck=[...seen].map(function(k){return st.ds.byK[k];}).filter(function(c){return c&&c.v;}), cc=0;
+    for(var ci=0;ci<st.ds.n;ci++){var okc=ck.length>0;for(var cj=0;cj<ck.length&&okc;cj++)if(ck[cj].v[ci]===null)okc=false;if(okc&&(!weighted||st.ds.byK.anweight.v[ci]>0))cc++;}
+    return blocks.length?'<details class="three-wrap descriptives"><summary>Estadísticos descriptivos</summary><p class="hint">Base: selección de países; cada variable usa sus respuestas válidas por separado, de modo que su n puede superar al de los '+f(cc,0)+' casos completos en todas las variables mostradas, que es la base de los contrastes y modelos que exigen datos en todas ellas. '+(weighted?'Ponderación anweight; n sin ponderar.':'Sin ponderar.')+(usedMetric?' La DE describe dispersión, no incertidumbre de la media. MAD = mediana de |valor − mediana|, sin factor de normalización; RIC = Q3 − Q1.':'')+(usedMetric||usedOrdinal?' Medianas y cuartiles por distribución empírica.':'')+' Porcentajes sobre respuestas válidas.'+(usedOrdinal?' Las medias de códigos ordinales que aparezcan en modelos requieren asumir una escala aproximadamente métrica.':'')+'</p>'+covTxt+blocks.join('')+'</details>':'';
   }
 
   // Índice del estadístico que la tarjeta negra presenta como cifra principal (−1 si usa o.head).
