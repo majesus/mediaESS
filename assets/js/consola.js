@@ -846,7 +846,7 @@
         ['Relevancia', relevance(r.p, effD, '«' + cx.l + '»', true)]];
       o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sgD + ' de ' + mD + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
       dsgDone(o, D, 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)));
-      return dsgFinish(o, D, code, rFactor(fx) + '\n' + dsgSetup() + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fx) + ', des)\nregTermTest(fit, ~' + fname(fx) + ', df = degf(des))   # F de Wald con gl de diseño\nsvyby(~' + rn(cy.k) + ', ~' + fname(fx) + ', des, svymean, na.rm = TRUE, covmat = TRUE)   # medias ponderadas por grupo');
+      return dsgFinish(o, D, code, rFactor(fx) + '\n' + dsgSetup() + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fx) + ', des)\nregTermTest(fit, ~' + fname(fx) + ', df = degf(des))   # F de Wald con gl de diseño\nby <- svyby(~' + rn(cy.k) + ', ~' + fname(fx) + ', des, svymean, na.rm = TRUE, covmat = TRUE)\nby   # medias ponderadas por grupo\n# Todos los pares (t con los gl de diseño) y p ajustado de Holm\nk <- length(coef(by)); pr <- combn(k, 2)\nres <- t(apply(pr, 2, function(i) { cc <- rep(0, k); cc[i[1]] <- 1; cc[i[2]] <- -1; e <- svycontrast(by, cc); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); c(est = est, se = se, p = 2 * pt(-abs(est / se), degf(des))) }))\npares <- data.frame(par = apply(pr, 2, paste, collapse = "-"), res, p_holm = p.adjust(res[, "p"], "holm"))\npares');
     }
     if (D && !D.ok && labs.length > 12) D.why = 'el diseño admite entre 2 y 12 grupos';
     return dsgFinish(o, D, code);
