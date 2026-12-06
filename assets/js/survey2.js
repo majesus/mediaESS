@@ -7,6 +7,10 @@
   'use strict';
   const sum=a=>a.reduce((s,v)=>s+v,0), valid=v=>v!==null&&v!==undefined&&v!=='', num=v=>typeof v==='number'&&Number.isFinite(v);
   const fail=message=>{throw new Error(message);};
+  const MIN_N=30,MIN_PSU=2;
+  // H21: una fila sin error típico estimable (p. ej. variable constante en el dominio) no aborta el resto: se informa sin inferencia.
+  const safe=(fn,m,df)=>{try{return fn();}catch(e){return {m,se:NaN,df,lo:NaN,hi:NaN,p:NaN,noInference:true,reason:e.message};}};
+  const holmFinite=rows=>{const ix=rows.map((r,i)=>Number.isFinite(r.p)?i:-1).filter(i=>i>=0);holm(ix.map(i=>rows[i].p)).forEach((p,t)=>rows[ix[t]].pHolm=p);rows.forEach(r=>{if(!Number.isFinite(r.p))r.pHolm=NaN;});};
   function design(w, strata, psu, country) {
     let n=w.length, groups=new Map();
     if(!n||[strata,psu,country].some(a=>!a||a.length!==n)) fail('Diseño incompleto.');
@@ -40,8 +44,12 @@
       n[j]++;sw[j]+=d.w[i];sw2[j]+=d.w[i]**2;ss[j]+=d.w[i]*values[j][i];
     }
     if(n.some(x=>x<2))fail('Algún dominio tiene menos de dos respuestas válidas.');
+    // H07: PSU con al menos una respuesta válida en cada dominio; base escasa = < 30 casos o < 2 PSU (aviso, no bloqueo)
+    const psuN=Array(k).fill(0);
+    for(const group of d.groups.values())for(const rows of group.values())for(let j=0;j<k;j++)if(rows.some(i=>num(values[j][i])&&(!domains||domains[j][i])))psuN[j]++;
+    const thin=n.map((c,j)=>c<MIN_N||psuN[j]<MIN_PSU);
     const m=ss.map((s,j)=>s/sw[j]), z=Array.from({length:d.n},(_,i)=>m.map((v,j)=>num(values[j][i])&&(!domains||domains[j][i])?d.w[i]*(values[j][i]-v)/sw[j]:0));
-    return {m,V:covariance(d,z),n,kish:sw.map((s,j)=>s*s/sw2[j]),sw,df:d.df};
+    return {m,V:covariance(d,z),n,psu:psuN,thin,kish:sw.map((s,j)=>s*s/sw2[j]),sw,df:d.df};
   }
   function estimate(m,se,df,alpha=.05){
     if(!num(m)||!num(se)||se<=0||df<1)fail('Incertidumbre no estimable.');
@@ -69,13 +77,13 @@
     const levels=[...new Set(g.filter((v,i)=>valid(v)&&num(y[i])))].sort();
     if(levels.length<2||levels.length>12)fail('Seleccione una variable con entre 2 y 12 grupos válidos.');
     const r=means(d,levels.map(()=>y),levels.map(v=>g.map(x=>x===v))), k=levels.length;
-    const rows=levels.map((label,i)=>({...estimate(r.m[i],Math.sqrt(r.V[i][i]),d.df),label,n:r.n[i],kish:r.kish[i]}));
+    const rows=levels.map((label,i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),d.df),r.m[i],d.df),label,n:r.n[i],psu:r.psu[i],thin:r.thin[i],kish:r.kish[i]}));
     const b=r.m.slice(1).map(v=>v-r.m[0]),V=r.V.slice(1).map((row,i)=>row.slice(1).map((v,j)=>v-r.V[i+1][0]-r.V[0][j+1]+r.V[0][0]));
     if(d.df<k-1)fail('Grados de libertad insuficientes para el contraste conjunto.');
     const test=ML.wald(b,V,b.map((_,i)=>i),d.df);
     if(test.error||!num(test.p))fail('Covarianza singular o contraste no estimable.');
-    let pairs=[];for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){let a=Array(k).fill(0);a[i]=1;a[j]=-1;pairs.push({...contrast(r,a,.05/(k*(k-1)/2)),a:levels[i],b:levels[j]});}
-    holm(pairs.map(p=>p.p)).forEach((p,i)=>pairs[i].pHolm=p);
+    let pairs=[];for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){let a=Array(k).fill(0);a[i]=1;a[j]=-1;pairs.push({...safe(()=>contrast(r,a,.05/(k*(k-1)/2)),r.m[i]-r.m[j],d.df),a:levels[i],b:levels[j]});}
+    holmFinite(pairs);
     return {rows,pairs,test,n:sum(r.n),df:d.df};
   }
   // Second-order Rao–Scott. Interaction contrasts span the complement of the additive log-cell model.
@@ -100,10 +108,11 @@
   function countries(d,y){
     const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;
     const dfs=labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
-    const rows=labels.map((label,i)=>({...estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),label,n:r.n[i],best:1,worst:k}));
+    const rows=labels.map((label,i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),r.m[i],dfs[i]),label,n:r.n[i],psu:r.psu[i],thin:r.thin[i],best:1,worst:k}));
     const m=k*(k-1)/2;
     for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
-      let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=contrast({...r,df:Math.min(dfs[i],dfs[j])},a,.05/m);
+      let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=safe(()=>contrast({...r,df:Math.min(dfs[i],dfs[j])},a,.05/m),0,0);
+      if(e.noInference)continue;
       if(e.lo>0){rows[i].worst--;rows[j].best++;}else if(e.hi<0){rows[j].worst--;rows[i].best++;}
     }
     const pop=means(d,[y]);
@@ -114,7 +123,7 @@
     const countries=[...new Set(d.country)].sort();
     const values=countries.flatMap(()=>[y,y]), domains=countries.flatMap(c=>[a,b].map(v=>g.map((x,i)=>x===v&&d.country[i]===c)));
     let r=means(d,values,domains),k=countries.length;
-    const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;return {...contrast(r,a),label,nA:r.n[2*j],nB:r.n[2*j+1]};});
+    const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;return {...safe(()=>contrast(r,a),r.m[2*j]-r.m[2*j+1],d.df),label,nA:r.n[2*j],nB:r.n[2*j+1],thin:r.thin[2*j]||r.thin[2*j+1]};});
     const equal=contrast(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k));
     const raw=means(d,[y,y],[g.map(x=>x===a),g.map(x=>x===b)]);
     return {rows,equal,raw:contrast(raw,[1,-1]),n:sum(raw.n),df:d.df};
@@ -247,17 +256,21 @@
     if(rounds.length<2||rounds.length>10)fail('Se necesitan entre dos y diez rondas armonizadas.');
     const common=countries.filter(a=>rounds.every(r=>c.some((v,i)=>v===a&&Number(round[i])===r&&num(y[i]))));
     if(!common.length)fail('No hay países comunes con respuestas válidas en todas las rondas.');
+    // H19: el diseño (y sus gl) se calcula solo con los países comunes; los excluidos no aportan gl ni exigen PSU válidas
+    const keep=c.map((v,i)=>i).filter(i=>common.includes(c[i]));
+    const sub=a=>keep.map(i=>a[i]);
+    w=sub(w);h=sub(h);p=sub(p);y=sub(y);round=sub(round);c=sub(c);
     const d=design(w,h,p,c.map((v,i)=>JSON.stringify([v,round[i]])));
     const keys=common.flatMap(a=>rounds.map(r=>[a,r]));
     if(keys.length>60)fail('Seleccione menos países o rondas (máximo 60 dominios país-ronda por cálculo).');
     const r=means(d,keys.map(()=>y),keys.map(([a,b])=>c.map((v,i)=>v===a&&Number(round[i])===b)));
-    const rows=keys.map(([country,round],i)=>({...contrast(r,keys.map((_,j)=>Number(j===i))),country,round,n:r.n[i]}));
+    const rows=keys.map(([country,round],i)=>({...safe(()=>contrast(r,keys.map((_,j)=>Number(j===i))),r.m[i],d.df),country,round,n:r.n[i],psu:r.psu[i],thin:r.thin[i]}));
     let pairs=[];
     for(let i=0;i<keys.length;i+=rounds.length)for(let j=1;j<rounds.length;j++){
-      let a=keys.map((_,k)=>k===i+j?1:k===i?-1:0);pairs.push({...contrast(r,a,.05/(common.length*(rounds.length-1))),country:keys[i][0],from:rounds[0],to:rounds[j]});
+      let a=keys.map((_,k)=>k===i+j?1:k===i?-1:0);pairs.push({...safe(()=>contrast(r,a,.05/(common.length*(rounds.length-1))),r.m[i+j]-r.m[i],d.df),country:keys[i][0],from:rounds[0],to:rounds[j]});
     }
-    holm(pairs.map(e=>e.p)).forEach((p,i)=>pairs[i].pHolm=p);
+    holmFinite(pairs);
     return {rows,pairs,rounds,common,excluded:countries.filter(c=>!common.includes(c)),n:sum(r.n),df:d.df};
   }
-  return {design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,trend};
+  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,trend};
 });

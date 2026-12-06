@@ -34,3 +34,26 @@ assert(Math.abs(S.pF(4.1, 2, 30) - 0.02635) < 1e-3);
   assert(/Internet/.test(dic.variables.find(x => x.k === 'netustm').universe), 'netustm universo');
 });
 console.log('Auditoría: casos límite comprobados.');
+// Segunda fase de la auditoría (H06, H07, H19, H21)
+{
+  const S2 = require('../assets/js/survey2.js');
+  const ml = (a, b, dfa, dfb) => S.diffIndep({ m: a, se: 1, df: dfa }, { m: b, se: 1, df: dfb });
+  const t = ml(3, 0, 5, 200), z = S.diffIndep({ m: 3, se: 1 }, { m: 0, se: 1 });
+  assert(t.p > z.p, 'H06: t con pocos gl es más conservador que z');
+  const w = S.waldEqual([1, 2, 3], [1, 1, 1], [10, 10, 10]);
+  assert(w.kind === 'F' && w.ddf === 30 && w.p > S.waldEqual([1, 2, 3], [1, 1, 1]).p, 'H06: Wald F con gl de diseño');
+  // diseño sintético: 2 estratos × 2 PSU; dominio constante no aborta las demás filas (H21) y señala base escasa (H07)
+  const n = 40, w2 = Array(n).fill(1), h = Array.from({ length: n }, (_, i) => i < 20 ? 'a' : 'b'), p2 = Array.from({ length: n }, (_, i) => String(i % 2)), c = Array(n).fill('X');
+  const d = S2.design(w2, h, p2, c);
+  const y = Array.from({ length: n }, (_, i) => i < 30 ? i % 7 : 5), g = Array.from({ length: n }, (_, i) => i < 30 ? 'A' : 'B');
+  const r = S2.groups(d, y, g);
+  assert(r.rows[1].noInference === true && Number.isFinite(r.rows[0].se), 'H21: fila sin EE no aborta');
+  assert(r.rows[1].thin === true && r.rows[0].thin === false, 'H07: < 30 casos marca base escasa');
+  // H19: países excluidos no aportan gl ni PSU a la tendencia
+  const N = 80, cc = Array.from({ length: N }, (_, i) => i < 40 ? 'P' : 'Q'), rd = Array.from({ length: N }, (_, i) => i % 2 ? 11 : 10);
+  const ww = Array(N).fill(1), hh = cc.map(x => x), pp = Array.from({ length: N }, (_, i) => String(i % 8)), yy = Array.from({ length: N }, (_, i) => (i * 7) % 5 + (i % 2));
+  const yQ = yy.map((v, i) => cc[i] === 'Q' && rd[i] === 11 ? null : v);
+  const tr = S2.trend(ww, hh, pp, cc, rd, yQ);
+  assert.deepEqual(tr.common, ['P']); assert.deepEqual(tr.excluded, ['Q']);
+  assert(tr.df === 6, 'H19: gl solo de P (' + tr.df + ')');
+}
