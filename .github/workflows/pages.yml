@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Comprobar el motor estadístico frente a valores de referencia de R
-        run: node tests/stats.test.js && node tests/svy.test.js && node tests/ml.test.js && node tests/resultado.test.js && node tests/manifiesto.test.js && node tests/audit.test.js && node tests/sim_gl.js && node tests/survey2.test.js && node tests/disenio.test.js && node tests/schwartz.test.js && node tests/contarlo.test.js && python3 tests/harmonize_test.py
+        run: node tests/stats.test.js && node tests/svy.test.js && node tests/ml.test.js && node tests/margins.test.js && node tests/resultado.test.js && node tests/manifiesto.test.js && node tests/audit.test.js && node tests/sim_gl.js && node tests/survey2.test.js && node tests/disenio.test.js && node tests/schwartz.test.js && node tests/contarlo.test.js && python3 tests/harmonize_test.py
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
@@ -70,6 +70,7 @@ jobs:
           node tests/r-crosscheck2.js
           node tests/r-crosscheck3.js
           node tests/r-crosscheck4.js
+          node tests/r-crosscheck5.js
 
   deploy:
     if: github.event_name != 'pull_request'
