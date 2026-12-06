@@ -468,6 +468,7 @@
     }
     if (!res.converged || res.coef.some(function (c) { return !isFinite(c.b) || !isFinite(c.se) || !(c.se > 0); })) return A.err('El modelo no converge o su incertidumbre no es estimable. Simplifique el modelo.');
     terms.forEach(function (t, q) { t.info = xinfo[q]; });
+    o.coefs = terms.map(function (t) { return { name: t.name, b: t.b, se: t.se, p: t.p, lo: t.lo, hi: t.hi }; });   // tabla de coeficientes tal como se calcula (la usa la verificación con R)
     // contraste conjunto por variable (Wald sobre el bloque de columnas de cada predictor): no depende de la categoría de referencia
     var bAll = res.coef.map(function (c) { return c.b; }), joint = groups.map(function (g) {
       var w = s.model === 'ord' ? ML.wald(bAll, res.V, g.idx, Infinity) : ML.wald(bAll, res.V, g.idx.map(function (i) { return i + 1; }), res.df);
