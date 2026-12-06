@@ -23,7 +23,7 @@
     Object.keys(IX).forEach(function (k) { var e = est(IX[k]); if (e && e.se > 0) list.push({ c: k, m: e.m, p: e.p, e: e }); });
     var eu = est(null); if (!eu || !(eu.se > 0) || list.length !== Object.keys(IX).length || list.length < 2) return null;
     var K = list.length, sorted = list.slice().sort(function (a, b) { return a.m - b.m; });
-    var r = { eu: eu, K: K, list: list, lo: sorted[0], hi: sorted[K - 1], above: list.filter(function (q) { return q.m > (c.mid || 0); }).length, sigB: g ? S.holmAdjust(list.map(function (q) { return q.e.p; })).filter(function (a) { return a < .05; }).length : 0 };
+    var r = { eu: eu, K: K, list: list, lo: sorted[0], hi: sorted[K - 1], above: list.filter(function (q) { return q.m > (c.mid || 0); }).length, sigB: g ? window.Resultado.familia(S.holmAdjust(list.map(function (q) { return q.e.p; }))).significativos : 0 };
     if (g) { r.eu0 = S.svyMean(y.v, w, h, ps).m; }
     return r;
   }

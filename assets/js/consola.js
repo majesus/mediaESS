@@ -1068,7 +1068,7 @@
     o.cap = what + ' · ' + K + ' países';
     var spread = list[0].e.m - list[K - 1].e.m;
     if (gap) {
-      var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = S.holmAdjust(list.map(function (q) { return q.e.p; })).filter(function (a) { return a < .05; }).length;
+      var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = window.Resultado.familia(S.holmAdjust(list.map(function (q) { return q.e.p; }))).significativos;
       o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Holm)', sig0b + ' / ' + K], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
       o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Holm). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
@@ -1345,16 +1345,12 @@
   // Estado de fiabilidad de tres niveles, independiente de la significación estadística:
   // 'ok' = estimable; 'warn' = interpretar con cautela (con motivos); 'no' = no estimable.
   function reliability(o) {
-    var s = st.sel || {}, ks = [s.y, s.x, s.v, s.z, s.a, s.b, s.gx].concat(s.xs || [], s.ys || [], s.vars || []), seen = {}, why = [];
+    var s = st.sel || {}, ks = [s.y, s.x, s.v, s.z, s.a, s.b, s.gx].concat(s.xs || [], s.ys || [], s.vars || []), seen = {}, ord = [], uni = [];
     ks.forEach(function (k) { var c = k && st.ds && st.ds.byK[k]; if (!c || seen[k]) return; seen[k] = 1;
-      if (c.type === 'num' && c.measure === 'ordinal') why.push('«' + c.l + '» es una escala ordinal de pocas categorías tratada como aproximadamente métrica');
-      if (c.universe) why.push('«' + c.l + '» solo describe a ' + c.universe.replace(/\s*\(.*$/, ''));
+      if (c.type === 'num' && c.measure === 'ordinal') ord.push(c.l);
+      if (c.universe) uni.push({ nombre: c.l, universo: c.universe.replace(/\s*\(.*$/, '') });
     });
-    if (o.thin && o.thin.length) why.push('base escasa (menos de 30 casos o 2 PSU) en ' + o.thin.join(', '));
-    if (Number.isFinite(o.n) && o.n < 30) why.push('solo ' + f(o.n, 0) + ' casos');
-    if (o.exploratory) why.push('resultado exploratorio sin inferencia poblacional');
-    if (o.noInference || (!o.noP && o.p !== undefined && !Number.isFinite(o.p))) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
-    return why.length ? { state: 'warn', label: 'Interpretar con cautela', why: why } : { state: 'ok', label: 'Estimable', why: [] };
+    return window.Resultado.fiabilidad({ thin: o.thin, n: o.n, exploratory: o.exploratory, noInference: o.noInference, noP: o.noP, p: o.p, ordinales: ord, universos: uni });
   }
   function descriptivePost(o) {
     var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];
