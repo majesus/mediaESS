@@ -10,7 +10,8 @@
   const MIN_N=30,MIN_PSU=2;
   // H21: una fila sin error típico estimable (p. ej. variable constante en el dominio) no aborta el resto: se informa sin inferencia.
   const safe=(fn,m,df)=>{try{return fn();}catch(e){return {m,se:NaN,df,lo:NaN,hi:NaN,p:NaN,noInference:true,reason:e.message};}};
-  const holmFinite=rows=>{const ix=rows.map((r,i)=>Number.isFinite(r.p)?i:-1).filter(i=>i>=0);holm(ix.map(i=>rows[i].p)).forEach((p,t)=>rows[ix[t]].pHolm=p);rows.forEach(r=>{if(!Number.isFinite(r.p))r.pHolm=NaN;});};
+  // Familia planificada completa: los no estimables cuentan en m y su p ajustado es NaN (misma función que el resto de módulos).
+  const holmFinite=rows=>{holm(rows.map(r=>r.p)).forEach((p,i)=>{rows[i].pHolm=p;});};
   function design(w, strata, psu, country) {
     let n=w.length, groups=new Map();
     if(!n||[strata,psu,country].some(a=>!a||a.length!==n)) fail('Diseño incompleto.');
@@ -69,10 +70,8 @@
     const e=estimate(rho,se,d.df),z=Math.atanh(rho), q=S.qt(.975,d.df)*se/(1-rho*rho);
     return {...e,lo:Math.tanh(z-q),hi:Math.tanh(z+q),n:m.n[0],kish:m.kish[0]};
   }
-  function holm(p){
-    const s=p.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v),out=Array(p.length),m=p.length;let prev=0;
-    s.forEach((v,i)=>{prev=Math.max(prev,Math.min(1,(m-i)*v.v));out[v.i]=prev;});return out;
-  }
+  // Holm único del proyecto (S.holmAdjust): m = familia planificada; p no estimable → NaN.
+  const holm=p=>S.holmAdjust(p);
   function groups(d,y,g){
     const levels=[...new Set(g.filter((v,i)=>valid(v)&&num(y[i])))].sort();
     if(levels.length<2||levels.length>12)fail('Seleccione una variable con entre 2 y 12 grupos válidos.');

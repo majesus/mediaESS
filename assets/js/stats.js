@@ -231,7 +231,7 @@
     var df = m1.res.df - m2.res.df, ss = m1.res.ss - m2.res.ss, F = (ss / df) / m2.res.ms;
     return { df: df, ss: ss, F: F, p: pF(F, df, m2.res.df) };
   }
-  /** ANOVA de un factor + pairwise.t.test(pool.sd = TRUE, p.adjust = "bonferroni") + IC de cada media con el MSE común */
+  /** ANOVA de un factor + pairwise.t.test(pool.sd = TRUE, p.adjust = "holm") + IC de cada media con el MSE común */
   /** Ajuste de Holm (control FWER, uniformemente menos conservador que Bonferroni). Los p no finitos se cuentan en la familia
    * planificada (m) pero su p ajustado es NaN: un contraste no estimable no es un contraste no significativo. */
   function holmAdjust(ps) {

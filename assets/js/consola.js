@@ -808,14 +808,14 @@
     o.svg = chartMeans(labs, a.st, a.gm, 'Media y IC 95 % · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
     o.verdict = vdD(a.p, cx, cy, dirGrp(cy, labs[hi], true)); o.tree = 'anova'; o.eff = eff;
-    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Holm compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
+    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(eff, a.p, cx.l, cy.l);
     window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
     o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
       ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
       ['Relevancia', relevance(a.p, eff, '«' + cx.l + '»')]];
     var sg = a.pairs.filter(function (q) { return q.pb < .05; }).length;
     o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sg + ' de ' + a.m + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
-    var code = head() + rFactor(fx) + '\nmod <- aov(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos)\nanova(mod)\naggregate(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos, mean)\npairwise.t.test(datos$' + rn(cy.k) + ', ' + rRef(fx) + ', p.adjust.method = "bonferroni")';
+    var code = head() + rFactor(fx) + '\nmod <- aov(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos)\nanova(mod)\naggregate(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos, mean)\npairwise.t.test(datos$' + rn(cy.k) + ', ' + rRef(fx) + ', p.adjust.method = "holm")';
     var D = dsg('groups', { y: cy.v, g: lab(fx).map(function (l) { return labs.indexOf(l) >= 0 ? l : null; }) });
     if (D && D.ok) {
       var r = D.r, effD = S.magnitude(r.eta2, [.01, .06, .14]), rowsD = labs.map(function (l) { return r.rows.filter(function (x) { return x.label === l; })[0]; }), mD = rowsD.length * (rowsD.length - 1) / 2;
@@ -829,7 +829,7 @@
       o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', sgD + ' / ' + mD]];
       o.svg = chartMeans(labs, stD, r.gm, 'Media ponderada e IC 95 % de diseño · eje ampliado al rango de las medias');
       o.verdict = vdD(r.p, cx, cy, dirGrp(cy, labs[hiD], true));
-      o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Holm compara cada par con α = 0,05 / ' + mD + '.' + planning(effD, r.p, cx.l, cy.l, true);
+      o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(effD, r.p, cx.l, cy.l, true);
       window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
       o.three = [['Evidencia', 'F de Wald(' + r.q + '; ' + f(r.df, 0) + ') = ' + f(r.F, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)) + '. Solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
         ['Tamaño', 'Las medias ponderadas van de ' + f(stD[loD].m, 2) + ' («' + labs[loD] + '») a ' + f(stD[hiD].m, 2) + ' («' + labs[hiD] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (η² ' + effD + ').'],
@@ -1068,7 +1068,7 @@
     o.cap = what + ' · ' + K + ' países';
     var spread = list[0].e.m - list[K - 1].e.m;
     if (gap) {
-      var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
+      var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = S.holmAdjust(list.map(function (q) { return q.e.p; })).filter(function (a) { return a < .05; }).length;
       o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Holm)', sig0b + ' / ' + K], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
       o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Holm). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
@@ -1118,7 +1118,7 @@
     code += 'q <- qt(0.975, tab[, "gl"])\n' + (cat && !gap ? 'm <- tab[, "est"]; h <- q * tab[, "ee"] / (m * (1-m))\ntab <- cbind(tab, li = plogis(qlogis(m)-h), ls = plogis(qlogis(m)+h))\n' : 'tab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n');
     if (gap) code += 'tab <- cbind(tab, p = 2 * pt(-abs(tab[, "est"] / tab[, "ee"]), tab[, "gl"]))   # brecha ≠ 0\n';
     code += 'round(tab[order(-tab[, "est"]), ], 4)\n# Wald de igualdad entre países (muestras independientes: estratos disjuntos)\nw <- 1 / tab[, "ee"]^2; mb <- sum(w * tab[, "est"]) / sum(w)\nX2 <- sum(w * (tab[, "est"] - mb)^2)\nk <- nrow(tab); Fw <- X2 / (k - 1); gl2 <- sum(tab[, "gl"])   # Wald F; gl del denominador = suma de gl de los países\nc(F = Fw, gl1 = k - 1, gl2 = gl2, p = pf(Fw, k - 1, gl2, lower.tail = FALSE))\n';
-    code += '# ' + CNAME(ref) + ' frente a cada país (t con el menor gl de los dos países, Holm)\nr <- ' + rs(ref) + '; dif <- tab[, "est"] - tab[r, "est"]; ee <- sqrt(tab[, "ee"]^2 + tab[r, "ee"]^2); gl <- pmin(tab[, "gl"], tab[r, "gl"])\nround(cbind(dif, p.bonf = pmin(1, 2 * pt(-abs(dif / ee), gl) * (nrow(tab) - 1)))[rownames(tab) != r, ], 4)';
+    code += '# ' + CNAME(ref) + ' frente a cada país (t con el menor gl de los dos países, Holm)\nr <- ' + rs(ref) + '; o <- rownames(tab) != r\ndif <- (tab[, "est"] - tab[r, "est"])[o]; ee <- sqrt(tab[o, "ee"]^2 + tab[r, "ee"]^2); gl <- pmin(tab[o, "gl"], tab[r, "gl"])\np <- 2 * pt(-abs(dif / ee), gl)\nrefcmp <- cbind(dif, p, p.holm = p.adjust(p, "holm"))\nround(refcmp, 4)';
     return finish(o, code);
   };
 
@@ -1322,7 +1322,7 @@
 
   // ------------------------------------------------------------------ salida
   var TREE = [['¿Qué contraste?', 'Y escala', 'Y categ.'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['X numérica', 'r', 'anovaX']];
-  var TNAME = { t: 't de Student', chi: 'χ²', anova: 'ANOVA + Bonf.', r: 'r de Pearson', anovaX: 'ANOVA' };
+  var TNAME = { t: 't de Student', chi: 'χ²', anova: 'ANOVA + Holm', r: 'r de Pearson', anovaX: 'ANOVA' };
   function renderTree(kind, row) {
     var h = '';
     TREE.forEach(function (r, i) { r.forEach(function (c, j) {

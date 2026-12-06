@@ -95,3 +95,14 @@ console.log('Medidas del diccionario: comprobadas.');
   assert(Math.abs(hm[0] - 0.04) < 1e-12 && Math.abs(hm[3] - 0.09) < 1e-12 && Math.abs(hm[1] - 0.09) < 1e-12 && Number.isNaN(hm[2]), 'Holm con familia planificada de 4 y un p no estimable: ' + hm);
 }
 console.log('Coherencia del motor: comprobada.');
+
+// Holm único: survey2 delega en Stats.holmAdjust (misma familia planificada, NaN para no estimables)
+{
+  const M2 = require('../assets/js/survey2.js'), S2 = require('../assets/js/stats.js'), a = [.01, NaN, .03, .04];
+  assert.deepEqual(M2.holm(a).map(v => Number.isNaN(v) ? 'n' : +v.toFixed(6)), S2.holmAdjust(a).map(v => Number.isNaN(v) ? 'n' : +v.toFixed(6)));
+  assert.equal(+M2.holm(a)[0].toFixed(6), .04, 'm = 4 incluye el no estimable');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../assets/js/consola.js'), 'utf8') + require('fs').readFileSync(require('path').join(__dirname, '../assets/js/portada.js'), 'utf8');
+  assert(!/Math\.min\(1, q\.e\.p \* K\)/.test(src), 'sin Bonferroni manual rotulado como Holm');
+  assert(!/p\.adjust\.method = "bonferroni"|p\.bonf/.test(src), 'el R exportado usa Holm');
+  console.log('Holm único comprobado.');
+}
