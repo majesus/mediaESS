@@ -57,3 +57,15 @@ console.log('Auditoría: casos límite comprobados.');
   assert.deepEqual(tr.common, ['P']); assert.deepEqual(tr.excluded, ['Q']);
   assert(tr.df === 6, 'H19: gl solo de P (' + tr.df + ')');
 }
+// Reauditoría: dominio numérico y estados independientes
+assert(Number.isNaN(S.pF(-1, 2, 10)) && Number.isNaN(S.pF(-0.5, 3, 20)) && S.pF(-1e-14, 2, 10) === 1 && S.pF(Infinity, 2, 10) === 0, 'pF: F negativa no es evidencia');
+{
+  const S2 = require('../assets/js/survey2.js');
+  const d = S2.design(Array(8).fill(1), Array(8).fill('a'), ['1', '1', '2', '2', '3', '3', '4', '4'], Array(8).fill('X'));
+  const g = S2.groups(d, [1, 1, 2, 2, 1, 1, 2, 2], ['A', 'A', 'B', 'B', 'A', 'A', 'B', 'B']);
+  assert(g.test.noInference === true && g.rows.length === 2, 'contraste global no estimable no aborta medias ni pares');
+  const c = S2.countries(d, Array(8).fill(3));
+  assert(c.equal.noInference === true && c.rows.length === 1, 'variable constante: estimación conservada sin inferencia');
+  assert(g.pairs.every(p => typeof p.thin === 'boolean'), 'pares heredan base escasa');
+}
+console.log('Reauditoría: casos límite comprobados.');

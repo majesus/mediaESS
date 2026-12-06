@@ -51,7 +51,10 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForFunction(()=>true);await page.waitForTimeout(200);
     await page.setInputFiles('#file',{name:'dup.csv',mimeType:'text/csv',buffer:Buffer.from('a,a\n1,2\n')});
     await page.waitForTimeout(200);
-    assert(dialogs.length===2&&/fila 3 tiene 2 campos/.test(dialogs[0])&&/repetida/.test(dialogs[1]),JSON.stringify(dialogs));
+    await page.setInputFiles('#file',{name:'comillas.csv',mimeType:'text/csv',buffer:Buffer.from('a,b\n1,"2\n')});
+    await page.waitForTimeout(200);
+    assert(/comillas sin cerrar/.test(dialogs[2]||''),JSON.stringify(dialogs));
+    assert(dialogs.length===3&&/fila 3 tiene 2 campos/.test(dialogs[0])&&/repetida/.test(dialogs[1]),JSON.stringify(dialogs));
     await page.selectOption('select[data-k="z"]','');
     await page.waitForFunction(()=>!document.querySelector('#headline .ctl-line'));
     assert.equal(await page.locator('#figxWrap').getAttribute('open'),null);
@@ -233,6 +236,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.selectOption('#pvq-metric','raw');
     await page.click('#pvq-run');
     assert((await page.locator('#pvq-result').textContent()).includes('Perfil bruto'));
+    // diseño incompleto: una fila sin PSU invalida el modo con diseño (misma política que Survey2.design)
+    const mk=bad=>'cntry,anweight,stratum,psu,y,x\n'+Array.from({length:40},(_,i)=>['ES',1,'s'+(i%2),(bad&&i===5)?'':'p'+(i%4),i%7,i%5].join(',')).join('\n');
+    await page.setInputFiles('#file',{name:'dis_ok.csv',mimeType:'text/csv',buffer:Buffer.from(mk(false))});
+    await page.waitForFunction(()=>window.__ess.st.meta.id==='up'&&window.__ess.st.full.name==='dis_ok.csv');
+    assert.equal(await page.evaluate(()=>window.__ess.hasDesign()),true);
+    await page.setInputFiles('#file',{name:'dis_mal.csv',mimeType:'text/csv',buffer:Buffer.from(mk(true))});
+    await page.waitForFunction(()=>window.__ess.st.full.name==='dis_mal.csv');
+    assert.equal(await page.evaluate(()=>window.__ess.hasDesign()),false);
     assert.deepEqual(errors,[]);
     console.log('Interfaz real: correlación, Rao-Scott y ámbito nacional comprobados.');
   }finally{await b.close();}
