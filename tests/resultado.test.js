@@ -10,3 +10,9 @@ assert.equal(R.fiabilidad({noInference:true}).state,'no');
 assert.equal(R.fiabilidad({p:NaN}).state,'no');assert.equal(R.fiabilidad({p:NaN,noP:true}).state,'ok');
 assert.equal(R.fiabilidad({ordinales:['Salud'],universos:[{nombre:'Tiempo',universo:'usuarios de internet'}]}).why.length,2);
 console.log('Contrato de resultado (decisión, familia, fiabilidad) comprobado.');
+assert.equal(R.elige(.01,'a','b','c'),'a');assert.equal(R.elige(.5,'a','b','c'),'b');assert.equal(R.elige(NaN,'a','b','c'),'c');
+assert.match(R.elige(NaN,'a','b'),/no es estimable/);
+// ningún texto de «no significativo» para un p no estimable en la redacción divulgativa
+{const src=require('fs').readFileSync(require('path').join(__dirname,'../assets/js/contarlo.js'),'utf8');
+ assert(!/r\.p<\.05\?'Se detecta/.test(src)&&!/r\.test\.p<\.05\?'Se detectan/.test(src),'contarlo usa Resultado.elige');}
+console.log('Resultado.elige comprobado.');
