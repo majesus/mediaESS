@@ -104,6 +104,11 @@
       {const un=[y,x,z].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(c=>c&&c.universe).map(c=>'«'+c.l+'»: '+c.universe+'.');
         if(un.length)h+='<p class="hint"><b>Universo de la variable</b>. '+esc(un.join(' '))+' Las cifras describen a esas personas y no a todas las residentes.</p>';
         if(r&&r.test&&r.test.noInference)h+='<p class="hint"><b>Contraste global no estimable</b>: '+esc(r.test.reason)+' Se conservan las medias, los intervalos y los pares estimables.</p>';}
+      {const R=window.Resultado,cols=[y,x,z].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(Boolean),rs2=[...(r.rows||[]),...(r.pairs||[])],
+        fi=R.fiabilidad({thin:rs2.filter(e=>e.thin).length,noInf:rs2.filter(e=>e.noInference).length,noInference:!!(r.test&&r.test.noInference&&!rs2.some(e=>!e.noInference)),n:r.n,
+          ordinales:cols.filter(c=>c.type==='num'&&c.measure==='ordinal').map(c=>c.l),universos:cols.filter(c=>c.universe).map(c=>({nombre:c.l,universo:c.universe.replace(/\s*\(.*$/,'')}))});
+        h+='<p class="hint"><b>Fiabilidad: '+esc(fi.label.toLowerCase())+'</b>'+(fi.why.length?' · '+esc(fi.why.join('; '))+'.':'.')+'</p>';
+        if(r.pairs&&r.pairs.some(e=>e.pHolm!==undefined)){const fam=R.familia(r.pairs.map(e=>e.pHolm));h+='<p class="hint">Familia de '+fam.m+' comparaciones (Holm): '+fam.significativos+' significativas'+(fam.noEstimables?', '+fam.noEstimables+' no estimables (no se cuentan como no significativas)':'')+'.</p>';}}
       let code=refR(method,x,y,a,b,z);
       last={method,x,y,a,b,z,countries:st.ctys.slice(),dataset:st.meta.id,source:st.meta.name,result:r,scope:'respuestas válidas, no causal',referenceR:code,design:{df:d.df,weights:'anweight',lonelyPSU:'fail',variance:'Taylor'},exploratory:true};
       out.innerHTML=h+'<p><b>Base válida:</b> '+f(r.n,0)+' de '+f(d.n,0)+' · gl de diseño '+d.df+' · '+esc(A.ctyLabel())+'.</p><p class="hint">Inferencia de muestra compleja con pesos fijos. Ronda y tabla seleccionadas; no se generaliza a no participantes. Revise las bases, comparabilidad y multiplicidad antes de citar.</p><details><summary>Referencia R (reproducibilidad)</summary><pre class="code">'+esc(code)+'</pre></details>';

@@ -20,6 +20,18 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#survey2').isHidden());
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
+    // D3: el módulo avanzado muestra el estado de fiabilidad y la familia Holm con el contrato único
+    await page.locator('#mtabs button[data-i="10"]').click();
+    await page.waitForSelector('#sv2-method');
+    await page.selectOption('#sv2-method','groups');
+    await page.selectOption('#sv2-x','estudios');
+    await page.selectOption('#sv2-y','stflife');
+    await page.click('#sv2-run');
+    await page.waitForFunction(()=>/Fiabilidad:/.test(document.querySelector('#sv2-result').textContent));
+    const av=await page.locator('#sv2-result').innerText();
+    assert(/Familia de \d+ comparaciones \(Holm\)/.test(av),'familia Holm en el módulo avanzado');
+    await page.locator('#mtabs button[data-i="0"]').click();
+    await page.waitForFunction(()=>document.querySelector('#headline:not([hidden])'));
     // selectores de elección única: mismo desplegable que «marque los países», con radio y cierre al elegir
     assert.equal(await page.locator('#asCase + details.ssel').count(),1);
     assert.equal(await page.locator('#ds + details.ssel .ms-list label').count(),0);
