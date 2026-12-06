@@ -295,6 +295,12 @@ h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
 .headline .big small{font-size:.32em;letter-spacing:.04em;opacity:.8;margin-left:10px}
 .headline p{margin:6px 0 0;font-size:15px;line-height:1.5;max-width:880px}
 .headline p.ctl-line{font-size:13px;line-height:1.45;border-top:var(--rule-fold) solid rgba(245,240,230,.28);padding-top:var(--sp-fold);margin-top:var(--sp-fold)}.headline p.ctl-line b{color:#ff8a98;font-weight:800;letter-spacing:.03em;text-transform:uppercase;font-size:10px;display:block;margin-bottom:2px}
+.headline ul.hl-items{list-style:none;margin:var(--sp-fold) 0 0;padding:0;max-width:880px}
+.headline .hl-items li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline;border-top:var(--rule-fold) solid rgba(245,240,230,.28);padding:6px 0;font-size:13px;line-height:1.35}
+.headline .hl-items li b{font-weight:700}.headline .hl-items li.ns b{font-weight:600;opacity:.8}
+.headline .hl-items .v{font:400 22px/1 'Bebas Neue',sans-serif;letter-spacing:.02em;text-align:right}.headline .hl-items li.ns .v{opacity:.65}
+.headline .hl-items small{grid-column:1/-1;font-size:11px;opacity:.72}.headline .hl-items li.sig small{opacity:.9}
+.headline .hl-items li.more{display:block;font-size:11px;opacity:.7}
 .headline p.fine{font-size:12px;opacity:.72;line-height:1.45}
 .headline .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .headline .chips span{font:700 10.5px 'Inter',sans-serif;letter-spacing:.04em;border:1px solid rgba(245,240,232,.4);padding:3px 8px}

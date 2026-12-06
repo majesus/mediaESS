@@ -246,7 +246,7 @@
   EXT.defaults.reg = function () {
     var Y = regY().map(function (c) { return c.k; }), y = Y.indexOf('imwbcnt') >= 0 ? 'imwbcnt' : Y[0], xs = ['sexo', 'edad', 'estudios', 'ingresos'].filter(function (k) { return colOf(k) && !colOf(k).hidden && k !== y; });
     if (!xs.length) xs = st.ds.cols.filter(function (c) { return !c.hidden && c.k !== y && c.k !== 'cntry' && c.nuniq >= 2; }).slice(0, 3).map(function (c) { return c.k; });
-    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: A.hasDesign(), view: 'effect', focal: '', form: 'lin', knots: '', mod: '' };
+    return { y: y, model: bestModel(colOf(y)), lv: '', xs: xs, refs: {}, std: true, fe: false, design: A.hasDesign(), view: 'effect', focal: '*', form: 'lin', knots: '', mod: '' };
   };
   EXT.controls.reg = function (s) {
     var Y = regY(), cy = colOf(s.y), P = st.ds.cols.filter(function (c) { return !c.hidden && c.nuniq >= 2 && c.k !== 'cntry' && (c.type === 'cat' ? c.nuniq <= 30 : true); }), h = '';
@@ -264,17 +264,18 @@
     var xsOk = (s.xs || []).map(colOf).filter(function (c) { return c && c.k !== s.y; });
     if (xsOk.length) {
       var selH = function (key, label, opts, cur) { return '<div class="ctl"><span>' + label + '</span><select data-k="' + key + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>'; };
-      var fk = s.focal && xsOk.some(function (c) { return c.k === s.focal; }) ? s.focal : (xsOk.filter(function (c) { return c.type === 'num'; })[0] || xsOk[0]).k, fc = colOf(fk), fm = fc.type === 'num' ? (s.form || 'lin') : 'lin';
+      var all = s.focal === '*', fk = all ? '*' : s.focal && xsOk.some(function (c) { return c.k === s.focal; }) ? s.focal : (xsOk.filter(function (c) { return c.type === 'num'; })[0] || xsOk[0]).k, fc = all ? null : colOf(fk), fm = fc && fc.type === 'num' ? (s.form || 'lin') : 'lin';
       h += '<b class="post-h" style="margin-top:2px">Gráfico y forma de la relación</b>';
-      h += selH('view', 'Gráfico', [['effect', 'Efectos: curva ajustada con banda IC 95 %'], ['forest', 'Coeficientes (diagrama de bosque)']], s.view === 'forest' ? 'forest' : 'effect');
-      h += selH('focal', 'Predictor focal (eje X)', xsOk.map(function (c) { return [c.k, c.l]; }), fk);
-      if (fc.type === 'num') {
+      h += selH('focal', 'Predictor focal (eje X)', [['*', '— ninguno: todos los predictores —']].concat(xsOk.map(function (c) { return [c.k, c.l]; })), fk);
+      if (all) h += '<p class="hint">Sin predictor focal, la tarjeta resume cada predictor (efecto, IC 95 % y p) y el gráfico es el diagrama de coeficientes con todos ellos' + (s.std ? ', en unidades de DE para que sean comparables' : '; sin tipificar, los coeficientes están en unidades distintas y no son comparables entre sí') + '.</p>';
+      else h += selH('view', 'Gráfico', [['effect', 'Efectos: curva ajustada con banda IC 95 %'], ['forest', 'Coeficientes (diagrama de bosque)']], s.view === 'forest' ? 'forest' : 'effect');
+      if (fc && fc.type === 'num') {
         h += selH('form', 'Forma de la relación', [['lin', 'Lineal'], ['poly2', 'Polinomio de grado 2 (cuadrática)'], ['poly3', 'Polinomio de grado 3 (cúbica)'], ['lspline', 'Recta segmentada (spline lineal)'], ['rcs', 'Spline cúbico restringido (flexible)']], fm);
         if (fm === 'lspline') h += selH('knots', 'Puntos de corte', [['1', '1 (mediana)'], ['2', '2 (terciles)'], ['3', '3 (cuartiles)']], ['1', '2', '3'].indexOf(String(s.knots)) >= 0 ? s.knots : '1');
         if (fm === 'rcs') h += selH('knots', 'Nudos del spline', [['3', '3 (poco flexible)'], ['4', '4 (recomendado)'], ['5', '5 (muy flexible)']], ['3', '4', '5'].indexOf(String(s.knots)) >= 0 ? s.knots : '4');
       }
-      h += selH('mod', 'Interacción con (moderador)', [['', '— sin interacción —']].concat(xsOk.filter(function (c) { return c.k !== fk && (c.type === 'num' || c.nuniq <= 6); }).map(function (c) { return [c.k, c.l]; })), s.mod && s.mod !== fk && xsOk.some(function (c) { return c.k === s.mod; }) ? s.mod : '');
-      h += '<p class="hint">Las curvas se predicen con el resto de predictores en su media y la banda es el IC 95 % por el método delta. El contraste de no linealidad compara la curva con una recta (Wald sobre los términos curvos); el de interacción contrasta si el efecto del predictor focal difiere entre los grupos del moderador. Con interacción se dibuja una curva por grupo (−1 DE, media y +1 DE si el moderador es numérico).</p>';
+      if (!all) h += selH('mod', 'Interacción con (moderador)', [['', '— sin interacción —']].concat(xsOk.filter(function (c) { return c.k !== fk && (c.type === 'num' || c.nuniq <= 6); }).map(function (c) { return [c.k, c.l]; })), s.mod && s.mod !== fk && xsOk.some(function (c) { return c.k === s.mod; }) ? s.mod : '');
+      if (!all) h += '<p class="hint">Las curvas se predicen con el resto de predictores en su media y la banda es el IC 95 % por el método delta. El contraste de no linealidad compara la curva con una recta (Wald sobre los términos curvos); el de interacción contrasta si el efecto del predictor focal difiere entre los grupos del moderador. Con interacción se dibuja una curva por grupo (−1 DE, media y +1 DE si el moderador es numérico).</p>';
     }
     h += A.chk('std', 'Tipificar los predictores numéricos (coeficiente por +1 DE)', s.std);
     if (st.full && st.full.byK.cntry && st.ds.byK.cntry && A.factorOf(st.ds.byK.cntry).levels.length > 1) h += A.chk('fe', 'Efectos fijos de país (una indicadora por país)', s.fe);
@@ -287,7 +288,7 @@
     if (k === 'y') { s.xs = s.xs.filter(function (x) { return x !== v && !A.overlap(x, v); }); s.lv = ''; if (modelOk(colOf(v), s.model)) s.model = bestModel(colOf(v)); }
     if (k === 'model' && v === 'ord') s.design = false;
     if (k === 'form') s.knots = '';
-    if (k === 'focal' && s.mod === v) s.mod = '';
+    if (k === 'focal' && (s.mod === v || v === '*')) s.mod = '';
   };
 
   function niceTicksLog(lo, hi) { var out = [], c = [.05, .1, .2, .25, .33, .5, .67, 1, 1.5, 2, 3, 4, 5, 8, 10, 20]; c.forEach(function (v) { if (v >= lo && v <= hi) out.push(v); }); if (out.length < 3) { out = [lo, 1, hi]; } return out; }
@@ -372,8 +373,8 @@
     // matriz de diseño
     var names = [], cols = [], xinfo = [], refs = [], groups = [], roles = []; s.refs = s.refs || {};
     // forma funcional del predictor focal y moderador de la interacción (ambos opcionales)
-    var focal = s.focal && xs.indexOf(s.focal) >= 0 ? s.focal : (xs.filter(function (k) { return colOf(k).type === 'num'; })[0] || xs[0] || null); s.focal = focal || '';
-    var form = s.form || 'lin', modK = s.mod && s.mod !== focal && xs.indexOf(s.mod) >= 0 ? s.mod : null; if (!modK) s.mod = '';
+    var allMode = s.focal === '*', focal = allMode ? null : s.focal && xs.indexOf(s.focal) >= 0 ? s.focal : (xs.filter(function (k) { return colOf(k).type === 'num'; })[0] || xs[0] || null); s.focal = allMode ? '*' : focal || '';
+    var form = s.form || 'lin', modK = !allMode && s.mod && s.mod !== focal && xs.indexOf(s.mod) >= 0 ? s.mod : null; if (!modK) s.mod = '';
     var wIdx = design ? idx.map(function (i) { return Wt[i]; }) : null;
     var F = { k: null, c: null, num: false, fb: null, fnames: [], pos: [], levels: null, present: null, ref: null, label: '' }, M = { k: null, c: null, num: false, mb: null, mnames: [], pos: [], levels: null, present: null, ref: null, m: 0, sd: 1 };
     function colMean(vals) { var a = 0, ws = 0; vals.forEach(function (v, q) { var w = wIdx ? wIdx[q] : 1; a += w * v; ws += w; }); return a / ws; }
@@ -555,8 +556,28 @@
     if (testTxt) o.ficha.push(['Contrastes de forma', testTxt]);
     o.ficha.push(['Contraste por variable', 'Wald conjunto ' + (isFinite(res.df) && s.model !== 'ord' ? 'F (gl del ' + (design ? 'diseño' : 'modelo') + ')' : 'χ²') + '; no depende de la referencia'], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]);
     o.key = [o.verdict, sizeTxt].concat(E && testTxt ? [testTxt.charAt(0).toUpperCase() + testTxt.slice(1)] : [], E && effSent.length ? [effSent.join('; ')] : [], E ? [] : sentences.slice(0, 2));
-    o.editorial={model:s.model,focal:F.label||'',form:form,moderator:modK?M.label:'',predictors:xs.map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),controls:xs.filter(k=>k!==F.k).map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),contrasts:editorialContrasts,focalTest:joint.find(j=>j.k===F.k)?.w||null};
+    o.editorial={design:design,model:s.model,focal:F.label||'',form:form,moderator:modK?M.label:'',predictors:xs.map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),controls:xs.filter(k=>k!==F.k).map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),contrasts:editorialContrasts,focalTest:joint.find(j=>j.k===F.k)?.w||null};
+    // Sin predictor focal: un resumen conciso por predictor (efecto, IC y p) para la tarjeta y los textos
+    var allItems = [];
+    if (!F.k) {
+      var byK = {}; terms.forEach(function (t) { if (t.info && t.info.k) (byK[t.info.k] = byK[t.info.k] || []).push(t); });
+      groups.forEach(function (g) {
+        if (!byK[g.k]) return;
+        var ts = byK[g.k], c0 = colOf(g.k), multi = ts.length > 1, jw = joint.filter(function (j) { return j.k === g.k; })[0],
+          t = ts.slice().sort(function (a, b) { return Math.abs(b.b / b.se) - Math.abs(a.b / a.se); })[0], pv = multi && jw && !jw.w.error ? jw.w.p : t.p;
+        allItems.push({ k: g.k, label: c0.l, name: c0.l + (c0.type === 'num' ? (s.std ? ' (+1 DE)' : ' (por unidad)') : (multi ? ' · mayor contraste: «' : ': «') + t.info.lv + '» frente a «' + g.ref + '»'),
+          est: expo ? '×' + f(t.est, 2) : (t.b >= 0 ? '+' : '−') + f(Math.abs(t.b), 2), ci: (f(t.lo, 2) + ' a ' + f(t.hi, 2)).replace(/-/g, '−'), p: pTxt(pv) + (multi ? ' (conjunto)' : ''), sig: pv < .05, dir: t.b >= 0 ? 1 : -1, multi: multi, t: Math.abs(t.b / t.se) });
+      });
+      allItems.sort(function (a, b) { return b.t - a.t; });
+      if (!s.std && allItems.some(function (it) { return colOf(it.k).type === 'num'; })) o.read += ' Los coeficientes de predictores numéricos están en unidades distintas: tipifique para compararlos.';
+    }
     o.head={big:s.model==='lm'?f(res.r2adj*100,1)+' %':o.stats[0][1],small:s.model==='lm'?'R² ajustado · ajuste descriptivo del modelo':o.stats[0][0],body:gp<.05?'El modelo presenta evidencia global; eso no implica que todos los predictores sean relevantes.':'Evidencia global insuficiente.',fine:(effSent.length?effSent.join('; ')+'. ':'')+'Asociaciones ajustadas, no causales; el ajuste no acredita capacidad predictiva fuera de la muestra.',chips:['Casos completos: '+f(nU/n0*100,1)+' %']};
+    if (allItems.length) {
+      var nSig = allItems.filter(function (it) { return it.sig; }).length;
+      o.head.body = nSig + ' de ' + allItems.length + ' predictores muestran una asociación estadísticamente clara con «' + cy.l + '» tras ajustar por los demás (p < 0,05, sin corregir por multiplicidad).';
+      o.head.items = allItems.slice(0, 8); o.head.more = Math.max(0, allItems.length - 8);
+      o.editorial.items = allItems.map(function (it) { return { label: it.label, name: it.name, est: it.est, ci: it.ci, p: it.p, sig: it.sig, dir: it.dir }; });
+    }
     o.vars = [s.y].concat(xs);
     // código R
     var fx = [], fxLin = [], fxNoInt = [], pre = '', rnum = function (t) { return String(+t.toFixed(6)); };
