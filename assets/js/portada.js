@@ -129,9 +129,15 @@
   }
   function trunc(t, n) { t = plain(t); if (t.length <= n) return t; var c = t.slice(0, n - 1), i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c) + '…'; }
   // Contexto editorial común a la tarjeta, al modal «Cómo contarlo» y al pie de la imagen descargable.
+  // Variables con universo propio más estrecho que el general (p. ej. minutos de Internet: solo personas usuarias).
+  function varUniverseNotes() {
+    var s = st.sel || {}, ks = [s.y, s.x, s.v, s.z, s.a].concat(s.xs || []).concat(s.ys || []), seen = {}, out = [];
+    ks.forEach(function (k) { var c = k && st.ds && st.ds.byK[k]; if (c && c.universe && !seen[k]) { seen[k] = 1; out.push('«' + c.l + '»: ' + c.universe + '.'); } });
+    return out.length ? ' ' + out.join(' ') : '';
+  }
   function universeFor(o) {
     var names = st.full && st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';
-    return st.meta.ess ? 'Personas de 15 o más años residentes en hogares privados ' + (names ? 'de ' + names : 'de los países de la ESS') + ' · ESS11 (2023–24).' + (o.exploratory ? ' Población objetivo; el análisis solo describe la muestra.' : (o.dsg ? ' Inferencia para esa población con la ponderación y el diseño muestral del ESS, sobre respuestas válidas.' : ' Estimación sobre respuestas válidas; no es un recuento poblacional.')) : 'Archivo importado: universo no documentado; no extrapolar las cifras.';
+    return st.meta.ess ? 'Personas de 15 o más años residentes en hogares privados ' + (names ? 'de ' + names : 'de los países de la ESS') + ' · ESS11 (2023–24).' + (o.exploratory ? ' Población objetivo; el análisis solo describe la muestra.' : (o.dsg ? ' Inferencia para esa población con la ponderación y el diseño muestral del ESS, sobre respuestas válidas.' : ' Estimación sobre respuestas válidas; no es un recuento poblacional.')) + varUniverseNotes() : 'Archivo importado: universo no documentado; no extrapolar las cifras.';
   }
   function ctxFor(o) {
     var s = st.sel, label = function (k) { return st.ds.byK[k] ? st.ds.byK[k].l : ''; }, names = st.full && st.full.byK.cntry ? st.ctys.map(A.CNAME).join(', ') : '';

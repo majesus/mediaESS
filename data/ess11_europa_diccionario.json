@@ -258,8 +258,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ],
    "rule": "Media bruta de 7 − x sobre los ítems válidos; exige al menos 3 de 6 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio",
    "na_codes": "66, 77, 88, 99"
@@ -279,8 +279,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ],
    "rule": "Media bruta de 7 − x sobre los ítems válidos; exige al menos 2 de 4 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio",
    "na_codes": "66, 77, 88, 99"
@@ -300,8 +300,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ],
    "rule": "Media bruta de 7 − x sobre los ítems válidos; exige al menos 3 de 6 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio",
    "na_codes": "66, 77, 88, 99"
@@ -321,8 +321,8 @@
    ],
    "cutLabels": [
     "Baja (< 3,5)",
-    "Media (3,5-4,5)",
-    "Alta (> 4,5)"
+    "Media (3,5 a menos de 4,5)",
+    "Alta (4,5 o más)"
    ],
    "rule": "Media bruta de 7 − x sobre los ítems válidos; exige al menos 3 de 5 ítems válidos (regla: la mitad o más, redondeando hacia arriba); 2 decimales. Hedonismo en apertura al cambio",
    "na_codes": "66, 77, 88, 99"
@@ -821,6 +821,7 @@
     "2 a 5 h",
     "5 h o más"
    ],
+   "universe": "solo personas usuarias de Internet (quienes no lo usan quedan fuera del cálculo)",
    "unit": "min",
    "rule": "Copia; 6666 = no usa Internet → vacío",
    "na_codes": "6666, 7777, 8888, 9999"

@@ -72,7 +72,7 @@
     return (lo + hi) / 2;
   }
   /** P(F > f) */
-  function pF(F, d1, d2) { return !(F > 0) ? 1 : ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2); }
+  function pF(F, d1, d2) { if (!(d1 > 0) || !(d2 > 0) || !(F === F)) return NaN; /* dominio inválido: no estimable, nunca p = 1 */ return F <= 0 ? 1 : ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2); }
   /** P(X² > x) */
   function pChi(x, k) { return gammq(k / 2, x / 2); }
   /** cuantil de la beta (bisección), para el IC de Clopper-Pearson */
