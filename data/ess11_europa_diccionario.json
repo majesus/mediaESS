@@ -655,6 +655,7 @@
     "Algo (3)",
     "Mucha (4-5)"
    ],
+   "universe": "solo quienes creen que el clima está cambiando (quienes responden que no cambia son «no aplicable» en el ESS y quedan fuera del cálculo)",
    "rule": "Copia",
    "na_codes": "6 (no aplicable), 7, 8, 9"
   },
@@ -678,6 +679,7 @@
     "Medio (4-6)",
     "Alto (7-10)"
    ],
+   "universe": "solo quienes creen que el clima está cambiando (quienes responden que no cambia son «no aplicable» en el ESS y quedan fuera del cálculo)",
    "rule": "Copia",
    "na_codes": "66, 77, 88, 99"
   },
@@ -874,7 +876,7 @@
     "2 a 5 h",
     "5 h o más"
    ],
-   "universe": "solo personas usuarias de Internet (quienes no lo usan quedan fuera del cálculo)",
+   "universe": "solo quienes usan Internet a diario o la mayoría de los días (el resto es «no aplicable» en el ESS y queda fuera del cálculo)",
    "unit": "min",
    "rule": "Copia; 6666 = no usa Internet → vacío",
    "na_codes": "6666, 7777, 8888, 9999"
