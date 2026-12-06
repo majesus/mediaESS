@@ -116,6 +116,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.locator('#mtabs button[data-i="9"]').click();
     await page.waitForSelector('#headline');
     assert((await page.locator('#headline .universe').textContent()).includes('España'));
+    // regresión múltiple sin predictor focal (por defecto): la tarjeta recorre cada predictor y el gráfico es el diagrama de coeficientes
+    await page.waitForSelector('#headline .hl-items li');
+    assert.equal(await page.locator('#headline .hl-items li').count(),await page.evaluate(()=>window.__ess.st.sel.xs.length));
+    assert.equal(await page.locator('select[data-k="focal"]').inputValue(),'*');
+    assert((await page.locator('#svg').innerHTML()).includes('sin efecto = 0'));
+    // con predictor focal vuelve el contraste entre percentiles
+    await page.selectOption('select[data-k="focal"]','edad');
+    await page.waitForFunction(()=>!document.querySelector('#headline .hl-items'));
     assert((await page.locator('#headline').textContent()).includes('compatible con ausencia de diferencia'));
     assert(!((await page.locator('#headline').textContent()).includes('disminuye')));
     assert.equal(await page.locator('.descriptives .descriptive-variable').count(),5);

@@ -38,3 +38,11 @@ r=C.advanced('ordinal',cases.ordinal,ctx);assert.doesNotMatch(r[2].text,/OR por 
 r=C.pvq([{round:11,edition:'4.2',country:'ES',n:10,eligible:12,design:false,values:[{label:'Autodirección',m:.5,lo:null,hi:null}]}],{...ctx,name:k=>k},true);verify(r);assert.match(r[1].text,/No ha sido posible calcular la incertidumbre/);assert.match(r[2].text,/mayor estimación puntual/);
 verify(C.main({test:'Método.',n:2,stats:[],noP:true,exploratory:true},{mode:'auto',ess:true,scope:'Ámbito.',source:'Fuente: ESS11.',y:'Variable'}));
 console.log('Cómo contarlo: inferencia, alcance y redacción de los módulos comprobados.');
+
+// Regresión sin predictor focal: titular, texto divulgativo y académico recorren todos los predictores.
+{const ra={test:'Regresión lineal (MCO)',n:1511,p:.0001,stats:[['R² ajustado','0,036']],editorial:{design:false,model:'lm',focal:'',form:'lin',controls:['Edad','Sexo'],predictors:['Edad','Sexo'],contrasts:[],focalTest:null,items:[{label:'Edad',name:'Edad (+1 DE)',est:'−0,06',ci:'−0,18 a 0,05',p:'p = 0,267',sig:false,dir:-1},{label:'Estudios',name:'Estudios: «Superiores» frente a «Básicos»',est:'+0,97',ci:'0,67 a 1,28',p:'p < 0,001',sig:true,dir:1}]}};
+const rr=C.main(ra,c);verify(rr);assert.match(rr[0].text,/se asocia con «Estudios»/);assert.match(rr[0].text,/no se aprecia asociación clara con «Edad»/);
+assert.match(rr[1].text,/se aprecia asociación con «Estudios»; no se aprecia con «Edad»/);assert.match(rr[1].text,/sin ajuste por diseño/);
+assert.match(rr[2].text,/Edad \(\+1 DE\): −0,06 \(IC 95 % −0,18 a 0,05; p = 0,267\)/);assert.match(rr[2].text,/Estudios: «Superiores» frente a «Básicos»: \+0,97/);
+ra.editorial.design=true;assert.match(C.main(ra,c)[1].text,/diseño muestral del ESS/);
+ra.editorial.items[1].sig=false;assert.match(C.main(ra,c)[0].text,/ningún predictor muestra una asociación estadística clara/);}
