@@ -41,7 +41,7 @@ console.log('Auditoría: casos límite comprobados.');
   const t = ml(3, 0, 5, 200), z = S.diffIndep({ m: 3, se: 1 }, { m: 0, se: 1 });
   assert(t.p > z.p, 'H06: t con pocos gl es más conservador que z');
   const w = S.waldEqual([1, 2, 3], [1, 1, 1], [10, 10, 10]);
-  assert(w.kind === 'F' && w.ddf === 30 && w.p > S.waldEqual([1, 2, 3], [1, 1, 1]).p, 'H06: Wald F con gl de diseño');
+  assert(w.kind === 'F' && Math.abs(w.ddf - 20) < 1e-9 && w.p > S.waldEqual([1, 2, 3], [1, 1, 1]).p, 'H06: F de Welch con gl de diseño (K = 3, gl = 10 → gl del denominador 20)');
   // diseño sintético: 2 estratos × 2 PSU; dominio constante no aborta las demás filas (H21) y señala base escasa (H07)
   const n = 40, w2 = Array(n).fill(1), h = Array.from({ length: n }, (_, i) => i < 20 ? 'a' : 'b'), p2 = Array.from({ length: n }, (_, i) => String(i % 2)), c = Array(n).fill('X');
   const d = S2.design(w2, h, p2, c);
