@@ -192,7 +192,7 @@
     var step = Math.max(1, Math.floor(n / 1500)); for (i = 0; i < n; i += step) rows.push({ x: pc.scores[i][0], y: pc.scores[i][1], c: lab[i], label: isC ? codes[i] : '' });
     var cents = isC ? [] : ids.filter(function (id) { return id >= 0; }).map(function (id) { var a = 0, b = 0, m = 0; lab.forEach(function (l, j) { if (l === id) { a += pc.scores[j][0]; b += pc.scores[j][1]; m++; } }); return { x: a / m, y: b / m, c: id }; });
     var load = vars.map(function (k, j) { return { k: k, x: pc.loadings[0][j] * Math.sqrt(pc.eigen[0]), y: pc.loadings[1][j] * Math.sqrt(pc.eigen[1]) }; });
-    A.setH(380);
+    A.setH(380); A.setK('cluster');
     o.svg = chartCluster(rows, groups.map(function (g) { return { k: g.k, t: (g.k < 0 ? 'Ruido' : 'Grupo ' + (g.k + 1)) + ' (' + g.n + ')' }; }), ['CP1 ' + f(ex[0] * 100, 0) + ' %', 'CP2 ' + f(ex[1] * 100, 0) + ' %'], load, { labels: isC, centers: cents });
     o.cap = (isC ? 'Países' : 'Personas') + ' agrupados por ' + vars.length + ' variables · ' + algoName + ' · k = ' + K; o.n = n;
     o.test = 'Clusterización · ' + algoName; o.why = (isC ? 'Unidad: países (medias ponderadas)' : 'Unidad: personas') + ' · variables tipificadas · ' + vars.length + ' variables';
@@ -545,7 +545,7 @@
     var forestC = chartForest(forestTerms, expo, expo ? (s.model === 'logit' ? 'Razón de odds (OR) e IC 95 % · escala logarítmica' : s.model === 'ord' ? 'OR acumulada e IC 95 % · escala logarítmica' : 'Razón de tasas (IRR) e IC 95 % · escala logarítmica') : 'Coeficiente e IC 95 % (unidades de Y' + (s.std ? ' por +1 DE de cada predictor numérico' : '') + ')');
     var chart = E ? chartEffect(E) : forestC;
     // gráficos clave adicionales (pantalla principal) y diagnósticos (modal «Más gráficos»)
-    o.charts2 = E ? [{ title: 'Coeficientes del modelo (IC 95 %)' + (useFE ? ' · sin los efectos fijos de país' : ''), svg: forestC.svg, h: forestC.h }] : [];
+    o.charts2 = E ? [{ kind: 'forest', title: 'Coeficientes del modelo (IC 95 %)' + (useFE ? ' · sin los efectos fijos de país' : ''), svg: forestC.svg, h: forestC.h }] : [];
     o.extra = [];
     if (s.model !== 'ord') {
       var fit0 = X1.map(function (r) { var eta = 0; for (var jj = 0; jj < r.length; jj++) eta += r[jj] * bAll[jj]; return s.model === 'lm' ? eta : s.model === 'logit' ? 1 / (1 + Math.exp(-eta)) : Math.exp(eta); }), wv0 = wIdx || null, dn = design ? 'Con diseño muestral, los puntos se muestran sin ponderar y las medias por tramos, ponderadas.' : '';
@@ -561,7 +561,7 @@
       o.extra.push({ title: s.model === 'logit' ? 'Calibración del modelo' : 'Observado frente a previsto', note: 'Cada círculo es un décimo de los casos ordenados por su valor previsto; deben quedar sobre la diagonal discontinua. ' + (s.model === 'logit' ? 'Es una comprobación sobre la muestra de ajuste, no una validación externa. ' : '') + dn, svg: c3.svg, h: c3.h });
     }
     if (E) o.eff = { focal: F.k, form: form, knots: F.knots || null, groups: grp, curves: chart.curves, levels: E.levels, n: idx.length, joint: joint.map(function (j) { return { name: j.name, k: j.k, tag: j.tag, w: j.w }; }) };
-    A.setH(chart.h); o.svg = chart.svg; o.n = nU; o.cap = cy.l + ' · ' + kind.split(' (')[0].toLowerCase() + ' · ' + xs.length + ' predictores';
+    A.setH(chart.h); A.setK(E ? 'effect' : 'forest'); o.svg = chart.svg; o.n = nU; o.cap = cy.l + ' · ' + kind.split(' (')[0].toLowerCase() + ' · ' + xs.length + ' predictores';
     o.test = kind; o.why = 'Y «' + cy.l + '» · ' + xs.length + ' predictores · ' + f(nU, 0) + ' casos completos de ' + f(n0, 0);
     o.p = gp;
     if (s.model === 'lm') o.stats = [['R² ajustado', f(res.r2adj, 3)], ['σ residual', f(res.sigma, 2)], ['R²', f(res.r2, 3)]];

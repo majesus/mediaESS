@@ -418,3 +418,18 @@ h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
 }
 .subchart.in-modal svg{max-width:720px}
 @media(max-width:560px){.subchart.in-modal svg{max-width:100%}}
+
+/* gráfico ampliado: figura y lectura del tipo de gráfico */
+svg.zoomable{cursor:zoom-in}
+svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.zoom-hint{margin:6px 0 0;font-size:11px}
+.zoom-fig{margin:0}
+.zoom-fig svg{display:block;width:100%;max-width:980px;height:auto;margin:0 auto;background:#fff;border:1px solid var(--border)}
+.zoom-fig figcaption{font:700 11px 'Inter',sans-serif;color:var(--dark);margin-top:6px;opacity:.8}
+.zoom-info{margin-top:var(--sp-sub);border-top:var(--rule-sub) solid var(--dark);padding-top:var(--sp-pad)}
+.zoom-type{margin:0 0 var(--sp-fold);display:flex;flex-direction:column;gap:2px}
+.zoom-type span{font:800 9px 'Inter',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.zoom-type b{font:700 15px/1.25 'Inter',sans-serif;color:var(--dark)}
+.zoom-info section{border-top:var(--rule-fold) solid var(--border);padding:var(--sp-fold) 0}
+.zoom-info h4{margin:0 0 3px;font:800 10px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dark)}
+.zoom-info section p{margin:0;font-size:13px;line-height:1.5}

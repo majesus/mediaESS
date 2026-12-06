@@ -121,6 +121,13 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('#headline .hl-items li').count(),await page.evaluate(()=>window.__ess.st.sel.xs.length));
     assert.equal(await page.locator('select[data-k="focal"]').inputValue(),'*');
     assert((await page.locator('#svg').innerHTML()).includes('sin efecto = 0'));
+    // gráfico ampliado: el clic abre el modal con el tipo de gráfico y su lectura
+    await page.locator('#svg').click({position:{x:40,y:40}});
+    await page.waitForSelector('#bmodal.open .zoom-fig svg');
+    assert.match(await page.locator('#bmodal .zoom-type').innerText(),/Diagrama de bosque/);
+    assert.match(await page.locator('#bmodal .zoom-info').innerText(),/Qué muestra[\s\S]*Cómo leerlo[\s\S]*Cautelas/i);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('#bmodal.open'));
     // con predictor focal vuelve el contraste entre percentiles
     await page.selectOption('select[data-k="focal"]','edad');
     await page.waitForFunction(()=>!document.querySelector('#headline .hl-items'));
