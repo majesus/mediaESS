@@ -69,6 +69,7 @@ jobs:
           node tests/r-crosscheck.js
           node tests/r-crosscheck2.js
           node tests/r-crosscheck3.js
+          node tests/r-crosscheck4.js
 
   deploy:
     if: github.event_name != 'pull_request'

@@ -19,4 +19,10 @@ Tolerancias: 1e-8 en estimaciones y errores típicos, 1e-6 en p de Wald; los par
 
 Resultado: las cuatro familias coinciden con R a las tolerancias indicadas; la verificación no reveló discrepancias en el motor. La consola expone ahora `o.raw` (cifras sin formatear) en correlación, χ² y dos factores con diseño para poder comprobarlas sin parsear texto.
 
-Fuera de la verificación: binomial, t de dos grupos, correlación sin diseño, módulos avanzados distintos de «grupos» y «tendencia» (cruce, correlación, brecha, ajustada, ordinal, validación y estabilidad).
+`tests/r-crosscheck4.js` (contrastes clásicos sin diseño; el código R exportado es base R):
+- Binomial exacta con `binom.test`, bilateral y unilaterales (`greater`, `less`): éxitos, n, proporción, p exacto e IC de Clopper-Pearson.
+- t de dos grupos con `t.test`, Welch y varianzas iguales, y una segunda variable con dos países: medias de grupo, t, gl, p e IC de la diferencia (media del primer nivel menos media del segundo, como R).
+- Correlación de Pearson con `cor.test` en dos pares de variables: r, t, gl, p, IC de Fisher, y la recta de mínimos cuadrados (`lm`).
+- La consola expone `o.rawClassic` (cifras del contraste clásico sin formatear) en estas tres pruebas; el cruce desactiva el diseño solo en la prueba para que el R exportado sea el clásico. Coinciden 53 valores con tolerancias 1e-8 a 1e-7 y 1e-12 en los recuentos; no hubo discrepancias en el motor.
+
+Fuera de la verificación: módulos avanzados distintos de «grupos» y «tendencia» (cruce, correlación, brecha, ajustada, ordinal, validación y estabilidad); sus cálculos tienen pruebas unitarias propias, pero no cruce con R.

@@ -739,6 +739,7 @@
     fv.codes.forEach(function (c) { if (c !== null) { n++; if (c === li) x++; } });
     var b = S.binomTest(x, n, s.p0, s.alt), eff = S.magnitude(b.h, [.2, .5, .8]), o = { tree: 'bin', n: n };
     o.test = 'Prueba binomial exacta'; o.why = '1 proporción · frente a un valor de referencia'; o.p = b.p;
+    o.rawClassic = { x: x, n: n, est: b.est, lo: b.ci[0], hi: b.ci[1], p: b.p };   // cifras del contraste clásico sin formatear (verificación con R)
     o.editorialClassic={kind:'bin',y:cv.l,level:s.lv,reference:s.p0,alternative:s.alt,estimate:b.est,ci:b.ci};
     o.stats = [['éxitos / n', f(x, 0) + ' / ' + f(n, 0)], ['proporción', f(b.est * 100, 1) + ' %'], ['IC 95 %', f(b.ci[0] * 100, 1) + '–' + f(b.ci[1] * 100, 1) + ' %']];
     o.svg = chartBinom(n, s.p0, x, s.alt); o.cap = cv.l + ' = «' + s.lv + '» frente a p₀ = ' + f(s.p0 * 100, 1) + ' %';
@@ -776,6 +777,7 @@
     if (gs[0].length < 2 || gs[1].length < 2) return err('Cada grupo necesita al menos dos observaciones.');
     var t = S.tTest(gs[0], gs[1], !s.welch), eff = S.magnitude(t.d, [.2, .5, .8]), o = { tree: 't', n: gs[0].length + gs[1].length };
     o.test = s.welch ? 't de Student (Welch)' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
+    o.rawClassic = { t: t.t, df: t.df, p: t.p, diff: t.diff, lo: t.ci[0], hi: t.ci[1], m1: t.g[0].m, m2: t.g[1].m };   // cifras del contraste clásico sin formatear (verificación con R)
     o.editorialClassic={kind:'t',y:cy.l,x:cx.l,groups:[{label:s.l1,mean:t.g[0].m},{label:s.l2,mean:t.g[1].m}],diff:t.diff,ci:t.ci,d:t.d};
     o.stats = [['t (gl ' + f(t.df, 1) + ')', f(t.t, 3)], ['d de Cohen', f(t.d, 2)], ['Δ medias', f(t.diff, 2)]];
     var gi = t.g.map(function (g) { var h = S.qt(.975, g.n - 1) * g.sd / Math.sqrt(g.n); return { n: g.n, m: g.m, ci: [g.m - h, g.m + h] }; });
@@ -916,6 +918,7 @@
     if (xs.length < 4) return err('Se necesitan al menos 4 pares completos.');
     var r = S.corTest(xs, ys), eff = S.magnitude(r.r, [.1, .3, .5]), o = { tree: 'cor', n: xs.length };
     o.test = 'Correlación r de Pearson'; o.why = 'X numérica · Y numérica'; o.p = r.p;
+    o.rawClassic = { r: r.r, t: r.t, df: r.df, p: r.p, lo: r.ci[0], hi: r.ci[1], b: r.b, a: r.a };   // cifras del contraste clásico sin formatear (verificación con R)
     o.editorialClassic={kind:'cor',x:cx.l,y:cy.l,r:r.r,ci:r.ci};
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
