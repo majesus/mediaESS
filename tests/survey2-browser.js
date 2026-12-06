@@ -13,7 +13,13 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       return r.fulfill({status:200,contentType:types[path.extname(p)]||'text/plain',body:fs.readFileSync(p)});
     });
     await page.goto('http://localhost/index.html');
-    await page.waitForFunction(()=>window.__ess?.st?.full && document.querySelector('#asCase')?.value==='0' && document.querySelector('#headline:not([hidden])'));
+    await page.waitForFunction(()=>window.__ess?.st?.full && document.querySelector('#asCase')?.value==='-1' && document.querySelector('#headline:not([hidden])'));
+    // análisis por defecto: ANOVA de la valoración de la inmigración por tramo de edad, con sexo como control e interacción
+    assert.deepEqual(await page.evaluate(()=>{const s=window.__ess.st;return [s.mode,s.tab,s.sel.y,s.sel.x,s.sel.z,!!s.sel.zi];}),['manual','anova','imwbcnt','edad_t','sexo',true]);
+    await page.locator('#mtabs button[data-i="0"]').click();
+    await page.waitForFunction(()=>window.__ess.st.mode==='auto'&&document.querySelector('#headline:not([hidden])'));
+    await page.evaluate(()=>window.__essCards.load(0));
+    await page.waitForFunction(()=>document.querySelector('#asCase')?.value==='0');
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'0');
     assert.equal(await page.evaluate(()=>window.__ess.st.mode),'auto');
     assert.equal(await page.locator('#mtabs button').count(),12);

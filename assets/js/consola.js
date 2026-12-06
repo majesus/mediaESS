@@ -12,7 +12,7 @@
       cty: { y: 'likrisk', lv: '', gx: '', ga: '', gb: '' },
       ctyPresets: [['Gusto por el riesgo', 'likrisk'], ['Fuma (%)', 'fuma', 'Sí'], ['Brecha por sexo · riesgo', 'likrisk', '', 'sexo', 'Mujer', 'Hombre'], ['Minutos en Internet', 'netustm'], ['Inmigración', 'imwbcnt'], ['Brecha 15-29 vs 60-74 · diversión', 'i_fun', '', 'edad_t', '15-29', '60-74']],
       presets: [['Edad × diversión','edad_t','i_fun','num'],['Sexo × riesgo','sexo','likrisk','num'],['Edad × minutos en Internet','edad','netustm','num'],['Estudios × inmigración','estudios','imwbcnt','num'],['Edad × tradición (%)','edad_t','i_tra','cat'],['Sexo × fumar','sexo','fuma','cat']],
-      def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'i_fun', x: 'edad_t' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
+      def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'imwbcnt', x: 'edad_t', z: 'sexo' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
   var TABS = [
     { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
@@ -318,7 +318,7 @@
     else if (key() === 'anova') { s.y = pick(profList(N), d.y); s.x = pick(F, d.x); }
     else if (key() === 'two') { s.y = pick(profList(N), d.y); s.a = pick(F, d.a); s.b = d.b && st.ds.byK[d.b] ? d.b : other(F, s.a); s.inter = true; }
     else { s.x = pick(N, d.x); s.y = d.y && st.ds.byK[d.y] && !(st.ds.hasObs && st.ds.byK[d.y].obs) ? d.y : other(profList(N), s.x); }
-    s.z = ''; s.zi = true; s.zm = 'cat';
+    s.z = key() === 'anova' && d.z && st.ds.byK[d.z] && d.z !== s.x && d.z !== s.y ? d.z : ''; s.zi = true; s.zm = 'cat';
     st.sel = s;
   }
 
