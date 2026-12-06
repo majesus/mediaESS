@@ -808,7 +808,7 @@
     o.svg = chartMeans(labs, a.st, a.gm, 'Media y IC 95 % · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
     o.verdict = vdD(a.p, cx, cy, dirGrp(cy, labs[hi], true)); o.tree = 'anova'; o.eff = eff;
-    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Holm compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
+    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(eff, a.p, cx.l, cy.l);
     window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
     o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
       ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
@@ -829,7 +829,7 @@
       o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', sgD + ' / ' + mD]];
       o.svg = chartMeans(labs, stD, r.gm, 'Media ponderada e IC 95 % de diseño · eje ampliado al rango de las medias');
       o.verdict = vdD(r.p, cx, cy, dirGrp(cy, labs[hiD], true));
-      o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Holm compara cada par con α = 0,05 / ' + mD + '.' + planning(effD, r.p, cx.l, cy.l, true);
+      o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(effD, r.p, cx.l, cy.l, true);
       window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
       o.three = [['Evidencia', 'F de Wald(' + r.q + '; ' + f(r.df, 0) + ') = ' + f(r.F, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)) + '. Solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
         ['Tamaño', 'Las medias ponderadas van de ' + f(stD[loD].m, 2) + ' («' + labs[loD] + '») a ' + f(stD[hiD].m, 2) + ' («' + labs[hiD] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (η² ' + effD + ').'],
