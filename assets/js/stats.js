@@ -417,7 +417,7 @@
     var role=d.role||(/^(anweight|dweight|pspwght|pweight|psu|stratum|strata|survey_weight|peso_muestral|essround|edition|fieldwork|mode)$/.test(k)?k:null);
     if(id||declared==='id')return {measure:'id',type:'cat',hidden:true,role:role,locked:id};
     if(role)return {measure:'design',type:d.type==='cat'||!numeric&&d.type!=='num'?'cat':'num',hidden:true,role:role,locked:true};
-    if(d.type==='num')return {measure:d.unit?'quantitative':/^v_/.test(k)?'scale':'ordinal',type:'num',hidden:false,locked:true};
+    if(d.type==='num')return {measure:d.measure&&/^(quantitative|scale|ordinal)$/.test(d.measure)?d.measure:(d.unit?'quantitative':/^v_/.test(k)?'scale':'ordinal'),type:'num',hidden:false,locked:true};
     if(d.type==='cat')return {measure:/^(edad_t|estudios|ingresos)$/.test(k)?'ordinal':'nominal',type:'cat',hidden:false,locked:true};
     if(/^(cntry|country|pais)$/.test(k))return {measure:'nominal',type:'cat',hidden:false,locked:true};
     if(declared==='quantitative'&&numeric)return {measure:'quantitative',type:'num',hidden:false,locked:false};

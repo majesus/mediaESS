@@ -146,6 +146,10 @@
   function editorialRows(o) {
     if (!o || !window.MediaESSContarlo) return null;
     if (o.editorialRows === undefined) { try { o.editorialRows = window.MediaESSContarlo.main(o, ctxFor(o)); } catch (e) { o.editorialRows = null; } }
+    if (o.editorialRows && o.reliab && o.reliab.why.length && !o.editorialRows._rel) {
+      o.editorialRows._rel = true;
+      o.editorialRows.forEach(function (r) { if (/Qué no debe concluirse/i.test(r.label)) r.text += ' Fiabilidad: ' + o.reliab.label.toLowerCase() + ' (' + o.reliab.why.join('; ') + ').'; });
+    }
     return o.editorialRows;
   }
   A.editorialTitle = function (o) { var r = editorialRows(o); return r && r[0] ? r[0].text : ''; };
@@ -164,6 +168,7 @@
     if (ns) { chips.unshift(small + ': ' + big + ' (estimación puntual)'); big = 'No concluyente'; small = 'Evidencia insuficiente en el contraste global'; fine = (fine ? fine + ' ' : '') + 'No se demuestra ausencia de diferencia ni equivalencia.'; }
     if (o.exploratory) { chips.unshift(small + ': ' + big); big = 'Exploratorio'; small = 'Describe la muestra; no permite inferencia poblacional'; fine = 'No publicar como evidencia sobre la población.'; }
     chips.unshift('n = ' + f(o.n, 0));
+    if (o.reliab) { chips.push('Fiabilidad: ' + o.reliab.label.toLowerCase()); if (o.reliab.why.length) fine = (fine ? fine + ' ' : '') + 'Cautela: ' + o.reliab.why.join('; ') + '.'; }
     if (tested) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p));
     var title = A.editorialTitle(o);
     h.className = 'headline';

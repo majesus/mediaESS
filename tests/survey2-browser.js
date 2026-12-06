@@ -32,6 +32,8 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('#asCase + details.ssel').getAttribute('open'),null);
     await page.selectOption('#asCase','0');
     await page.waitForFunction(()=>document.querySelector('#asCase + details.ssel .ms-sum').textContent.includes('edad'));
+    // estado de fiabilidad de tres niveles en la tarjeta (ítem ordinal tratado como métrico → cautela)
+    assert(/Fiabilidad: interpretar con cautela/.test(await page.locator('#headline').innerText()));
     // tercera variable: el titular y los textos editoriales deben mencionar el control y la interacción
     await page.selectOption('select[data-k="z"]',{label:await page.evaluate(()=>[...document.querySelector('select[data-k="z"]').options].find(o=>/sexo/i.test(o.textContent)).textContent)});
     await page.waitForSelector('#headline .ctl-line');
