@@ -195,7 +195,7 @@
     build();
     if (!booted) {
       booted = true;
-      if (st.mode === 'auto' && list.length) load(0);
+      if (st.mode === 'auto' && list.length) { st.saved = {}; st.mode = 'manual'; st.tab = 'anova'; A.setDefaults(); A.renderAll(); loaded = null; snap = null; refresh(); }
       else refresh();
     } else refresh();
   });
