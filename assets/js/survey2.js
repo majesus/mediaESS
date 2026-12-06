@@ -79,10 +79,15 @@
     const r=means(d,levels.map(()=>y),levels.map(v=>g.map(x=>x===v))), k=levels.length;
     const rows=levels.map((label,i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),d.df),r.m[i],d.df),label,n:r.n[i],psu:r.psu[i],thin:r.thin[i],kish:r.kish[i]}));
     const b=r.m.slice(1).map(v=>v-r.m[0]),V=r.V.slice(1).map((row,i)=>row.slice(1).map((v,j)=>v-r.V[i+1][0]-r.V[0][j+1]+r.V[0][0]));
-    if(d.df<k-1)fail('Grados de libertad insuficientes para el contraste conjunto.');
-    const test=ML.wald(b,V,b.map((_,i)=>i),d.df);
-    if(test.error||!num(test.p))fail('Covarianza singular o contraste no estimable.');
+    // contraste global como estado independiente: si no es estimable, se conservan medias, IC y pares
+    let test;
+    try{
+      if(d.df<k-1)fail('Grados de libertad insuficientes para el contraste conjunto.');
+      test=ML.wald(b,V,b.map((_,i)=>i),d.df);
+      if(test.error||!num(test.p))fail('Covarianza singular o contraste no estimable.');
+    }catch(e){test={stat:NaN,q:k-1,df:d.df,p:NaN,noInference:true,reason:e.message};}
     let pairs=[];for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){let a=Array(k).fill(0);a[i]=1;a[j]=-1;pairs.push({...safe(()=>contrast(r,a,.05/(k*(k-1)/2)),r.m[i]-r.m[j],d.df),a:levels[i],b:levels[j]});}
+    pairs.forEach(p=>{p.thin=rows[levels.indexOf(p.a)].thin||rows[levels.indexOf(p.b)].thin;});
     holmFinite(pairs);
     return {rows,pairs,test,n:sum(r.n),df:d.df};
   }
@@ -116,7 +121,7 @@
       if(e.lo>0){rows[i].worst--;rows[j].best++;}else if(e.hi<0){rows[j].worst--;rows[i].best++;}
     }
     const pop=means(d,[y]);
-    return {rows:rows.sort((a,b)=>b.m-a.m),equal:contrast(r,Array(k).fill(1/k)),population:contrast(pop,[1]),n:sum(r.n),df:d.df};
+    return {rows:rows.sort((a,b)=>b.m-a.m),equal:safe(()=>contrast(r,Array(k).fill(1/k)),sum(r.m)/k,d.df),population:safe(()=>contrast(pop,[1]),pop.m[0],d.df),n:sum(r.n),df:d.df};
   }
   function standardizedGap(d,y,g,a,b){
     if(a===b||!valid(a)||!valid(b))fail('Seleccione dos grupos distintos.');
@@ -124,9 +129,9 @@
     const values=countries.flatMap(()=>[y,y]), domains=countries.flatMap(c=>[a,b].map(v=>g.map((x,i)=>x===v&&d.country[i]===c)));
     let r=means(d,values,domains),k=countries.length;
     const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;return {...safe(()=>contrast(r,a),r.m[2*j]-r.m[2*j+1],d.df),label,nA:r.n[2*j],nB:r.n[2*j+1],thin:r.thin[2*j]||r.thin[2*j+1]};});
-    const equal=contrast(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k));
     const raw=means(d,[y,y],[g.map(x=>x===a),g.map(x=>x===b)]);
-    return {rows,equal,raw:contrast(raw,[1,-1]),n:sum(raw.n),df:d.df};
+    const equal=safe(()=>contrast(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k)),NaN,d.df);
+    return {rows,equal,raw:safe(()=>contrast(raw,[1,-1]),raw.m[0]-raw.m[1],d.df),n:sum(raw.n),df:d.df};
   }
   // Post-estimation standardization for an additive country-fixed-effects model
   // with group-by-numeric-covariate interaction. Covariate distribution treated fixed.
@@ -264,10 +269,12 @@
     const keys=common.flatMap(a=>rounds.map(r=>[a,r]));
     if(keys.length>60)fail('Seleccione menos países o rondas (máximo 60 dominios país-ronda por cálculo).');
     const r=means(d,keys.map(()=>y),keys.map(([a,b])=>c.map((v,i)=>v===a&&Number(round[i])===b)));
-    const rows=keys.map(([country,round],i)=>({...safe(()=>contrast(r,keys.map((_,j)=>Number(j===i))),r.m[i],d.df),country,round,n:r.n[i],psu:r.psu[i],thin:r.thin[i]}));
+    // gl por dominio país-ronda (suma de PSU − estratos de ese dominio); los cambios usan el menor de los dos dominios
+    const ddf=keys.map(([a,b])=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===JSON.stringify([a,b])).map(([,g])=>g.size-1)));
+    const rows=keys.map(([country,round],i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),ddf[i]),r.m[i],ddf[i]),country,round,n:r.n[i],psu:r.psu[i],df:ddf[i],thin:r.thin[i]}));
     let pairs=[];
     for(let i=0;i<keys.length;i+=rounds.length)for(let j=1;j<rounds.length;j++){
-      let a=keys.map((_,k)=>k===i+j?1:k===i?-1:0);pairs.push({...safe(()=>contrast(r,a,.05/(common.length*(rounds.length-1))),r.m[i+j]-r.m[i],d.df),country:keys[i][0],from:rounds[0],to:rounds[j]});
+      let a=keys.map((_,k)=>k===i+j?1:k===i?-1:0);pairs.push({...safe(()=>contrast({...r,df:Math.min(ddf[i],ddf[i+j])},a,.05/(common.length*(rounds.length-1))),r.m[i+j]-r.m[i],Math.min(ddf[i],ddf[i+j])),country:keys[i][0],from:rounds[0],to:rounds[j],thin:r.thin[i]||r.thin[i+j]});
     }
     holmFinite(pairs);
     return {rows,pairs,rounds,common,excluded:countries.filter(c=>!common.includes(c)),n:sum(r.n),df:d.df};
