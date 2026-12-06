@@ -232,6 +232,13 @@
     return { df: df, ss: ss, F: F, p: pF(F, df, m2.res.df) };
   }
   /** ANOVA de un factor + pairwise.t.test(pool.sd = TRUE, p.adjust = "bonferroni") + IC de cada media con el MSE común */
+  /** Ajuste de Holm (control FWER, uniformemente menos conservador que Bonferroni). Los p no finitos se cuentan en la familia
+   * planificada (m) pero su p ajustado es NaN: un contraste no estimable no es un contraste no significativo. */
+  function holmAdjust(ps) {
+    var m = ps.length, ix = ps.map(function (p, i) { return i; }).filter(function (i) { return isFinite(ps[i]); }).sort(function (a, b) { return ps[a] - ps[b]; }), out = ps.map(function () { return NaN; }), prev = 0;
+    ix.forEach(function (i, r) { prev = Math.max(prev, Math.min(1, (m - r) * ps[i])); out[i] = prev; });
+    return out;
+  }
   function anovaOneWay(groups, conf) {
     conf = conf || 0.95;
     var st = groupStats(groups), N = 0, T = 0;
@@ -239,13 +246,16 @@
     var gm = T / N, ssb = 0, ssw = 0;
     st.forEach(function (g) { ssb += g.n * (g.m - gm) * (g.m - gm); ssw += g.n > 1 ? g.ss : 0; });
     var k = st.length, d1 = k - 1, d2 = N - k, mse = ssw / d2, F = (ssb / d1) / mse, m = k * (k - 1) / 2, pairs = [];
+    var est = mse > 0 && d1 > 0 && d2 > 0; // varianza residual nula o sin gl: el contraste no es estimable (no es «no significativo»)
+    if (!est) F = NaN;
     for (var i = 0; i < k; i++) for (var j = i + 1; j < k; j++) {
       var se = Math.sqrt(mse * (1 / st[i].n + 1 / st[j].n)), t = (st[j].m - st[i].m) / se, p = pT2(t, d2);
-      pairs.push({ i: i, j: j, diff: st[j].m - st[i].m, t: t, p: p, pb: Math.min(1, p * m) });
+      pairs.push({ i: i, j: j, diff: st[j].m - st[i].m, t: t, p: est ? p : NaN, pb: NaN });
     }
+    holmAdjust(pairs.map(function (q) { return q.p; })).forEach(function (a, i) { pairs[i].pb = a; });
     var q = qt(1 - (1 - conf) / 2, d2);
     st.forEach(function (g) { var h = q * Math.sqrt(mse / g.n); g.ci = [g.m - h, g.m + h]; });
-    return { F: F, d1: d1, d2: d2, p: pF(F, d1, d2), ssb: ssb, ssw: ssw, mse: mse, eta2: ssb / (ssb + ssw), pairs: pairs, m: m, gm: gm, st: st };
+    return { F: F, d1: d1, d2: d2, p: est ? pF(F, d1, d2) : NaN, noInference: !est, ssb: ssb, ssw: ssw, mse: mse, eta2: ssb / (ssb + ssw), pairs: pairs, m: m, gm: gm, st: st };
   }
 
   // ---------------------------------------------------------------- correlación
@@ -372,6 +382,8 @@
     if(lonely)throw Error('Diseño no estimable: '+lonely+' estratos con una sola PSU (política fail).');
     return { v: v, df: nPsu - nStr, nPsu: nPsuAll, nStrata: nStrAll, lonely: lonely };
   }
+  // Conglomerados con al menos una observación válida en el dominio (≠ conglomerados del diseño, que definen los gl).
+  function psuValid(idx, h, c) { var s = {}; idx.forEach(function (i) { s[h[i] + '\u0001' + c[i]] = 1; }); return Object.keys(s).length; }
   function wvar(y, w, idx, m) { // varianza ponderada de svyvar(): Σw(y−m)²/Σw · n/(n−1)
     var sw = 0, s = 0; idx.forEach(function (i) { sw += w[i]; s += w[i] * (y[i] - m) * (y[i] - m); });
     return idx.length > 1 ? s / sw * idx.length / (idx.length - 1) : NaN;
@@ -387,7 +399,7 @@
     idx.forEach(function (j) { z[j] = w[j] * (y[j] - m) / sw; });
     var d = svyVar(z, h, c), se = d.df >= 1 && d.v > 0 ? Math.sqrt(d.v) : NaN, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : NaN;
     var vsrs = wvar(y, w, idx, m) / idx.length, deff = vsrs > 0 ? d.v / vsrs : NaN;
-    return { n: idx.length, m: m, se: se, df: d.df, ci: [m - q * se, m + q * se], deff: deff, neff: deff > 0 ? idx.length / deff : NaN, sumW: sw, nPsu: d.nPsu, nStrata: d.nStrata, lonely: d.lonely };
+    return { n: idx.length, m: m, se: se, df: d.df, ci: [m - q * se, m + q * se], deff: deff, neff: deff > 0 ? idx.length / deff : NaN, sumW: sw, nPsu: d.nPsu, nPsuValid: psuValid(idx, h, c), nStrata: d.nStrata, lonely: d.lonely };
   }
   // IC de Wald en escala logit (método delta) para proporciones interiores.
   // En los extremos la varianza linealizada no identifica incertidumbre.
@@ -460,7 +472,7 @@
     B.forEach(function (j) { z[j] = -w[j] * (y[j] - mB) / sB; });
     var d = svyVar(z, h, c), se = d.df >= 1 && d.v > 0 ? Math.sqrt(d.v) : NaN, diff = mA - mB, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : NaN;
     var t = se > 0 ? diff / se : NaN, vsrs = wvar(y, w, A, mA) / A.length + wvar(y, w, B, mB) / B.length;
-    return { nA: A.length, nB: B.length, mA: mA, mB: mB, m: diff, se: se, df: d.df, t: t, p: d.df >= 1 ? pT2(t, d.df) : 2 * (1 - pnormLower(Math.abs(t))), ci: [diff - q * se, diff + q * se], deff: vsrs > 0 ? d.v / vsrs : NaN, n: A.length + B.length };
+    return { nA: A.length, nB: B.length, mA: mA, mB: mB, m: diff, se: se, df: d.df, t: t, p: d.df >= 1 ? pT2(t, d.df) : 2 * (1 - pnormLower(Math.abs(t))), ci: [diff - q * se, diff + q * se], deff: vsrs > 0 ? d.v / vsrs : NaN, n: A.length + B.length, nPsuA: psuValid(A, h, c), nPsuB: psuValid(B, h, c), nPsuValid: psuValid(A.concat(B), h, c) };
   }
   function pnormLower(x) { var q = 0.5 * gammq(0.5, x * x / 2); return x >= 0 ? 1 - q : q; }
   /** Contraste de Wald de igualdad entre estimaciones independientes (países: estratos disjuntos, covarianza nula). */
@@ -485,6 +497,6 @@
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,
-    interaction: interaction, compareModels: compareModels, anovaOneWay: anovaOneWay, corTest: corTest, magnitude: magnitude, olsFit: olsFit, partialCor: partialCor, wilson: wilson, cmhTest: cmhTest
+    interaction: interaction, compareModels: compareModels, anovaOneWay: anovaOneWay, holmAdjust: holmAdjust, corTest: corTest, magnitude: magnitude, olsFit: olsFit, partialCor: partialCor, wilson: wilson, cmhTest: cmhTest
   };
 });

@@ -16,7 +16,7 @@ assert.match(dr[2].text,/F Wald \(2; 410\) = 46,96; p < 0,001 \(contraste con el
 const dc=C.main({test:'χ² con diseño',n:900,p:.2,editorialInference:{p:.2,n:900,controlled:false,design:true},editorialClassic:{kind:'chi',x:'Sexo',y:'Fuma',v:.04,low:0,cells:4}},{...c,mode:'manual'});verify(dc);
 assert.match(dc[0].text,/^En España, /);assert.match(dc[1].text,/no detecta una asociación estadísticamente significativa/);}
 const ac={...c,mode:'auto'};
-r=C.main(an,ac);verify(r);assert.match(r[1].text,/Se observan diferencias estadísticamente significativas/);assert.match(r[1].text,/9,6 %/);assert.match(r[1].text,/p < 0,001, sin ajuste por diseño/);assert.match(r[1].text,/Bonferroni/);assert.match(r[1].text,/no incorpora la ponderación y el diseño/);
+r=C.main(an,ac);verify(r);assert.match(r[1].text,/Se observan diferencias estadísticamente significativas/);assert.match(r[1].text,/9,6 %/);assert.match(r[1].text,/p < 0,001, sin ajuste por diseño/);assert.match(r[1].text,/Holm/);assert.match(r[1].text,/no incorpora la ponderación y el diseño/);
 assert.match(r[0].text,/Superiores|superiores/);assert.match(r[0].text,/más alta/);assert.doesNotMatch(r[0].text,/ANOVA|análisis exploratorio|Diferencias de medias en la muestra/);
 const fun={...an,editorialClassic:{kind:'anova',x:'Edad (tramos)',y:'Buscar diversión y placer',eta2:.096,groups:[{label:'15-29',mean:4.65},{label:'60-74',mean:3.77},{label:'75+',mean:3.20}],pairs:[{a:'15-29',b:'75+',p:.001},{a:'15-29',b:'60-74',p:.01}]}};
 r=C.main(fun,ac);assert.equal(r[0].text,'Entre los encuestados de España, las personas de 15 a 29 años se identifican más con la búsqueda de diversión y placer que las de 75 años o más');

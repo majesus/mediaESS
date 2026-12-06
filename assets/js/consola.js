@@ -413,7 +413,7 @@
       if (fx.levels.length > 2) { h += levelSelect('l1', 'Grupo 1', '03', fx.levels, s.l1) + levelSelect('l2', 'Grupo 2', '04', fx.levels, s.l2); nz = '05'; }
       h += chk('welch', 'Varianzas desiguales (Welch, valor por defecto de R)', s.welch);
     } else if (key() === 'anova') {
-      h += selectHTML('y', 'Variable numérica (Y)', '01', profList(N), s.y, banFn(s, 'y')) + selectHTML('x', 'Factor (X)', '02', F, s.x, banFn(s, 'x')) + '<p class="hint">Comparaciones por pares con corrección de Bonferroni y varianza común (<code>pairwise.t.test</code>).</p>';
+      h += selectHTML('y', 'Variable numérica (Y)', '01', profList(N), s.y, banFn(s, 'y')) + selectHTML('x', 'Factor (X)', '02', F, s.x, banFn(s, 'x')) + '<p class="hint">Comparaciones por pares con corrección de Holm y varianza común (<code>pairwise.t.test</code>).</p>';
     } else if (key() === 'two') {
       h += selectHTML('y', 'Variable numérica (Y)', '01', profList(N), s.y, banFn(s, 'y')) + selectHTML('a', 'Factor A (se evalúa primero)', '02', F, s.a, banFn(s, 'a')) + selectHTML('b', 'Factor B (se evalúa tras A)', '03', F, s.b, banFn(s, 'b'));
       h += chk('inter', 'Incluir la interacción A:B', s.inter) + '<p class="hint">En <code>anova()</code> el orden importa: cada término se evalúa después de los anteriores (sumas de cuadrados secuenciales).</p>';
@@ -566,7 +566,7 @@
     if (dz) return 'La diferencia es detectable con el diseño muestral del ESS y con un efecto ' + eff + '. Evalúe su relevancia práctica y recuerde que describe una asociación, no una causa.';
     return 'La diferencia es detectable bajo los supuestos del contraste y con un efecto ' + eff + '. Evalúe su relevancia y valide cualquier uso predictivo antes de decidir.';
   }
-  function vd(p, yes, no) { return p < .05 ? yes + ' (p < 0,05)' : no; }
+  function vd(p, yes, no) { return !isFinite(p) ? 'Contraste no estimable: no hay condiciones para calcular su incertidumbre (no equivale a «no significativo»)' : p < .05 ? yes + ' (p < 0,05)' : no; }
   function poles(yl) { var m = /([^:–\-(]+?)\s*\(\s*-?\d+\s*\)\s*[–-]\s*([^()]+?)\s*\(\s*-?\d+\s*\)\s*$/.exec(yl || ''); return m ? { lo: m[1].trim(), hi: m[2].trim() } : null; }
   function dirGrp(cy, label, high) { var pl = poles(cy.l); return ' · «' + label + '» con el mayor valor' + (pl ? ', más hacia «' + (high ? pl.hi : pl.lo) + '»' : ''); }
   function dirCor(cx, cy, r) { var pl = poles(cy.l); return ' · relación ' + (r > 0 ? 'positiva' : 'negativa') + ': a mayor «' + cx.l + '», ' + (pl ? 'más hacia «' + (r > 0 ? pl.hi : pl.lo) + '»' : (r > 0 ? 'mayor' : 'menor') + ' «' + cy.l + '»'); }
@@ -808,19 +808,20 @@
     o.svg = chartMeans(labs, a.st, a.gm, 'Media y IC 95 % · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
     o.verdict = vdD(a.p, cx, cy, dirGrp(cy, labs[hi], true)); o.tree = 'anova'; o.eff = eff;
-    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Bonferroni compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
+    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Holm compara cada par con α = 0,05 / ' + a.m + '.' + planning(eff, a.p, cx.l, cy.l);
     window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
     o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
       ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
       ['Relevancia', relevance(a.p, eff, '«' + cx.l + '»')]];
     var sg = a.pairs.filter(function (q) { return q.pb < .05; }).length;
-    o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Bonferroni</b>' + sg + ' de ' + a.m + ' pares difieren (p<sub>Bonf</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
+    o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sg + ' de ' + a.m + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
     var code = head() + rFactor(fx) + '\nmod <- aov(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos)\nanova(mod)\naggregate(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos, mean)\npairwise.t.test(datos$' + rn(cy.k) + ', ' + rRef(fx) + ', p.adjust.method = "bonferroni")';
     var D = dsg('groups', { y: cy.v, g: lab(fx).map(function (l) { return labs.indexOf(l) >= 0 ? l : null; }) });
     if (D && D.ok) {
       var r = D.r, effD = S.magnitude(r.eta2, [.01, .06, .14]), rowsD = labs.map(function (l) { return r.rows.filter(function (x) { return x.label === l; })[0]; }), mD = rowsD.length * (rowsD.length - 1) / 2;
       var stD = rowsD.map(function (g) { return { n: g.n, m: g.m, sd: g.sd, ci: [g.lo, g.hi] }; }), prD = [];
-      r.pairs.forEach(function (q) { var i = labs.indexOf(q.a), j = labs.indexOf(q.b), lo = Math.min(i, j), hi = Math.max(i, j); prD.push({ i: lo, j: hi, pb: Math.min(1, q.p * mD), diff: stD[hi].m - stD[lo].m }); });
+      r.pairs.forEach(function (q) { var i = labs.indexOf(q.a), j = labs.indexOf(q.b), lo = Math.min(i, j), hi = Math.max(i, j); prD.push({ i: lo, j: hi, p: q.p, pb: NaN, diff: stD[hi].m - stD[lo].m }); });
+      S.holmAdjust(prD.map(function (x) { return x.p; })).forEach(function (a, i) { prD[i].pb = a; });
       var sgD = prD.filter(function (q) { return q.pb < .05; }).length, hiD = 0, loD = 0;
       stD.forEach(function (g, j) { if (g.m > stD[hiD].m) hiD = j; if (g.m < stD[loD].m) loD = j; });
       o.test = 'ANOVA de un factor · Wald con diseño (ESS)'; o.p = r.p; o.n = r.n; o.eff = effD; o.tree = 'anova';
@@ -828,12 +829,12 @@
       o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', sgD + ' / ' + mD]];
       o.svg = chartMeans(labs, stD, r.gm, 'Media ponderada e IC 95 % de diseño · eje ampliado al rango de las medias');
       o.verdict = vdD(r.p, cx, cy, dirGrp(cy, labs[hiD], true));
-      o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Bonferroni compara cada par con α = 0,05 / ' + mD + '.' + planning(effD, r.p, cx.l, cy.l, true);
+      o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Holm compara cada par con α = 0,05 / ' + mD + '.' + planning(effD, r.p, cx.l, cy.l, true);
       window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
       o.three = [['Evidencia', 'F de Wald(' + r.q + '; ' + f(r.df, 0) + ') = ' + f(r.F, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)) + '. Solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
         ['Tamaño', 'Las medias ponderadas van de ' + f(stD[loD].m, 2) + ' («' + labs[loD] + '») a ' + f(stD[hiD].m, 2) + ' («' + labs[hiD] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (η² ' + effD + ').'],
         ['Relevancia', relevance(r.p, effD, '«' + cx.l + '»', true)]];
-      o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Bonferroni</b>' + sgD + ' de ' + mD + ' pares difieren (p<sub>Bonf</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
+      o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sgD + ' de ' + mD + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
       dsgDone(o, D, 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)));
       return dsgFinish(o, D, code, rFactor(fx) + '\n' + dsgSetup() + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fx) + ', des)\nregTermTest(fit, ~' + fname(fx) + ', df = degf(des))   # F de Wald con gl de diseño\nsvyby(~' + rn(cy.k) + ', ~' + fname(fx) + ', des, svymean, na.rm = TRUE, covmat = TRUE)   # medias ponderadas por grupo');
     }
@@ -999,7 +1000,7 @@
       s += '<circle cx="' + X0(q.e.m).toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isRef ? 5.5 : 4.2) + '" fill="' + (q.sig || isRef ? col : '#fff') + '" stroke="' + col + '" stroke-width="1.6"/>';
       s += txt(W - R + 8, y + 3.8, f(q.e.m * k, Math.abs(q.e.m * k) >= 100 ? 0 : 2) + (o.pct ? ' %' : ''), { s: 10.5, w: 800, c: col });
     });
-    return s + txt(8, hh - 8, (o.gap ? 'Brecha (A − B) ponderada' : (o.pct ? 'Proporción' : 'Media') + ' ponderada') + ' e IC 95 % de diseño · relleno: difiere de ' + CNAME(ref) + ' (Bonferroni) · línea dorada: ' + (o.bn ? 'conjunto' : 'conjunto ESS11'), { s: 9.5, op: .65, w: 700 });
+    return s + txt(8, hh - 8, (o.gap ? 'Brecha (A − B) ponderada' : (o.pct ? 'Proporción' : 'Media') + ' ponderada') + ' e IC 95 % de diseño · relleno: difiere de ' + CNAME(ref) + ' (Holm) · línea dorada: ' + (o.bn ? 'conjunto' : 'conjunto ESS11'), { s: 9.5, op: .65, w: 700 });
   }
   function chartNationalBox(d,e) {
     var lo=Math.min(d.min,e.ci[0]), hi=Math.max(d.max,e.ci[1]), pad=(hi-lo||1)*.06;lo-=pad;hi+=pad;
@@ -1053,13 +1054,14 @@
     }
     var eu = est(eix), ref = list.some(function (q) { return q.c === s.ref; }) ? s.ref : (list.some(function (q) { return q.c === 'ES'; }) ? 'ES' : list[0].c); s.ref = ref;
     var R0 = list.filter(function (q) { return q.c === ref; })[0], K = list.length, wd = S.waldEqual(list.map(function (q) { return q.e.m; }), list.map(function (q) { return q.e.se; }), list.map(function (q) { return q.e.df; }));
-    list.forEach(function (q) { if (q.c === ref) return; q.cmp = S.diffIndep(q.e, R0.e); q.pb = Math.min(1, q.cmp.p * (K - 1)); q.sig = q.pb < .05; });
+    list.forEach(function (q) { if (q.c === ref) return; q.cmp = S.diffIndep(q.e, R0.e); });
+    (function () { var oth = list.filter(function (q) { return q.c !== ref; }), adj = S.holmAdjust(oth.map(function (q) { return q.cmp.p; })); oth.forEach(function (q, i) { q.pb = adj[i]; q.sig = q.pb < .05; }); })();
     list.sort(function (a, b) { return b.e.m - a.e.m; });
     var rank = list.map(function (q) { return q.c; }).indexOf(ref) + 1, up = list.filter(function (q) { return q.sig && q.e.m > R0.e.m; }).length, dn = list.filter(function (q) { return q.sig && q.e.m < R0.e.m; }).length;
     var pct = cat && !gap, kk = cat ? 100 : 1, unit = cat ? ' p.p.' : (cy.unit ? ' ' + cy.unit : ''), fm = function (v) { return f(v * kk, Math.abs(v * kk) >= 100 ? 0 : 2) + (pct ? ' %' : (cat ? ' p.p.' : '')); };
     var yl = cat ? '«' + cy.l + '» = ' + s.lv : cy.l, what = gap ? 'Brecha en ' + yl.toLowerCase() + ': ' + s.ga + ' − ' + s.gb : (cat ? '% ' + yl : yl);
     var deffs = list.map(function (q) { return q.e.deff; }).filter(isFinite).sort(function (a, b) { return a - b; }), dmed = deffs.length ? deffs[Math.floor(deffs.length / 2)] : NaN;
-    var thinC = list.filter(function (q) { return q.e.n < 30 || q.e.nPsu < 2; }).map(function (q) { return CNAME(q.c) + ' (n = ' + q.e.n + ', ' + q.e.nPsu + ' PSU)'; });
+    var thinC = list.filter(function (q) { var nn = q.e.nA !== undefined ? Math.min(q.e.nA, q.e.nB) : q.e.n, pp = q.e.nA !== undefined ? Math.min(q.e.nPsuA, q.e.nPsuB) : q.e.nPsuValid; return nn < 30 || pp < 2; }).map(function (q) { var g = q.e.nA !== undefined; return CNAME(q.c) + ' (n = ' + (g ? Math.min(q.e.nA, q.e.nB) : q.e.n) + ', ' + (g ? Math.min(q.e.nPsuA, q.e.nPsuB) : q.e.nPsuValid) + ' PSU con datos)'; });
     var o = { tree: null, n: list.reduce(function (z, q) { return z + q.e.n; }, 0), p: wd.p, thin: thinC, noInference: !isFinite(wd.p) };
     o.test = gap ? 'Brecha entre grupos por país · diseño muestral' : (cat ? 'Proporción' : 'Media') + ' por país · diseño muestral';
     o.why = 'Ponderación anweight · errores típicos de Taylor (psu, stratum) · ' + K + ' países';
@@ -1067,11 +1069,11 @@
     var spread = list[0].e.m - list[K - 1].e.m;
     if (gap) {
       var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = list.filter(function (q) { return Math.min(1, q.e.p * K) < .05; }).length;
-      o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Bonferroni)', sig0b + ' / ' + K], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
+      o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Holm)', sig0b + ' / ' + K], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
-      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Bonferroni). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
+      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Holm). <strong>Para el planificador</strong>: ' + (wd.p < .05 ? 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.' : 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.');
       o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
-        ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Bonferroni).'],
+        ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Holm).'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
         ['Diseño', 'Las estimaciones ponderan con anweight y sus errores típicos incorporan estratos y conglomerados. Los contrastes clásicos del modo docente suponen muestreo aleatorio simple sin ponderar y, con conglomeración y ponderación desiguales, suelen subestimar la incertidumbre (no siempre); aquí no se aplican.']];
     } else {
@@ -1081,7 +1083,7 @@
       o.eff = eff;
       o.stats = [[bs + ' (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: los países difieren', 'No se rechaza H₀: compatible con un mismo valor en todos los países');
-      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Bonferroni); las diferencias entre medias nacionales representan el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'se detectan diferencias entre países, pero una pequeña proporción de la variabilidad individual está asociada con el país; no demuestra equivalencia ni valida una estrategia común.' : 'se observan diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': no extrapole sin comprobación el perfil de ' + CNAME(ref) + '.');
+      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Holm); las diferencias entre medias nacionales representan el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'se detectan diferencias entre países, pero una pequeña proporción de la variabilidad individual está asociada con el país; no demuestra equivalencia ni valida una estrategia común.' : 'se observan diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': no extrapole sin comprobación el perfil de ' + CNAME(ref) + '.');
       o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
         ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
@@ -1089,20 +1091,21 @@
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
     // titular del centro: cifra del país de referencia (la resaltada en el gráfico), con su nombre y el contraste con el conjunto
-    o.head = { big: fm(eu.m), body:wd.p<.05?'Hay evidencia de diferencias entre países.':'Evidencia insuficiente de diferencias entre países.', fine:'El contraste global no identifica qué pares difieren; consulte Bonferroni. No demuestra equivalencia ni causalidad.' + (thinC.length ? ' ⚠ Base escasa (menos de 30 casos o 2 PSU) en ' + thinC.join(', ') + ': trate esas cifras como inestables.' : ''), small: 'Conjunto seleccionado · ' + (gap ? 'brecha' : cat ? 'proporción' : 'media') + ' ponderada', chips: ['IC 95 % del conjunto: '+fm(eu.ci[0])+' a '+fm(eu.ci[1]), 'Referencia: '+CNAME(ref)] };
-    // comparaciones por pares entre todos los países (Bonferroni sobre K(K−1)/2 contrastes): alimentan el modal de la matriz
+    o.head = { big: fm(eu.m), body:wd.p<.05?'Hay evidencia de diferencias entre países.':'Evidencia insuficiente de diferencias entre países.', fine:'El contraste global no identifica qué pares difieren; consulte Holm. No demuestra equivalencia ni causalidad.' + (thinC.length ? ' ⚠ Base escasa (menos de 30 casos o 2 PSU) en ' + thinC.join(', ') + ': trate esas cifras como inestables.' : ''), small: 'Conjunto seleccionado · ' + (gap ? 'brecha' : cat ? 'proporción' : 'media') + ' ponderada', chips: ['IC 95 % del conjunto: '+fm(eu.ci[0])+' a '+fm(eu.ci[1]), 'Referencia: '+CNAME(ref)] };
+    // comparaciones por pares entre todos los países (Holm sobre K(K−1)/2 contrastes): alimentan el modal de la matriz
     var MP = K * (K - 1) / 2, pairs = {}, psig = 0;
-    for (var ia = 0; ia < K; ia++) for (var ib = ia + 1; ib < K; ib++) { var dd = S.diffIndep(list[ia].e, list[ib].e), pb2 = Math.min(1, dd.p * MP); pairs[ia + '_' + ib] = { diff: dd.d, p: dd.p, pb: pb2 }; if (pb2 < .05) psig++; }
+    for (var ia = 0; ia < K; ia++) for (var ib = ia + 1; ib < K; ib++) { var dd = S.diffIndep(list[ia].e, list[ib].e), pb2 = NaN; pairs[ia + '_' + ib] = { diff: dd.d, p: dd.p, pb: NaN }; }
+    (function () { var ks = Object.keys(pairs), adj = S.holmAdjust(ks.map(function (k) { return pairs[k].p; })); ks.forEach(function (k, i) { pairs[k].pb = adj[i]; if (adj[i] < .05) psig++; }); })();
     window.__ctyb = { list: list, pairs: pairs, m: MP, K: K, kk: kk, pct: pct, gap: gap, cat: cat, what: what, psig: psig, bn: bn };
     o.editorialCountry={estimate:eu.m,cat:cat,gap:gap,a:s.ga,b:s.gb,x:gcol?gcol.l:'',level:s.lv,groups:list.map(q=>({label:CNAME(q.c),mean:q.e.m})),pairs:Object.keys(pairs).map(k=>{var ij=k.split('_').map(Number);return {a:CNAME(list[ij[0]].c),b:CNAME(list[ij[1]].c),p:pairs[k].pb};})};
     o.svg = chartCountries(list, ref, eu, { pct: pct, pp: cat && gap, gap: gap, bn: bn });
-    var th = '<tr><th>País</th><th>n</th><th>' + (gap ? 'Brecha' : 'Estimación') + '</th><th>IC 95 %</th><th>EE</th>' + (gap ? '<th>p (≠ 0)</th>' : '<th>deff</th>') + '<th>Δ frente a ' + esc(ref) + '</th><th>p Bonf.</th></tr>';
+    var th = '<tr><th>País</th><th>n</th><th>' + (gap ? 'Brecha' : 'Estimación') + '</th><th>IC 95 %</th><th>EE</th>' + (gap ? '<th>p (≠ 0)</th>' : '<th>deff</th>') + '<th>Δ frente a ' + esc(ref) + '</th><th>p Holm.</th></tr>';
     var rows = list.map(function (q) {
       var isR = q.c === ref, st_ = isR ? ' style="font-weight:800;color:' + RED + '"' : '';
       return '<tr' + st_ + '><td>' + esc(CNAME(q.c)) + ' · ' + q.c + '</td><td>' + f(q.e.n, 0) + '</td><td>' + fm(q.e.m) + '</td><td>' + fm(q.e.ci[0]) + ' a ' + fm(q.e.ci[1]) + '</td><td>' + f(q.e.se * kk, 3) + '</td><td>' + (gap ? fp(q.e.p) : f(q.e.deff, 2)) + '</td><td>' + (isR ? 'referencia' : (q.cmp.d > 0 ? '+' : '−') + f(Math.abs(q.cmp.d) * kk, 2)) + '</td><td' + (q.sig ? ' style="color:' + RED + ';font-weight:800"' : '') + '>' + (isR ? '—' : fp(q.pb)) + '</td></tr>';
     }).join('');
     rows += '<tr style="font-weight:800"><td>' + esc(bn) + '</td><td>' + f(eu.n, 0) + '</td><td>' + fm(eu.m) + '</td><td>' + fm(eu.ci[0]) + ' a ' + fm(eu.ci[1]) + '</td><td>' + f(eu.se * kk, 3) + '</td><td>' + (gap ? fp(eu.p) : f(eu.deff, 2)) + '</td><td>—</td><td>—</td></tr>';
-    o.post = '<button type="button" class="bbtn" id="cbtn"><span><b>Comparaciones por pares · Bonferroni</b>' + psig + ' de ' + MP + ' pares de países difieren (p<sub>Bonf</sub> &lt; 0,05)</span><i aria-hidden="true">Ver matriz ▸</i></button><b class="post-h" style="margin-top:8px">Estimaciones por país</b><div class="datawrap" style="max-height:300px"><table><thead>' + th + '</thead><tbody>' + rows + '</tbody></table></div>' + (skipped.length ? '<p class="hint">Sin datos suficientes: ' + skipped.map(CNAME).join(', ') + '.</p>' : '') + '<p class="hint" style="margin-top:6px">Δ y p: diferencia con ' + esc(CNAME(ref)) + ' (z de dos muestras independientes; p × ' + (K - 1) + ', Bonferroni).' + (gap ? '' : ' deff = varianza de diseño / varianza de muestreo aleatorio simple (<code>deff = "replace"</code>).') + '</p>';
+    o.post = '<button type="button" class="bbtn" id="cbtn"><span><b>Comparaciones por pares · Holm</b>' + psig + ' de ' + MP + ' pares de países difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver matriz ▸</i></button><b class="post-h" style="margin-top:8px">Estimaciones por país</b><div class="datawrap" style="max-height:300px"><table><thead>' + th + '</thead><tbody>' + rows + '</tbody></table></div>' + (skipped.length ? '<p class="hint">Sin datos suficientes: ' + skipped.map(CNAME).join(', ') + '.</p>' : '') + '<p class="hint" style="margin-top:6px">Δ y p: diferencia con ' + esc(CNAME(ref)) + ' (z de dos muestras independientes; p × ' + (K - 1) + ', Holm).' + (gap ? '' : ' deff = varianza de diseño / varianza de muestreo aleatorio simple (<code>deff = "replace"</code>).') + '</p>';
     // código R equivalente
     var yR = cat ? 'as.numeric(datos$' + rn(cy.k) + ' == ' + rs(s.lv) + ')' : 'datos$' + rn(cy.k);
     var code = 'library(survey)\noptions(survey.lonely.psu = "fail")\ndatos <- read.csv(' + rs(st.meta.csv) + ', stringsAsFactors = FALSE, na.strings = c("", "NA"))\n' + (subset ? 'datos <- subset(datos, cntry %in% ' + rv(Object.keys(IX).sort()) + ')   # países elegidos\n' : '');
@@ -1115,7 +1118,7 @@
     code += 'q <- qt(0.975, tab[, "gl"])\n' + (cat && !gap ? 'm <- tab[, "est"]; h <- q * tab[, "ee"] / (m * (1-m))\ntab <- cbind(tab, li = plogis(qlogis(m)-h), ls = plogis(qlogis(m)+h))\n' : 'tab <- cbind(tab, li = tab[, "est"] - q * tab[, "ee"], ls = tab[, "est"] + q * tab[, "ee"])\n');
     if (gap) code += 'tab <- cbind(tab, p = 2 * pt(-abs(tab[, "est"] / tab[, "ee"]), tab[, "gl"]))   # brecha ≠ 0\n';
     code += 'round(tab[order(-tab[, "est"]), ], 4)\n# Wald de igualdad entre países (muestras independientes: estratos disjuntos)\nw <- 1 / tab[, "ee"]^2; mb <- sum(w * tab[, "est"]) / sum(w)\nX2 <- sum(w * (tab[, "est"] - mb)^2)\nk <- nrow(tab); Fw <- X2 / (k - 1); gl2 <- sum(tab[, "gl"])   # Wald F; gl del denominador = suma de gl de los países\nc(F = Fw, gl1 = k - 1, gl2 = gl2, p = pf(Fw, k - 1, gl2, lower.tail = FALSE))\n';
-    code += '# ' + CNAME(ref) + ' frente a cada país (t con el menor gl de los dos países, Bonferroni)\nr <- ' + rs(ref) + '; dif <- tab[, "est"] - tab[r, "est"]; ee <- sqrt(tab[, "ee"]^2 + tab[r, "ee"]^2); gl <- pmin(tab[, "gl"], tab[r, "gl"])\nround(cbind(dif, p.bonf = pmin(1, 2 * pt(-abs(dif / ee), gl) * (nrow(tab) - 1)))[rownames(tab) != r, ], 4)';
+    code += '# ' + CNAME(ref) + ' frente a cada país (t con el menor gl de los dos países, Holm)\nr <- ' + rs(ref) + '; dif <- tab[, "est"] - tab[r, "est"]; ee <- sqrt(tab[, "ee"]^2 + tab[r, "ee"]^2); gl <- pmin(tab[, "gl"], tab[r, "gl"])\nround(cbind(dif, p.bonf = pmin(1, 2 * pt(-abs(dif / ee), gl) * (nrow(tab) - 1)))[rownames(tab) != r, ], 4)';
     return finish(o, code);
   };
 
@@ -1350,7 +1353,7 @@
     if (o.thin && o.thin.length) why.push('base escasa (menos de 30 casos o 2 PSU) en ' + o.thin.join(', '));
     if (Number.isFinite(o.n) && o.n < 30) why.push('solo ' + f(o.n, 0) + ' casos');
     if (o.exploratory) why.push('resultado exploratorio sin inferencia poblacional');
-    if (o.noInference) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
+    if (o.noInference || (!o.noP && o.p !== undefined && !Number.isFinite(o.p))) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
     return why.length ? { state: 'warn', label: 'Interpretar con cautela', why: why } : { state: 'ok', label: 'Estimable', why: [] };
   }
   function descriptivePost(o) {
@@ -1394,7 +1397,7 @@
   }
   // Cifras de la barra lateral: estadísticos no usados como cifra principal ni como chip de la tarjeta
   // (n, p, IC), magnitud cualitativa, gl de diseño y chips secundarios de o.head (cobertura, referencia…).
-  // Resumen visible de Bonferroni: cuántos pares difieren y los de mayor diferencia, con el botón a la matriz.
+  // Resumen visible de Holm: cuántos pares difieren y los de mayor diferencia, con el botón a la matriz.
   function pairsSummary(btn) {
     var rows = [], m = 0, sig = 0, pct = false, kk = 1;
     if (/id="bbtn"/.test(btn) && window.__bonf) {
@@ -1406,11 +1409,11 @@
     }
     rows.sort(function (x, y) { return y.d - x.d; });
     var top = rows.slice(0, 6), unit = pct ? ' p.p.' : '';
-    var h = '<p class="pairs-big"><b>' + sig + '</b> de ' + m + ' pares difieren de forma significativa <span>(p<sub>Bonf</sub> &lt; 0,05)</span></p>';
-    if (top.length) h += '<table class="res pairs-top"><thead><tr><th>Mayor − menor</th><th class="r">Δ</th><th class="r">p<sub>Bonf</sub></th></tr></thead><tbody>' + top.map(function (r) { return '<tr><td>' + esc(r.a) + ' − ' + esc(r.b) + '</td><td class="r">' + f(r.d, 2) + unit + '</td><td class="r s">' + fp(r.p) + '</td></tr>'; }).join('') + '</tbody></table>' + (rows.length > top.length ? '<p class="hint">Se muestran los ' + top.length + ' pares significativos con mayor diferencia; la matriz contiene los ' + m + '.</p>' : '');
-    else h += '<p class="hint">Ningún par supera la corrección de Bonferroni: el contraste global no permite señalar qué grupos difieren.</p>';
+    var h = '<p class="pairs-big"><b>' + sig + '</b> de ' + m + ' pares difieren de forma significativa <span>(p<sub>Holm</sub> &lt; 0,05)</span></p>';
+    if (top.length) h += '<table class="res pairs-top"><thead><tr><th>Mayor − menor</th><th class="r">Δ</th><th class="r">p<sub>Holm</sub></th></tr></thead><tbody>' + top.map(function (r) { return '<tr><td>' + esc(r.a) + ' − ' + esc(r.b) + '</td><td class="r">' + f(r.d, 2) + unit + '</td><td class="r s">' + fp(r.p) + '</td></tr>'; }).join('') + '</tbody></table>' + (rows.length > top.length ? '<p class="hint">Se muestran los ' + top.length + ' pares significativos con mayor diferencia; la matriz contiene los ' + m + '.</p>' : '');
+    else h += '<p class="hint">Ningún par supera la corrección de Holm: el contraste global no permite señalar qué grupos difieren.</p>';
     // El botón ya no repite el recuento: solo abre la matriz completa.
-    return h + btn.replace(/<span>[\s\S]*?<\/span>/, '<span><b>Matriz completa</b>Δ y p<sub>Bonf</sub> de los ' + m + ' pares</span>');
+    return h + btn.replace(/<span>[\s\S]*?<\/span>/, '<span><b>Matriz completa</b>Δ y p<sub>Holm</sub> de los ' + m + ' pares</span>');
   }
   function complementCells(o) {
     var out = [], seen = {};
@@ -1490,21 +1493,21 @@
     var num = 0; ['secTest', 'secPairs', 'secStats', 'secDesign', 'secPost'].forEach(function (id) { var e = $(id); if (!e.hidden) e.querySelector('.rsec-h em').textContent = String(++num).padStart(2, '0'); });
     $('rcode').textContent = o.code;
     renderTree(o.tree, o.treeRow);
-    var bb = $('bbtn'); if (bb) bb.addEventListener('click', function () { openModal('Laboratorio ESS · ANOVA · comparaciones post hoc', 'Comparaciones por pares (Bonferroni)', buildBonf()); });
-    var cb = $('cbtn'); if (cb) cb.addEventListener('click', function () { openModal('Laboratorio ESS · países · comparaciones por pares', 'Pares de países (Bonferroni)', buildCtyBonf(), false, 'wide'); });
+    var bb = $('bbtn'); if (bb) bb.addEventListener('click', function () { openModal('Laboratorio ESS · ANOVA · comparaciones post hoc', 'Comparaciones por pares (Holm)', buildBonf()); });
+    var cb = $('cbtn'); if (cb) cb.addEventListener('click', function () { openModal('Laboratorio ESS · países · comparaciones por pares', 'Pares de países (Holm)', buildCtyBonf(), false, 'wide'); });
     var zb = $('zbtn'); if (zb) zb.addEventListener('click', function () { openModal('Laboratorio ESS · χ² · lectura de las celdas', 'Residuo tipificado', buildZres()); });
     window.__mediaESS = { tab: key(), result: o };
     EXT.after.forEach(function (fn) { fn(o); });
   }
 
-  // ------------------------------------------------------------------ modal de Bonferroni (réplica de la slide 132)
+  // ------------------------------------------------------------------ modal de Holm (réplica de la slide 132)
   var MB = $('bmodal'), MBody = $('bm-body');
   function buildBonf() {
     var d = window.__bonf; if (!d) return '';
     var an = d.an, labs = d.labs, g = d.st, k = labs.length, P = {};
     an.pairs.forEach(function (q) { P[q.i + '_' + q.j] = q; });
     var sig = an.pairs.filter(function (q) { return q.pb < .05; }).length;
-    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + sig + ' de ' + an.m + ' pares de grupos difieren de forma significativa. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p corregido (p<sub>Bonf</sub> = p × ' + an.m + ').</p>';
+    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + sig + ' de ' + an.m + ' pares de grupos difieren de forma significativa. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p corregido (p<sub>Holm</sub> = p × ' + an.m + ').</p>';
     h += '<table><thead><tr><th></th>';
     for (var c = 0; c < k - 1; c++) h += '<th>' + esc(labs[c]) + '<small>x̄ = ' + f(g[c].m, 2) + ' · n = ' + g[c].n + '</small></th>';
     h += '</tr></thead><tbody>';
@@ -1513,19 +1516,19 @@
       for (c = 0; c < k - 1; c++) {
         if (c >= r) { h += '<td class="na"></td>'; continue; }
         var q = P[c + '_' + r], cls = q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns';
-        h += '<td class="' + cls + '">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '<small>p<sub>Bonf</sub> ' + fp(q.pb) + '</small></td>';
+        h += '<td class="' + cls + '">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '<small>p<sub>Holm</sub> ' + fp(q.pb) + '</small></td>';
       }
       h += '</tr>';
     }
     h += '</tbody></table>';
     h += '<div class="eb-leg"><span><i style="background:rgba(200,16,46,.20)"></i>p &lt; 0,001</span><span><i style="background:rgba(200,16,46,.13)"></i>p &lt; 0,01</span><span><i style="background:rgba(200,16,46,.07)"></i>p &lt; 0,05</span><span><i style="background:#fff"></i>no significativa</span></div>';
-    h += '<p class="eb-note">Δ positivo: la fila puntúa más que la columna.' + (d.scale ? ' Escala de Schwartz 1–6.' : '') + ' La corrección de Bonferroni multiplica cada p por el número de comparaciones (' + an.m + ') para mantener el error de tipo I global en α = 0,05. Esc o clic fuera para cerrar.</p>';
+    h += '<p class="eb-note">Δ positivo: la fila puntúa más que la columna.' + (d.scale ? ' Escala de Schwartz 1–6.' : '') + ' La corrección de Holm ordena los p de menor a mayor y multiplica el k-ésimo por (m − k + 1), con m = ' + an.m + ' comparaciones y monotonía; es menos conservador que Bonferroni y mantiene el error de tipo I global en α = 0,05. Esc o clic fuera para cerrar.</p>';
     return h;
   }
   function buildCtyBonf() {
     var d = window.__ctyb; if (!d) return '';
     var L = d.list.slice().reverse(), K = d.K, big = K > 12, kk = d.kk, fmv = function (v) { return f(Math.abs(v) * kk, Math.abs(v * kk) >= 100 ? 0 : 2); };
-    var h = '<p class="eb-sum"><strong>' + esc(d.what) + '</strong>: ' + d.psig + ' de ' + d.m + ' pares de países difieren de forma significativa. Cada celda muestra <strong>Δ = estimación de la fila − estimación de la columna</strong>' + (d.pct ? ' (puntos porcentuales)' : '') + ' y, debajo, el valor p corregido (p<sub>Bonf</sub> = p × ' + d.m + '). Los países están ordenados de menor a mayor estimación, de modo que la mayoría de las diferencias son positivas; las celdas en tonos de rojo marcan dónde están las diferencias significativas.</p>';
+    var h = '<p class="eb-sum"><strong>' + esc(d.what) + '</strong>: ' + d.psig + ' de ' + d.m + ' pares de países difieren de forma significativa. Cada celda muestra <strong>Δ = estimación de la fila − estimación de la columna</strong>' + (d.pct ? ' (puntos porcentuales)' : '') + ' y, debajo, el valor p corregido (p<sub>Holm</sub> = p × ' + d.m + '). Los países están ordenados de menor a mayor estimación, de modo que la mayoría de las diferencias son positivas; las celdas en tonos de rojo marcan dónde están las diferencias significativas.</p>';
     h += '<div class="eb-scroll"><table class="' + (big ? 'cmp' : '') + '"><thead><tr><th></th>';
     for (var c = 0; c < K - 1; c++) h += '<th title="' + esc(CNAME(L[c].c)) + '">' + (big ? esc(L[c].c) : esc(CNAME(L[c].c))) + '<small>' + (big ? '' : 'x̄ = ') + fmv(L[c].e.m) + '</small></th>';
     h += '</tr></thead><tbody>';
@@ -1533,14 +1536,14 @@
       h += '<tr><th title="' + esc(CNAME(L[r].c)) + '">' + (big ? esc(L[r].c) + ' <small>' + fmv(L[r].e.m) + '</small>' : esc(CNAME(L[r].c)) + '<small>x̄ = ' + fmv(L[r].e.m) + ' · n = ' + f(L[r].e.n, 0) + '</small>') + '</th>';
       for (c = 0; c < K - 1; c++) {
         if (c >= r) { h += '<td class="na"></td>'; continue; }
-        var q = d.pairs[(K - 1 - r) + '_' + (K - 1 - c)], dif = q.diff, cls = q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns', ttl = CNAME(L[r].c) + ' − ' + CNAME(L[c].c) + ': Δ = ' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + ' · p Bonf. ' + fp(q.pb);
-        h += '<td class="' + cls + '" title="' + esc(ttl) + '">' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + (big ? '' : '<small>p<sub>Bonf</sub> ' + fp(q.pb) + '</small>') + '</td>';
+        var q = d.pairs[(K - 1 - r) + '_' + (K - 1 - c)], dif = q.diff, cls = q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns', ttl = CNAME(L[r].c) + ' − ' + CNAME(L[c].c) + ': Δ = ' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + ' · p Holm. ' + fp(q.pb);
+        h += '<td class="' + cls + '" title="' + esc(ttl) + '">' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + (big ? '' : '<small>p<sub>Holm</sub> ' + fp(q.pb) + '</small>') + '</td>';
       }
       h += '</tr>';
     }
     h += '</tbody></table></div>';
     h += '<div class="eb-leg"><span><i style="background:rgba(200,16,46,.20)"></i>p &lt; 0,001</span><span><i style="background:rgba(200,16,46,.13)"></i>p &lt; 0,01</span><span><i style="background:rgba(200,16,46,.07)"></i>p &lt; 0,05</span><span><i style="background:#fff"></i>no significativa</span></div>';
-    h += '<p class="eb-note">Δ = fila − columna: positivo si el país de la fila tiene una estimación mayor que el de la columna. Contraste t de dos muestras independientes con errores típicos de diseño y el menor número de grados de libertad de los dos países, criterio conservador (las muestras nacionales no comparten estratos). Bonferroni multiplica cada p por el número de comparaciones (' + d.m + ') para mantener el error de tipo I global en α = 0,05' + (big ? '; con ' + K + ' países la prueba es muy conservadora. Pase el cursor sobre una celda para ver el detalle' : '') + '. Esc o clic fuera para cerrar.</p>';
+    h += '<p class="eb-note">Δ = fila − columna: positivo si el país de la fila tiene una estimación mayor que el de la columna. Contraste t de dos muestras independientes con errores típicos de diseño y el menor número de grados de libertad de los dos países, criterio conservador (las muestras nacionales no comparten estratos). Holm ordena los p de menor a mayor y multiplica el k-ésimo por (m − k + 1), con m = ' + d.m + ' comparaciones y monotonía; es menos conservador que Bonferroni y mantiene el error de tipo I global en α = 0,05' + (big ? '; con ' + K + ' países la familia es muy grande y el ajuste, exigente. Pase el cursor sobre una celda para ver el detalle' : '') + '. Esc o clic fuera para cerrar.</p>';
     return h;
   }
   var lastFocus = null;
@@ -1581,7 +1584,7 @@
       h += '<table class="zex"><thead><tr><th>Categoría</th><th>O</th><th>E</th><th>z tipificado</th></tr></thead><tbody>' + d.lv.map(function (l, i) { return '<tr><td>' + esc(l) + '</td><td>' + d.O[i] + '</td><td>' + f(d.E[i], 1) + '</td><td>' + f(d.z[i], 2) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     h += '<div class="zcols"><div><h4>Cómo se lee</h4><p>Bajo independencia, z sigue aproximadamente una <strong>distribución normal estándar</strong>. Por eso |z| &gt; 1,96 señala una celda que se desvía más de lo que permite el azar al 5 %.</p><p><strong>▲</strong> (z positivo): hay más casos de los esperados. <strong>▼</strong> (z negativo): hay menos. El signo indica la dirección; el valor, la intensidad.</p><p>Se «tipifica» (corrige) dividiendo por la varianza que realmente tiene el residuo, que es menor que E porque los totales de fila y columna están fijados; el residuo simple (O − E)/√E <em>subestima</em> la desviación y no sigue una N(0, 1).</p></div>';
-    h += '<div><h4>Qué no dice</h4><p><strong>Comparaciones múltiples.</strong> Con ' + k + ' celdas se espera que alrededor del 5 % supere 1,96 por azar. Un umbral conservador (Bonferroni) es |z| &gt; ' + f(thr, 2) + '.</p><p><strong>Tamaño.</strong> Un z grande puede deberse a una muestra grande; la magnitud de la asociación la da la V de Cramér, no z.</p><p><strong>Validez.</strong> Exige frecuencias esperadas razonables (E ≥ 5 aprox.).</p><p><strong>No es un error estándar.</strong> El error estándar mide la precisión de un estimador (la variabilidad de una media o una proporción entre muestras); el residuo tipificado mide la discrepancia de una celda respecto del modelo de independencia.</p></div></div>';
+    h += '<div><h4>Qué no dice</h4><p><strong>Comparaciones múltiples.</strong> Con ' + k + ' celdas se espera que alrededor del 5 % supere 1,96 por azar. Un umbral conservador (Holm) es |z| &gt; ' + f(thr, 2) + '.</p><p><strong>Tamaño.</strong> Un z grande puede deberse a una muestra grande; la magnitud de la asociación la da la V de Cramér, no z.</p><p><strong>Validez.</strong> Exige frecuencias esperadas razonables (E ≥ 5 aprox.).</p><p><strong>No es un error estándar.</strong> El error estándar mide la precisión de un estimador (la variabilidad de una media o una proporción entre muestras); el residuo tipificado mide la discrepancia de una celda respecto del modelo de independencia.</p></div></div>';
     h += '<p class="eb-note">En R: <code>chisq.test(tabla)$stdres</code> (residuos tipificados) frente a <code>$residuals</code> (residuos de Pearson, sin corregir). Esc o clic fuera para cerrar.</p>';
     return h;
   }

@@ -81,3 +81,17 @@ console.log('Reauditoría: casos límite comprobados.');
   assert.equal(dic.variables.find(v => v.k === 'polintr').measure, 'ordinal');
 });
 console.log('Medidas del diccionario: comprobadas.');
+// Coherencia del motor: conglomerados con datos, no estimable ≠ no significativo, Holm
+{
+  const h = Array.from({ length: 40 }, (_, i) => i % 2 ? 'a' : 'b'), c = Array.from({ length: 40 }, (_, i) => String(i % 8)), w = Array(40).fill(1);
+  const y = Array.from({ length: 40 }, (_, i) => (i % 8 < 4) ? null : i % 5), g = Array.from({ length: 40 }, (_, i) => i % 3 ? 0 : 1);
+  const e = S.svyMean(y, w, h, c);
+  assert.equal(e.nPsu, 8); assert.equal(e.nPsuValid, 4, 'PSU con datos ≠ PSU del diseño');
+  const gp = S.svyGap(y, w, h, c, g);
+  assert(gp.nPsuA >= 1 && gp.nPsuB >= 1 && gp.nPsuValid === 4, 'svyGap devuelve conglomerados con datos');
+  const an = S.anovaOneWay([[1, 1, 1], [2, 2, 2], [3, 3, 3]]);
+  assert(an.noInference && Number.isNaN(an.F) && Number.isNaN(an.p) && an.pairs.every(q => Number.isNaN(q.pb)), 'varianza residual nula: no estimable');
+  const hm = S.holmAdjust([0.01, 0.04, NaN, 0.03]);
+  assert(Math.abs(hm[0] - 0.04) < 1e-12 && Math.abs(hm[3] - 0.09) < 1e-12 && Math.abs(hm[1] - 0.09) < 1e-12 && Number.isNaN(hm[2]), 'Holm con familia planificada de 4 y un p no estimable: ' + hm);
+}
+console.log('Coherencia del motor: comprobada.');

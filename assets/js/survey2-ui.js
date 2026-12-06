@@ -98,6 +98,7 @@
         h='<h3>'+esc(r.verdict)+'</h3>'+table(['Media estimada','IC '+r.level+'%','Umbral','Margen'],[[f(e.m,3),ci(r),f(threshold,3),f(margin,3)]])+'<p class="hint">Evalúa una hipótesis numérica explícita, no la veracidad general de un titular. Los resultados son preliminares si los márgenes se eligieron después de explorar los datos.</p>';
       }
       {const rs=[...(r.rows||[]),...(r.pairs||[])],thin=rs.filter(e=>e.thin).length,noInf=rs.filter(e=>e.noInference).length;
+        if(rs.some(e=>e.pHolm!==undefined))h+='<p class="hint"><b>Comparaciones múltiples</b>: el p ajustado es el de Holm (control del error global por familia; uniformemente menos conservador que Bonferroni). Los intervalos simultáneos son de Bonferroni, de modo que un intervalo puede incluir el cero cuando el p de Holm es inferior a 0,05.</p>';
         if(thin)h+='<p class="hint"><b>⚠ Base escasa</b> en '+thin+' fila(s): menos de '+M.MIN_N+' casos válidos o menos de '+M.MIN_PSU+' PSU con datos en el dominio. Los grados de libertad son los del diseño completo; trate esas estimaciones como inestables.</p>';
         if(noInf)h+='<p class="hint"><b>Sin inferencia</b> en '+noInf+' fila(s): el error típico no es estimable (por ejemplo, variable constante en el dominio). La media se muestra, sin intervalo ni p, y el resto de filas se calcula con normalidad.</p>';}
       {const un=[y,x,z].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(c=>c&&c.universe).map(c=>'«'+c.l+'»: '+c.universe+'.');
