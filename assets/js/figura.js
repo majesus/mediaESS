@@ -48,6 +48,11 @@
     if (st.mode === 'clu' && st.sel.unit === 'cty') return 'País (cada país se resume con la media ponderada de sus entrevistados)';
     return st.meta.ess ? 'Persona entrevistada' : 'Fila del archivo';
   }
+  // D5: universo propio de las variables del análisis (p. ej. minutos de Internet: solo quien lo usa a diario o casi).
+  function universeNotes() {
+    var ks = A.analysisKeys ? A.analysisKeys() : [];
+    return ks.map(function (k) { return st.ds.byK[k]; }).filter(function (c) { return c && c.universe; }).map(function (c) { return '«' + c.l + '»: ' + c.universe + '.'; });
+  }
   function chipsFor(o) {
     var ess = st.meta.ess, n = '';
     if (ess && st.full && st.full.byK.cntry) { var cs = codesNow(), all = A.ctyAll(); n = cs.length === all.length ? all.length + ' países' : cs.length <= 3 ? cs.map(function (c) { return A.CNAME(c); }).join(', ') : cs.length + ' países'; }
@@ -61,6 +66,11 @@
     base.push(['Muestra', (st.mode === 'clu' && st.sel.unit === 'cty' ? 'n = ' + f(o.n, 0) + ' países' : 'n = ' + f(o.n, 0) + (st.meta.ess ? ' personas entrevistadas' : ' filas')) + (scopeText() ? ' · ' + scopeText() : '')]);
     base.push(['Ponderación y diseño', o.dsg || st.mode === 'cty' || (st.mode==='reg'&&st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
     if (st.mode !== 'clu' && st.mode !== 'reg') base.push(['Valores perdidos', st.mode === 'cty' ? 'Se excluyen las filas con Y perdida; siguen definiendo estratos y conglomerados' : o.dsg ? 'Respuestas válidas en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + '); las demás filas siguen definiendo estratos y conglomerados (estimación por dominio)' : 'Casos completos en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + ')']);
+    var mi = o.missing || (A.missingInfo ? A.missingInfo() : null);
+    if (mi && mi.notes.length) { var vp = base.filter(function (r) { return r[0] === 'Valores perdidos'; })[0], tx = 'Motivos (' + mi.scope + '): ' + mi.notes.join(' · ') + '.';
+      if (vp) vp[1] += '. ' + tx; else base.push(['Valores perdidos', tx]); }
+    var un = universeNotes(); if (un.length) base.push(['Universo de las variables', un.join(' ')]);
+    if (o.reliab) base.push(['Fiabilidad', o.reliab.label + (o.reliab.why.length ? ': ' + o.reliab.why.join('; ') : '')]);
     base.push(['Datos', dataText()]);
     base.forEach(function (r) { map[r[0]] = rows.length; rows.push(r); });
     extra.forEach(function (r) { if (map[r[0]] !== undefined) rows[map[r[0]]] = r; else { map[r[0]] = rows.length; rows.push(r); } });
@@ -75,7 +85,7 @@
   }
   function tweetFor(o, fig) {
     var head = fig.results[0] || plain(o.verdict), body = fig.results[1] || '';
-    var sc = st.meta.ess ? countryNames() : '', tail = ' Datos: ESS11, residentes 15+' + (sc && sc.length <= 40 ? ' (' + sc + ')' : '') + ', n = ' + f(o.n, 0) + '. majesus.github.io/mediaESS';
+    var sc = st.meta.ess ? countryNames() : '', tail = (o.reliab && o.reliab.state !== 'ok' ? ' ' + o.reliab.label + '.' : '') + ' Datos: ESS11, residentes 15+' + (sc && sc.length <= 40 ? ' (' + sc + ')' : '') + ', n = ' + f(o.n, 0) + '. majesus.github.io/mediaESS';
     var t = trunc(head, 120) + ' ' + trunc(body, 280 - tail.length - 124 > 40 ? 280 - tail.length - 124 : 40) + tail;
     return t.length > 280 ? trunc(t.slice(0, 250), 250) + tail.slice(0, 30) : t;
   }
@@ -116,6 +126,9 @@
     s+='<rect x="'+pad+'" y="'+y+'" width="'+width+'" height="'+gh+'" fill="#fff"/>';
     s+='<svg x="'+pad+'" y="'+y+'" width="'+width+'" height="'+gh+'" viewBox="'+vb.join(' ')+'">'+fig.o.svg+'</svg>'; y+=gh+42;
     if(fig.results.length){lines('LECTURA DEL RESULTADO',20,800,RED); y+=4; fig.results.slice(0,3).forEach(function(t){lines(t,25,600,DARK);y+=5;});}
+    // D5: el aviso de fiabilidad y el universo viajan con la imagen, no solo con la consola.
+    if(fig.o.reliab&&fig.o.reliab.state!=='ok'){y+=4;lines('FIABILIDAD: '+fig.o.reliab.label.toUpperCase()+(fig.o.reliab.why.length?' · '+fig.o.reliab.why.join('; '):''),21,700,RED);}
+    var un=universeNotes(); if(un.length) lines('Universo: '+un.join(' '),20,600,DARK);
     y+=12;
     s+='<line x1="'+pad+'" y1="'+y+'" x2="'+(W-pad)+'" y2="'+y+'" stroke="'+DARK+'" stroke-width="2"/>';y+=32;
     lines(st.meta.ess?'Fuente: ESS11, ed. 4.2 · DOI 10.21338/ess11e04_2 · CC BY-NC-SA 4.0 · datos adaptados.':'Fuente: '+dataText(),22,600,DARK);
@@ -127,7 +140,8 @@
   function download(blob, name) { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
   $('dlrecipe').addEventListener('click', function () {
     if (!cur) return;
-    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
+    var mi = cur.o.missing || null;
+    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, reliability: cur.o.reliab || null, universe: universeNotes(), missingByReason: mi ? { scope: mi.scope, variables: mi.data } : null, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
     download(new Blob([JSON.stringify(payload,null,2)], {type:'application/json'}), slug() + '-ficha.json');
   });
   function say(t) { var h = $('fxhint'); h.textContent = t; setTimeout(function () { h.textContent = 'Imagen editorial con gráfico, ámbito y fuente. Consulte la ficha técnica completa antes de publicar.'; }, 3500); }

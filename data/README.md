@@ -8,6 +8,8 @@ Esta carpeta contiene los CSV que carga la consola y la documentación necesaria
 | `ess11_europa_diccionario.csv` | Diccionario variable a variable: variable ESS de origen, regla de recodificación, códigos que pasan a vacío según el codebook, válidos, vacíos y porcentaje | 43 | Consulta y auditoría |
 | `ess11_europa_diccionario.json` | Etiquetas, bloques, niveles, puntos de corte y papel de las columnas de diseño (lo lee la consola) | — | La consola lo lee al cargar |
 | `ess11_europa_vacios_por_pais.csv` | Porcentaje de vacíos por variable y país | 30 | Antes de comparar países |
+| `ess11_europa_motivos.csv` | Motivo de cada celda vacía de `ess11_europa.csv` (no aplicable, rechazo, no sabe, sin respuesta), recuperado del archivo oficial ESS11 e04.2; misma ordenación por `cntry` e `idno` | 50.116 | La consola lo carga junto al CSV para desglosar los excluidos; es opcional |
+| `ess11_europa_motivos_resumen.csv` | Recuento por variable y motivo | 36 | Consulta y auditoría |
 | `ess11_es.csv` | Las 1.844 filas de España de `ess11_europa.csv`, con las columnas del antiguo subconjunto docente | 1.844 | Compatibilidad con guías y código de R anteriores |
 | `ess11_es_diccionario.csv` / `.json` | Diccionario de `ess11_es.csv` | 38 | Consulta |
 
@@ -28,6 +30,8 @@ Codificación UTF-8, separador coma y punto decimal. En `ess11_europa.csv` el va
 5. **Ítems invertidos.** Los ítems de Schwartz (`i_*`) se invierten (7 − x) para que 6 = «se parece mucho a mí»; `polintr` (5 − x) y `health` (6 − x) para que el valor alto indique más interés o mejor salud.
 
 **España.** Las filas con `cntry == "ES"` reproducen las 1.844 filas del subconjunto anterior celda a celda, salvo los 54 casos de `laboral` descritos y la etiqueta del primer tramo de edad. `tests/stats.test.js` lo comprueba en cada despliegue.
+
+**Motivos de los valores perdidos (D5).** `ess11_europa_motivos.csv` tiene una letra por celda vacía: `n` no aplicable (fuera del universo de la pregunta), `r` rechazo, `s` no sabe, `x` sin respuesta, `o` sin categoría armonizable (`estudios`: `eisced` 0 y 55) y `m` en los índices de Schwartz cuyos ítems no válidos tienen motivos distintos. Las celdas con valor llevan la celda vacía. `tools/derivar_motivos_ess11.py RUTA/ESS11e04_2.csv` lo regenera y comprueba que cada vacío del CSV de la consola corresponde a un código de perdido del oficial y viceversa; el archivo oficial no se redistribuye. Dos universos restringidos aparecen así: `netustm` (10.730 de 11.265 vacíos son no aplicable, personas que no usan Internet a diario o casi) y `wrclmch`/`ccrdprs` (599 personas que afirman que el clima no cambia no reciben la pregunta). Las 206 personas con el código 66 en los 21 ítems de Schwartz figuran como no aplicable en todos ellos. La consola no imputa ni recodifica a partir de estos motivos: solo los informa. En R: `motivos <- read.csv("data/ess11_europa_motivos.csv", colClasses = "character")`, alineado fila a fila con `ess11_europa.csv`.
 
 **Ponderación y diseño muestral.** `anweight` (= `pspwght` × `pweight`) es el peso de análisis que recomienda el ESS, también para comparar o agregar países. `psu` (24.788 conglomerados) y `stratum` (1.474 estratos) son únicos entre países y no tienen vacíos. En R:
 
