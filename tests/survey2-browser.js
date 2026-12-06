@@ -236,6 +236,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.selectOption('#variable-type-list [data-measure="actitud"]','quantitative');
     await page.waitForFunction(()=>window.__ess.st.full.byK.actitud.type==='num'&&!window.__ess.st.full.byK.actitud.hidden);
     assert((await page.locator('#msg').textContent()).includes('varias rondas'));
+    // D9: el manifiesto descargable documenta archivo, huella, diseño y tipo de cada columna
+    {const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#manifest-dl')]);
+     const man=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));
+     assert.equal(man.formato,'mediaESS-manifiesto-1');assert.equal(man.archivo.nombre,'rondas.csv');assert.equal(man.archivo.filas,64);
+     assert(/^[0-9a-f]{64}$/.test(man.archivo.sha256),'huella SHA-256');assert.equal(man.diseno.completo,true);
+     const v=n=>man.variables.find(x=>x.nombre===n);
+     assert.equal(v('actitud').medida,'quantitative');assert.equal(v('actitud').declaradaPorUsuario,'quantitative');
+     assert.equal(v('respondent_id').excluidaDelAnalisis,true);assert(v('actitud').min<v('actitud').max);}
     await page.selectOption('#sv2-y','actitud');
     await page.check('#sv2-comparable');
     await page.click('#sv2-run');

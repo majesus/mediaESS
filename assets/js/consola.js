@@ -69,7 +69,7 @@
       var u = {}; col.v.forEach(function (x) { if (x !== null) u[x] = 1; }); col.nuniq = Object.keys(u).length;
       cols.push(col);
     });
-    return { name: name, n: n, hasObs: !!(dic && dic.observable), dic: dic, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
+    return { name: name, n: n, delim: parsed.delim, decComma: decComma, hasObs: !!(dic && dic.observable), dic: dic, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: null };
   }
 
   // ------------------------------------------------------------------ factores
@@ -171,6 +171,12 @@
       var t = $('rcode').textContent, b = $('copy');
       function ok() { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1400); }
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () {}); else { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (x) {} document.body.removeChild(ta); }
+    });
+    $('manifest-dl').addEventListener('click',function(){
+      if(st.meta.id!=='up'||!st.full)return; var text=st.full.text||'', M=window.Manifiesto;
+      function emit(sha){var m=M.construir({ds:st.full,nombre:st.meta.name,bytes:new Blob([text]).size,sha256:sha,declaradas:st.meta.measureTypes,valoresPerdidos:Object.keys(NA),problemaDiseno:hasDesign()?'':designIssue(),fecha:new Date().toISOString()});
+        var url=URL.createObjectURL(new Blob([JSON.stringify(m,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-manifiesto.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
+      if(window.crypto&&crypto.subtle)crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)).then(function(h){emit(Array.from(new Uint8Array(h)).map(function(b){return ('0'+b.toString(16)).slice(-2);}).join(''));},function(){emit(null);}); else emit(null);
     });
     $('variable-types').addEventListener('change',function(e){var k=e.target.dataset.measure;if(!k||st.meta.id!=='up')return;var meta=st.meta, text=st.full.text;meta.measureTypes[k]=e.target.value;useDataset(buildDataset(parseCSV(text),null,meta.name,meta.measureTypes),meta,text,meta.name);});
     loadBuiltin(DATASETS[0]);
