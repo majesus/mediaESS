@@ -720,6 +720,7 @@
       o.test = 'χ² de independencia · F de Rao–Scott (diseño ESS)'; o.p = r.p; o.n = r.n; o.tree = 'chi';
       o.editorialClassic = { kind: 'chi', x: cx.l, y: cy.l, v: r.v, low: 0, cells: r.cells.length };
       o.stats = [['F Rao–Scott (' + f(r.df1, Math.abs(r.df1 - Math.round(r.df1)) < 1e-9 ? 0 : 2) + '; ' + f(r.df2, 0) + ')', f(r.F, 2)], ['V de Cramér pond.', f(r.v, 3)], ['gl de diseño', f(r.df, 0)]];
+      o.raw = { F: r.F, df1: r.df1, df2: r.df2, p: r.p, v: r.v };   // cifras sin formatear (verificación con R)
       o.verdict = vd(r.p, VY(cx, cy), VN(cx, cy));
       o.read = (exc ? 'Mayor exceso sobre lo esperado: ' + exc + '. ' : '') + 'Efecto ' + effD + ' (V = ' + f(r.v, 2) + ').' + planning(effD, r.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 'F de Rao–Scott = ' + f(r.F, 2) + ', gl = ' + f(r.df1, 2) + '; ' + f(r.df2, 1) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '. Con ' + f(r.n, 0) + ' casos válidos, ponderados con anweight y con errores de diseño.'],
@@ -727,7 +728,7 @@
         ['Relevancia', relevance(r.p, effD, 'la segmentación por «' + cx.l + '»', true)]];
       o.post = o.post.replace('Residuos tipificados corregidos (mayores |z|)', 'Residuos tipificados corregidos de la muestra, sin ponderar (mayores |z|)');
       dsgDone(o, D, 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)));
-      return dsgFinish(o, D, code, (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\n' + dsgSetup() + 'svychisq(~' + fname(fx) + ' + ' + fname(fy) + ', des, statistic = "F")   # F de Rao–Scott de segundo orden\nsvytable(~' + fname(fx) + ' + ' + fname(fy) + ', des)         # tabla ponderada');
+      return dsgFinish(o, D, code, (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\n' + dsgSetup() + 'sc <- svychisq(~' + fname(fx) + ' + ' + fname(fy) + ', des, statistic = "F")   # F de Rao–Scott de segundo orden\nsvytable(~' + fname(fx) + ' + ' + fname(fy) + ', des)         # tabla ponderada');
     }
     return dsgFinish(o, D, code);
   };
@@ -891,6 +892,8 @@
       var r = D.r, rB = r.bGivenA, eB = S.magnitude(r.eta2B, [.01, .06, .14]), eA = S.magnitude(r.eta2A, [.01, .06, .14]), pf = function (p) { return p < .001 ? '< 0,001' : '= ' + f(p, 3); };
       o.test = 'ANOVA de dos factores · Wald con diseño (ESS)'; o.why = 'X1 y X2 categóricas · Y numérica (modelo con diseño)'; o.p = rB.p; o.n = r.n;
       o.editorialClassic = { kind: 'two', y: cy.l, a: ca.l, b: cb.l, eta2: r.eta2B, r2: r.r2, interactionP: r.inter ? r.inter.p : null };
+      var rw = function (q) { return q ? { F: q.F, q: q.q, df: q.df, p: q.p } : null; };
+      o.raw = { bGivenA: rw(r.bGivenA), aGivenB: rw(r.aGivenB), bAlone: rw(r.bAlone), inter: rw(r.inter) };   // cifras sin formatear (verificación con R)
       o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rB.q + '; ' + f(rB.df, 0) + ')', f(rB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rB.p)], ['R² ponderado', f(r.r2, 3)]];
       var cellOf = function (x, z) { return r.cells.filter(function (q) { return q.a === x && q.b === z; })[0] || { n: 0 }; };
       o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: A.levels.map(function (x) { return cellOf(x, l); }) }; }), { note: 'Media ponderada por cruce de grupos · barras: IC 95 % de diseño · líneas no paralelas sugieren interacción' });
@@ -901,7 +904,7 @@
       var rowsD = [[ca.k + ' (sola)', r.aAlone], [cb.k + ' (sola)', r.bAlone], [ca.k + ' | ' + cb.k, r.aGivenB], [cb.k + ' | ' + ca.k, r.bGivenA]].concat(r.inter ? [[ca.k + ':' + cb.k, r.inter]] : []);
       o.post = '<table class="res"><thead><tr><th>Contraste de Wald</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsD.map(function (q) { return '<tr><td>' + esc(q[0]) + '</td><td class="r">' + q[1].q + '; ' + f(q[1].df, 0) + '</td><td class="r">' + f(q[1].F, 2) + '</td><td class="r ' + (q[1].p < .05 ? 's' : '') + '">' + fp(q[1].p) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint" style="margin-top:6px">Cada contraste procede de un <code>svyglm</code> con diseño; «A | B» es el efecto de A una vez incluido B.</p>';
       dsgDone(o, D, 'Pr(>F) de «' + cb.k + '» tras «' + ca.k + '» = ' + fp(cmp.p));
-      return dsgFinish(o, D, code, rFactor(fa) + '\n' + rFactor(fb) + '\n' + dsgSetup() + 'des <- subset(des, !is.na(' + rn(cy.k) + ') & !is.na(' + fname(fa) + ') & !is.na(' + fname(fb) + '))   # misma muestra para todos los modelos\nfit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', des)\nregTermTest(fit, ~' + fname(fb) + ')   # B tras A\nregTermTest(fit, ~' + fname(fa) + ')   # A tras B\nregTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fb) + ', des), ~' + fname(fb) + ')   # B sola' + (s.inter ? '\nregTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' * ' + fname(fb) + ', des), ~' + fname(fa) + ':' + fname(fb) + ')   # interacción' : ''));
+      return dsgFinish(o, D, code, rFactor(fa) + '\n' + rFactor(fb) + '\n' + dsgSetup() + 'des <- subset(des, !is.na(' + rn(cy.k) + ') & !is.na(' + fname(fa) + ') & !is.na(' + fname(fb) + '))   # misma muestra para todos los modelos\nfit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', des)\nrtB <- regTermTest(fit, ~' + fname(fb) + ')   # B tras A\nrtA <- regTermTest(fit, ~' + fname(fa) + ')   # A tras B\nrtBs <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fb) + ', des), ~' + fname(fb) + ')   # B sola' + (s.inter ? '\nrtI <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' * ' + fname(fb) + ', des), ~' + fname(fa) + ':' + fname(fb) + ')   # interacción' : ''));
     }
     return dsgFinish(o, D, code);
   };
@@ -928,6 +931,7 @@
       var q = D.r, effD = S.magnitude(q.r, [.1, .3, .5]), tD = q.r / q.se;
       o.test = 'Correlación de Pearson ponderada (diseño ESS)'; o.p = q.p; o.n = q.n; o.tree = 'r';
       o.editorialClassic = { kind: 'cor', x: cx.l, y: cy.l, r: q.r, ci: q.ci };
+      o.raw = { r: q.r, se: q.se, p: q.p, df: q.df, lo: q.ci[0], hi: q.ci[1] };   // cifras sin formatear (verificación con R)
       o.stats = [['r ponderada', f(q.r, 3)], ['EE (Taylor)', f(q.se, 3)], ['r²', f(q.r * q.r * 100, 1) + ' %']];
       o.svg = chartScatter(xs, ys, { a: q.a, b: q.b }, cx.l, cy.l, 'recta de mínimos cuadrados ponderados (anweight)');
       o.verdict = vdD(q.p, cx, cy, dirCor(cx, cy, q.r));
@@ -936,7 +940,7 @@
         ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
         ['Relevancia', relevance(q.p, effD, 'esta relación', true) + ' Correlación no implica causalidad.']];
       dsgDone(o, D, 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)));
-      return dsgFinish(o, D, code, dsgSetup() + 'des <- update(des, XX = ' + rn(cx.k) + '^2, YY = ' + rn(cy.k) + '^2, XY = ' + rn(cx.k) + ' * ' + rn(cy.k) + ')\nm <- svymean(~' + rn(cx.k) + ' + ' + rn(cy.k) + ' + XX + YY + XY, des, na.rm = TRUE)\nsvycontrast(m, quote((XY - ' + rn(cx.k) + ' * ' + rn(cy.k) + ') / sqrt((XX - ' + rn(cx.k) + '^2) * (YY - ' + rn(cy.k) + '^2))))   # r ponderada y su EE');
+      return dsgFinish(o, D, code, dsgSetup() + 'des <- update(des, XX = ' + rn(cx.k) + '^2, YY = ' + rn(cy.k) + '^2, XY = ' + rn(cx.k) + ' * ' + rn(cy.k) + ')\nm <- svymean(~' + rn(cx.k) + ' + ' + rn(cy.k) + ' + XX + YY + XY, des, na.rm = TRUE)\nrc <- svycontrast(m, quote((XY - ' + rn(cx.k) + ' * ' + rn(cy.k) + ') / sqrt((XX - ' + rn(cx.k) + '^2) * (YY - ' + rn(cy.k) + '^2))))   # r ponderada y su EE\nr <- as.numeric(coef(rc)); se <- as.numeric(SE(rc)); g <- degf(des)\nc(r = r, ee = se, p = 2 * pt(-abs(r / se), g), lo = tanh(atanh(r) - qt(.975, g) * se / (1 - r^2)), hi = tanh(atanh(r) + qt(.975, g) * se / (1 - r^2)))   # p de t con gl de diseño; IC delta en escala de Fisher');
     }
     return dsgFinish(o, D, code);
   };

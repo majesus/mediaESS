@@ -68,6 +68,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/r-crosscheck.js
           node tests/r-crosscheck2.js
+          node tests/r-crosscheck3.js
 
   deploy:
     if: github.event_name != 'pull_request'

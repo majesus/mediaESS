@@ -11,4 +11,12 @@ El trabajo `r-exportado` de la integración continua ejecuta con Rscript el cód
 
 Tolerancias: 1e-8 en estimaciones y errores típicos, 1e-6 en p de Wald; los pares del módulo avanzado se comparan a 1e-4 porque el R exportado redondea su tabla a 4 decimales.
 
-Fuera de la verificación: tendencia entre rondas (aún no cubierta), correlación, χ², dos factores y el resto de módulos avanzados.
+`tests/r-crosscheck3.js`:
+- Correlación ponderada con diseño: r, EE, p (t con los gl de diseño) e IC delta en escala de Fisher. El R exportado reproduce ahora también p e IC (antes solo r y su EE).
+- χ² con diseño: F de Rao–Scott de segundo orden, gl del numerador y del denominador y p (`svychisq`).
+- Dos factores con diseño y con interacción: F, gl, gl del denominador y p de cada término (B tras A, A tras B, B sola, interacción).
+- Tendencia entre rondas (módulo avanzado, CSV de dos rondas por tres países generado con semilla fija): media y EE por dominio país-ronda, cambio, EE, IC simultáneo de Bonferroni, p y p de Holm.
+
+Resultado: las cuatro familias coinciden con R a las tolerancias indicadas; la verificación no reveló discrepancias en el motor. La consola expone ahora `o.raw` (cifras sin formatear) en correlación, χ² y dos factores con diseño para poder comprobarlas sin parsear texto.
+
+Fuera de la verificación: binomial, t de dos grupos, correlación sin diseño, módulos avanzados distintos de «grupos» y «tendencia» (cruce, correlación, brecha, ajustada, ordinal, validación y estabilidad).
