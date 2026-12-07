@@ -233,13 +233,14 @@
     }
     return {train,test,trainPSU};
   }
-  function holdout(d,y,x){
+  function holdout(d,y,x,audit){
     const split=splitPSU(d), validRows=rs=>rs.filter(i=>num(x[i])&&num(y[i])),tr=validRows(split.train),te=validRows(split.test);
     if(tr.length<30||te.length<30)fail('Bases de entrenamiento y prueba insuficientes.');
     const w=tr.map(i=>d.w[i]), fit=ML.glm(tr.map(i=>y[i]),tr.map(i=>[1,x[i]]),{family:'gaussian',w});
     if(fit.error||!fit.converged)fail('Modelo no convergente.');
     const sw=sum(w),base=sum(tr.map(i=>d.w[i]*y[i]))/sw,tw=sum(te.map(i=>d.w[i])), b=fit.coef.map(q=>q.b);
     const pred=te.map(i=>b[0]+b[1]*x[i]),mse=sum(te.map((i,j)=>d.w[i]*(y[i]-pred[j])**2))/tw,baseMSE=sum(te.map(i=>d.w[i]*(y[i]-base)**2))/tw;
+    if(typeof audit==='function')audit({train:tr.slice(),test:te.slice()}); // exclusivamente pruebas; no se incluye en el resultado público
     return {train:tr.length,test:te.length,n:tr.length+te.length,rmse:Math.sqrt(mse),baselineRMSE:Math.sqrt(baseMSE),relativeRMSE:baseMSE>0?Math.sqrt(mse/baseMSE):null,seed:20261204,df:d.df};
   }
   function ari(a,b){
@@ -248,7 +249,7 @@
     const s=sum([...cells.values()].map(c2)),r=sum([...rows.values()].map(c2)),c=sum([...cols.values()].map(c2)),n=c2(a.length),e=r*c/n,den=(r+c)/2-e;
     return den>0?(s-e)/den:NaN;
   }
-  function clusterStability(d,x,y,k=3){
+  function clusterStability(d,x,y,k=3,audit){
     if(!Number.isInteger(k)||k<2||k>6)fail('k debe estar entre 2 y 6.');
     const split=splitPSU(d),ok=i=>num(x[i])&&num(y[i]),tr=split.train.filter(ok),te=split.test.filter(ok);
     if(tr.length<50||te.length<30)fail('Bases insuficientes de entrenamiento y prueba.');
@@ -277,7 +278,7 @@
     const base=labels(fit(tr,20261204)),rng=ML.rng(917),scores=[];
     for(let b=0;b<12;b++){
       let sample=[];for(const units of split.trainPSU)for(let j=0;j<units.length;j++)sample.push(...units[Math.floor(rng()*units.length)].filter(ok));
-      const r=ari(base,labels(fit(sample,917+b)));if(num(r))scores.push(r);
+      const current=labels(fit(sample,917+b)),r=ari(base,current);if(num(r)){scores.push(r);if(typeof audit==='function'){const cells=Array.from({length:k},()=>Array(k).fill(0));base.forEach((v,i)=>cells[v][current[i]]++);audit({cells,ari:r});}}
     }
     if(!scores.length)fail('Estabilidad no estimable.');
     scores.sort((a,b)=>a-b);

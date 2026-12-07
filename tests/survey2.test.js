@@ -49,8 +49,9 @@ const ob=M.decomposition(d,v('y'),v('g'),'A','B',[{name:'x',v:v('x')}]);
 near(ob.components[0].m,ob.components[1].m+ob.components[2].m);near(ob.V[0][0],ob.V[1][1]+ob.V[2][2]+2*ob.V[1][2]);
 const rev=M.decomposition(d,v('y'),v('g'),'B','A',[{name:'x',v:v('x')}]);ob.components.forEach((e,i)=>{near(e.m,-rev.components[i].m);near(e.se,rev.components[i].se);});
 assert.throws(()=>M.decomposition(d,v('y'),v('g'),'A','B',[{name:'duplicado',v:v('g'),categorical:true}]));
-const pred=M.holdout(d,v('y'),v('x'));assert(pred.rmse<pred.baselineRMSE&&pred.test>30);
-const cluster=M.clusterStability(d,v('x'),v('y'),3);assert(cluster.replicates===12&&cluster.median<=1&&cluster.median>=-1);
+let partition;const pred=M.holdout(d,v('y'),v('x'),a=>partition=a);assert(pred.rmse<pred.baselineRMSE&&pred.test>30);
+const psuKey=i=>JSON.stringify([rows[i].c,rows[i].h,rows[i].p]),trainPSU=new Set(partition.train.map(psuKey));assert(partition.test.every(i=>!trainPSU.has(psuKey(i))));assert.equal(partition.train.length+partition.test.length,rows.length);
+const clusterAudit=[];const cluster=M.clusterStability(d,v('x'),v('y'),3,a=>clusterAudit.push(a));assert(cluster.replicates===12&&cluster.median<=1&&cluster.median>=-1);assert.equal(clusterAudit.length,cluster.replicates);assert(clusterAudit.every(a=>a.cells.flat().reduce((s,v)=>s+v,0)===cluster.test));
 // Verify real ESS using a small independent fixture in addition to deterministic synthetic cases.
 const csv=fs.readFileSync(require('node:path').join(__dirname,'../data/ess11_europa.csv'),'utf8').trim().split(/\r?\n/);
 const header=csv.shift().split(','), es=csv.filter(l=>l.startsWith('ES,')).map(l=>Object.fromEntries(l.split(',').map((x,i)=>[header[i],x===''?null:x])));
@@ -64,6 +65,6 @@ assert(ordinal.n>1000&&ordinal.se>0&&ordinal.diagnostic.p>=0&&ordinal.diagnostic
 if(process.argv[2]==='--dump') {
   const text=['c,h,p,x,g,y,w',...rows.map(r=>[r.c,r.h,r.p,r.x,r.g,r.y,r.w].join(','))].join('\n');
   fs.writeFileSync(process.argv[3],text);
-  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal,dist,eq,ep,ob,sparse}));
+  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal,dist,eq,ep,ob,sparse,pred,partition,cluster,clusterAudit}));
 }
 console.log('Inferencia avanzada: comprobaciones superadas');

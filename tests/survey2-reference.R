@@ -29,6 +29,17 @@ for(i in seq_along(j$gr$rows)){
 fit <- svyglm(y~xf,des)
 test <- regTermTest(fit,~xf,df=degf(des))
 near(as.numeric(test$Ftest),j$gr$test$stat)
+# Fixture exclusivamente sintético: particiones por PSU disjuntas, ajuste WLS
+# sobre entrenamiento y métricas calculadas de nuevo sin reutilizar coeficientes JS.
+tr <- unlist(j$partition$train)+1L; te <- unlist(j$partition$test)+1L
+stopifnot(!length(intersect(with(d[tr,],paste(h,p)),with(d[te,],paste(h,p)))))
+modp <- lm(y~x, data=d[tr,],weights=w); yp <- predict(modp,newdata=d[te,]); yp0 <- weighted.mean(d$y[tr],d$w[tr]);
+rmse <- sqrt(weighted.mean((d$y[te]-yp)^2,d$w[te])); base <- sqrt(weighted.mean((d$y[te]-yp0)^2,d$w[te]));
+near(rmse,j$pred$rmse);near(base,j$pred$baselineRMSE);near(rmse/base,j$pred$relativeRMSE)
+# Índice Rand ajustado de Hubert-Arabie, calculado independientemente a partir
+# de cada tabla de contingencia agregada de las particiones de prueba.
+ar <- sapply(j$clusterAudit,function(a){tab<-do.call(rbind,lapply(a$cells,unlist));t<-choose(sum(tab),2);u<-sum(choose(rowSums(tab),2));v<-sum(choose(colSums(tab),2));e<-u*v/t;z<-(sum(choose(tab,2))-e)/((u+v)/2-e);near(z,a$ari);z})
+near(median(ar),j$cluster$median);near(min(ar),j$cluster$min);near(max(ar),j$cluster$max)
 # Dominio concentrado: la varianza se estima sobre el diseño original; el
 # número de PSU/estratos contribuyentes se cuenta independientemente en R.
 dsparse <- update(des, yy=ifelse(p<x+2,y,NA_real_))

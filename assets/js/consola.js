@@ -1167,9 +1167,9 @@
     var pr = function (p) { return pTxt(p); }, es = function (v) { return f(v, 3); };
     var tech = 'Control por «' + d.zl + '»' + (c.dsg ? ' con el diseño muestral del ESS' : ' (contraste clásico, sin diseño muestral; exploratorio)') + ' sobre ' + f(c.n, 0) + ' casos con datos en las tres variables: sin controlar, ' + pr(d.pB) + ' (' + eff + ' = ' + es(d.eB) + '); tras controlar, ' + pr(d.pA) + ' (' + eff + ' = ' + es(d.eA) + ')' +
       (hasI ? '; interacción «' + d.xl + '» × «' + d.zl + '»: ' + pr(d.pI) + (mod ? ', con evidencia de que la asociación varía según «' + d.zl + '»' : ', sin evidencia de que la asociación varíe según «' + d.zl + '»') : '') + '.';
-    var plain = 'Al tener en cuenta «' + d.zl + '», ' + (sig ? 'se mantiene la asociación de «' + d.xl + '» con «' + yl + '»' : 'ya no se detecta una asociación clara de «' + d.xl + '» con «' + yl + '»') + ' (' + pr(d.pA) + ')' +
+    var plain = 'Al tener en cuenta «' + d.zl + '», ' + window.Resultado.elige(d.pA,'se detecta asociación de «' + d.xl + '» con «' + yl + '»','no se detecta una asociación clara de «' + d.xl + '» con «' + yl + '»','no es estimable el contraste ajustado de «'+d.xl+'» con «'+yl+'»') + ' (' + pr(d.pA) + ')' +
       (hasI ? (mod ? '; además, el patrón difiere según «' + d.zl + '» (interacción, ' + pr(d.pI) + ')' : '; no hay evidencia de que el patrón difiera según «' + d.zl + '» (interacción, ' + pr(d.pI) + ')') : '') + '.' + (c.dsg ? '' : ' Este control es exploratorio, sin diseño muestral.');
-    return { z: d.zl, x: d.xl, k: c.cl.k, design: !!c.dsg, interaction: hasI, tech: tech, plain: plain, pA: d.pA, pI: d.pI };
+    return { z: d.zl, x: d.xl, k: c.cl.k, design: !!c.dsg, interaction: hasI, tech: tech, plain: plain, n:c.n, pB:d.pB,pA: d.pA, pI: d.pI,eB:d.eB,eA:d.eA,effectMetric:eff };
   }
   function ctlCard(zl, head, rows, cl, intro) {
     return '<div class="ctlcard"><b class="post-h">Control por «' + esc(zl) + '»</b>' + (intro ? '<p class="hint" style="margin:0 0 5px">' + intro + '</p>' : '') +
@@ -1519,6 +1519,8 @@
     o.resultadoComun.sensitivity=o.sensitivity||null;
     o.resultadoComun.publicationStatus=o.exploratory||o.sensitivity&&o.sensitivity.blocked?'noConfirmatorio':o.sensitivity&&o.sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
     if(o.margenes)o.resultadoComun.predictiveMargins=o.margenes;
+    if(o.clusterAggregates)o.resultadoComun.cluster=o.clusterAggregates;
+    if(o.ctl)o.resultadoComun.control={variable:o.ctl.z,n:o.ctl.n,design:o.ctl.design,metric:o.ctl.effectMetric,before:{p:o.ctl.pB,effect:o.ctl.eB,decision:window.Resultado.decision(o.ctl.pB)},after:{p:o.ctl.pA,effect:o.ctl.eA,decision:window.Resultado.decision(o.ctl.pA)},interaction:{tested:o.ctl.interaction,p:o.ctl.pI,decision:o.ctl.interaction?window.Resultado.decision(o.ctl.pI):'noTest'}};
     o.bigIdx = bigIdx(o); o.leadKey = st.mode !== 'reg' && o.three.some(function (q) { return q[0] === 'Tamaño'; }) ? 'Tamaño' : null;
     $('test').textContent = o.test; $('why').textContent = o.why;
     var cells = complementCells(o);

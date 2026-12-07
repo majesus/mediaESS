@@ -197,6 +197,8 @@
     o.cap = (isC ? 'Países' : 'Personas') + ' agrupados por ' + vars.length + ' variables · ' + algoName + ' · k = ' + K; o.n = n;
     o.test = 'Clusterización · ' + algoName; o.why = (isC ? 'Unidad: países (medias ponderadas)' : 'Unidad: personas') + ' · variables tipificadas · ' + vars.length + ' variables';
     o.stats = [['Grupos', K + (C.noise ? ' + ' + C.noise + ' ruido' : '')], ['Silueta media', f(sil.mean, 3)], ['Varianza entre grupos', f(r2 * 100, 0) + ' %']];
+    // Solo agregados: no se exportan asignaciones individuales ni índices de entrevistados.
+    o.clusterAggregates={algorithm:s.algo,unit:isC?'países':'personas',variables:vars.slice(),k:K,n:n,noise:groups.filter(g=>g.k<0).reduce((a,g)=>a+g.n,0),silhouette:sil.mean,calinskiHarabasz:ch,daviesBouldin:db,betweenShare:r2,groups:groups.map((g,i)=>({label:g.k<0?'Ruido':'Grupo '+(g.k+1),n:g.n,means:vars.map((v,j)=>({variable:v,value:cen[i][j],standardized:cenZall[i][j]}))}))};
     o.noP = true; o.weak = !(sil.mean > .50);
     o.verdict = 'Estructura de grupos ' + strength(sil.mean) + ' (silueta ' + f(sil.mean, 2) + ')';
     var desc = describe(vars, labs, cenZall, groups, isC ? 'cty' : 'pers', members);

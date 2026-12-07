@@ -27,3 +27,9 @@ No se cambia un estimando ni se declara validez universal. Si un contraste deja 
 Simulación adicional (semilla 61207, 2.000 réplicas por escenario, tres dominios, seis estratos y ocho PSU por estrato): FWER nula con dominios solapados 5,0% de referencia y 2,35% conservadora; sin solapamiento 6,2% y 1,4%. Potencia de detectar al menos una diferencia bajo desplazamiento de 0,5: 61,5% frente a 49,65% con solapamiento; 17,65% frente a 5,65% sin él. El contraste global también se recalcula con el mínimo de gl. Es un criterio prudencial y tiene coste de potencia; no es una corrección exacta universal.
 
 La verificación R independiente comprueba soporte, EE, IC, p y Holm en un fixture con concentración. Los modelos ajustados y procedimientos multivariantes con inferencia conjunta conservan su política de gl residual específica; esta prueba no autoriza trasladar automáticamente la regla de medias a modelos complejos. El manifiesto de procedencia importada continúa fuera de alcance.
+
+## Rutas especializadas
+
+El contrato agrega los perfiles por grupo y los diagnósticos internos de clusterización (sin identificadores ni asignaciones de personas) y los contrastes antes/después de controlar una tercera variable, con el n de la comparación, métrica, diseño y decisión explícita. El control no afirma que una asociación se mantenga solo por resultar significativa después del ajuste. Estas extensiones preservan los cálculos y las reglas de exportación existentes.
+
+En la batería independiente R se verifica además la disyunción de PSU entre entrenamiento y prueba sobre el fixture sintético, se reajusta la regresión WLS y se recalculan RMSE, RMSE de referencia y relación. El índice Rand ajustado se verifica independientemente a partir de las 12 tablas de contingencia agregadas de las réplicas y se comprueban mediana y extremos. Estos controles comprueban implementación y reproducibilidad, no acreditan validez poblacional ni rendimiento predictivo externo.
