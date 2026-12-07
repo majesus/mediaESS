@@ -32,23 +32,17 @@ write.csv(data.frame(par=as.character(PARES[,"par"]), est=as.numeric(PARES[,"est
       assert.equal(pares.length,js.pairs.length);
       js.pairs.forEach(q=>{const r=pares.find(x=>x.par===(q.i+1)+'-'+(q.j+1));assert(r,'par ausente '+q.i+'-'+q.j);
         close(Math.abs(q.diff),Math.abs(+r.est),1e-8,'ANOVA diferencia');close(q.p,+r.p,1e-6,'ANOVA p del par');close(q.pb,+r.holm,1e-6,'ANOVA p Holm del par');checked+=3;});}
-    // ---- B: módulo avanzado «grupos», tres países (estratos país × estrato)
-    {await page.evaluate(()=>window.__ess.setCountries(['ES','PT','FR']));
-      await page.locator('#mtabs button[data-i="10"]').click();await page.waitForSelector('#sv2-method');
-      await page.selectOption('#sv2-method','groups');await page.selectOption('#sv2-x','estudios');await page.selectOption('#sv2-y','stflife');
-      await page.click('#sv2-run');await page.waitForFunction(()=>/Familia de \d+ comparaciones/.test(document.querySelector('#sv2-result').textContent));
-      const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#sv2-export')]);
-      const ficha=JSON.parse(fs.readFileSync(await dl.path(),'utf8')),r=ficha.result;
+    // ---- B: ANOVA unificado, IC simultáneos y sensibilidad (España y tres países).
+    for(const cs of [['ES'],['ES','PT','FR']]){
+      const js=await page.evaluate(cs=>{const A=window.__ess,st=A.st;A.setCountries(cs);st.mode='manual';st.tab='anova';A.setDefaults();st.sel=Object.assign({},st.sel,{y:'stflife',x:'estudios',z:''});A.renderAll();const o=window.__mediaESS.result;return {code:o.code,r:o.dsg};},cs),r=js.r;
       const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mediaess-r2-'));
-      const code=ficha.referenceR.replace(/\nregTermTest\(/,'\nrt <- regTermTest(').replace(/\ncbind\(par=/,'\nPARES <- cbind(par=').replace(/^cbind\(par=/m,'PARES <- cbind(par=');
-      assert(/PARES <- cbind/.test(code),'captura de pares');
-      runR(code+out,dir);
-      const means=rd(dir,'means.csv'),wald=rd(dir,'wald.csv')[0],pares=rd(dir,'pares.csv');
-      assert.equal(means.length,r.rows.length);
-      r.rows.forEach((row,i)=>{close(row.m,+means[i].m,1e-8,'avanzado media '+row.label);close(row.se,+means[i].se,1e-8,'avanzado EE '+row.label);checked+=2;});
-      close(r.test.stat,+wald.F,1e-6,'avanzado F de Wald');close(r.test.p,+wald.p,1e-6,'avanzado p de Wald');checked+=2;
-      assert.equal(pares.length,r.pairs.length);
-      r.pairs.forEach((q,i)=>{close(Math.abs(q.m),Math.abs(+pares[i].est),1e-4,'avanzado diferencia del par (R redondea a 4 decimales)');close(q.p,+pares[i].p,1e-4,'avanzado p del par (R redondea a 4 decimales)');close(q.pHolm,+pares[i].holm,1e-4,'avanzado p Holm del par (R redondea a 4 decimales)');checked+=3;});}
+      const code=js.code.replace(/\nregTermTest\(/,'\nrt <- regTermTest(')+out.replaceAll('PARES','pares')+`\nwrite.csv(data.frame(a=as.character(by$estudios[pr[1,]]), b=as.character(by$estudios[pr[2,]]), res, holm=pares$p_holm), file.path(Sys.getenv("OUT"), "intervalos.csv"), row.names=FALSE)\nwrite.csv(data.frame(sc,holm=p.adjust(sc[,"p"],"holm",n=m)), file.path(Sys.getenv("OUT"), "sensibilidad.csv"),row.names=FALSE)\n`;
+      runR(code,dir);
+      const ints=rd(dir,'intervalos.csv'),sc=rd(dir,'sensibilidad.csv'),wald=rd(dir,'wald.csv')[0];
+      close(r.test.stat,+wald.F,1e-6,'F Wald');close(r.test.p,+wald.p,1e-6,'p Wald');checked+=2;
+      assert.equal(ints.length,r.pairs.length);
+      ints.forEach((v,i)=>{const q=r.pairs.find(p=>p.a===v.a&&p.b===v.b||p.a===v.b&&p.b===v.a);assert(q,'par ausente');const sign=q.a===v.a?1:-1;for(const [e,z] of [[q,v],[q.sensitivity,sc[i]]]){close(e.m*sign,+z.est,1e-8,'diferencia');close(e.se,+z.se,1e-7,'EE');close(e.df,+z.df,1e-8,'gl');close(sign===1?e.lo:-e.hi,+z.lo,1e-6,'IC inferior');close(sign===1?e.hi:-e.lo,+z.hi,1e-6,'IC superior');close(e.p,+z.p,1e-6,'p');close(e.pHolm,+z.holm,1e-6,'Holm');checked+=7;}});
+    }
     // ---- C: regresión con diseño (lineal, modelo por defecto, y logística con respuesta binaria), España
     for(const model of ['lm','logit']){const js=await page.evaluate(model=>{const A=window.__ess,st=A.st;A.setCountries(['ES']);st.mode='reg';A.setDefaults();if(model==='logit')Object.assign(st.sel,{model:'logit',y:'fuma',lv:'Sí'});A.renderAll();const o=window.__mediaESS.result;return {code:o.code,coefs:o.coefs,design:st.sel.design,model:st.sel.model,err:o.error||null};},model);
       assert(js.design&&js.model===model&&js.coefs&&js.coefs.length,'regresión '+model+' con diseño');

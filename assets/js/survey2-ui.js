@@ -3,13 +3,12 @@
   const A=window.__ess, M=window.Survey2, st=A.st, esc=A.esc, f=A.f, $=id=>document.getElementById(id);
   const ctl=$('sv2-controls'),out=$('sv2-result');
   let signature='',last=null;
-  const methods=[['groups','Medias por grupos · intervalos simultáneos'],['countries','Países · promedio y rangos'],['gap','Brecha bruta y estandarizada'],['adjusted','Medias ajustadas · interacción'],['ordinal','Regresión ordinal · diagnóstico'],['holdout','Predicción · validación por PSU'],['cluster','Estabilidad de segmentos · remuestreo'],['claim','Comprobar afirmación sobre una media']];
+  const methods=[['countries','Países · promedio y rangos'],['gap','Brecha bruta y estandarizada'],['adjusted','Medias ajustadas · interacción'],['ordinal','Regresión ordinal · diagnóstico'],['holdout','Predicción · validación por PSU'],['cluster','Estabilidad de segmentos · remuestreo'],['claim','Comprobar afirmación sobre una media']];
   methods.push(['distribution','Distribución de opiniones · extremos y centro']);
   methods.push(['equivGap','Equivalencia práctica de una brecha · TOST']);
   methods.push(['decomposition','Brechas · descomposición Oaxaca–Blinder']);
   // Ejemplos pedagógicos predefinidos, independientes de los resultados observados.
   const examples={
-    groups:{x:'estudios',y:'stflife',q:'¿Varía la satisfacción vital según el nivel de estudios?',read:'Compare medias e intervalos. El contraste global no identifica los grupos que difieren; consulte los pares con Holm.'},
     countries:{y:'stflife',countries:['ES','PT','IT'],q:'¿Qué países presentan mayor satisfacción vital y con qué certeza?',read:'El punto es el puesto estimado; el intervalo muestra los puestos compatibles con las comparaciones simultáneas. No interprete un orden puntual como definitivo.'},
     gap:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',countries:['ES','PT'],q:'¿Cambia la brecha de satisfacción vital al dar el mismo peso a cada país?',read:'Compare la brecha bruta y la estandarizada. La segunda iguala el peso de los países; no controla todas las características ni establece causas.'},
     adjusted:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',z:'edad',q:'¿Qué diferencia de satisfacción vital se observa al comparar ambos grupos con la misma distribución de edad?',read:'Compare las medias ajustadas y el intervalo de su diferencia. Dependen del modelo y de la población de referencia; no son efectos causales.'},
@@ -40,8 +39,8 @@
     controlNumber=0;
     const read=(id,fallback)=>preset&&Object.prototype.hasOwnProperty.call(preset,id.slice(4))?preset[id.slice(4)]:val(id,fallback);
     if(!st.ds||!A.hasDesign()){ctl.innerHTML='<p class="hint">Se necesitan país, anweight, stratum y psu válidos.</p>';out.textContent='';last=null;return;}
-    let m=read('sv2-method','groups'),x=read('sv2-x','estudios'),y=read('sv2-y','stflife'),a=read('sv2-a',''),b=read('sv2-b',''),z=read('sv2-z','edad');
-    if(multiRound())m='trend';else if(!methods.some(([k])=>k===m))m='groups';
+    let m=read('sv2-method','countries'),x=read('sv2-x','estudios'),y=read('sv2-y','stflife'),a=read('sv2-a',''),b=read('sv2-b',''),z=read('sv2-z','edad');
+    if(multiRound())m='trend';else if(!methods.some(([k])=>k===m))m='countries';
     let t=read('sv2-threshold','5'),margin=read('sv2-margin','0'),dir=read('sv2-dir','gt');
     const continuous=['ordinal','holdout','cluster'];
     let X=continuous.includes(m)?numeric():categorical(),Y=m==='ordinal'?st.ds.cols.filter(c=>!c.hidden&&!reserved(c)&&c.nuniq>=3&&c.nuniq<=11&&(c.type==='num'||c.measure==='ordinal'&&(c.numericCandidate||ordText(c)))):numeric();
@@ -82,7 +81,6 @@
     let metric='',label='',extra='',entry=null,scale=1;
     const num=(v,d=2)=>Number.isFinite(v)?f(v,d):'No estimable';
     switch(method){
-      case 'groups':{const ms=r.rows.filter(e=>Number.isFinite(e.m)).map(e=>e.m);metric=ms.length>1?num(Math.max(...ms)-Math.min(...ms)):'No estimable';label='Distancia entre las medias extremas (unidades)';extra='La comparación global no identifica qué pares difieren; consulte la tabla.';break;}
       case 'countries':entry=r.population;label='Media de personas ponderadas';extra='Media con igual peso por país: '+num(r.equal.m)+'. Consulte los intervalos de puesto.';break;
       case 'gap':entry=r.raw;label='Diferencia bruta A − B';extra='Con igual peso por país: '+num(r.equal.m)+'. No implica causalidad.';break;
       case 'adjusted':entry=r.gap;label='Diferencia ajustada A − B';extra='Comparación según el modelo y los casos completos, no causal.';break;
@@ -101,7 +99,7 @@
     const ref=blocked?' (referencia)':'';
     if(entry&&method!=='equivGap'&&method!=='claim'&&Number.isFinite(entry.lo)&&Number.isFinite(entry.hi))chips.push('IC 95 %'+ref+': '+num(entry.lo*scale)+' a '+num(entry.hi*scale));
     if((method==='equivGap'||method==='claim')&&Number.isFinite(r.lo)&&Number.isFinite(r.hi))chips.push('IC '+(method==='equivGap'?90:r.level)+' %'+ref+': '+num(r.lo*scale)+' a '+num(r.hi*scale));
-    const p0=method==='groups'?r.test.p:['gap','adjusted'].includes(method)?entry?.p:method==='ordinal'?r.diagnostic.p:null;
+    const p0=['gap','adjusted'].includes(method)?entry?.p:method==='ordinal'?r.diagnostic.p:null;
     if(Number.isFinite(p0))chips.push('p'+(method==='ordinal'?' del diagnóstico':'')+ref+' '+A.fp(p0));
     if(Number.isFinite(r.pTOST)&&(method==='equivGap'||method==='claim'))chips.push('p TOST'+ref+' '+A.fp(r.pTOST));
     if(context.fiabilidad)chips.push('Fiabilidad: '+context.fiabilidad.label.toLowerCase());
@@ -147,9 +145,7 @@
       let method=val('sv2-method'),x=val('sv2-x',''),y=val('sv2-y'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','');
       const col=k=>st.ds.byK[k]?.v,d=method==='trend'?{n:st.ds.n}:M.design(col('anweight'),col('stratum'),col('psu'),col('cntry'));
       let r,h='';
-      if(method==='groups'){
-        r=M.groups(d,col(y),col(x));h='<h3>Medias y contrastes de diseño</h3><p>Wald F = '+f(r.test.stat,3)+' · p '+A.fp(r.test.p)+'</p><p class="hint">El contraste global coincide con ANOVA con diseño ESS. Esta vista añade intervalos de confianza simultáneos de las diferencias entre todos los pares.</p>'+table(['Grupo','Media','EE','IC 95%','n'],r.rows.map(e=>[...eRow(e.label,e),e.n]))+table(['Diferencia A − B','Estimación','EE','IC simultáneo Bonferroni','p Holm'],r.pairs.map(e=>[...eRow(e.a+' − '+e.b,e),A.fp(e.pHolm)]));
-      }else if(method==='countries'){
+      if(method==='countries'){
         r=M.countries(d,col(y));h='<h3>Dos estimandos distintos</h3>'+table(['Estimando','Media','EE','IC 95%'],[eRow('Personas ponderadas',r.population),eRow('Países con peso igual',r.equal)])+table(['País','Media','EE','IC 95%','Puesto puntual','Posición posible (95% familiar)','n'],r.rows.map(e=>[...eRow(A.CNAME(e.label),e),r.ranking.k>1?e.rank+(e.tied?' (empate)':''):'—',r.ranking.k>1?e.best+'–'+e.worst:'—',e.n]))+'<p class="hint">Rangos conservadores de posiciones: se cuentan diferencias simultáneas en todos los pares (Bonferroni). No son un ranking exacto.'+(r.ranking.nonEstimablePairs?' '+r.ranking.nonEstimablePairs+' pares no estimables de '+r.ranking.pairs+'; no se establece su orden.':'')+(r.ranking.k<2?' Un solo país: no hay ranking comparativo.':'')+'</p>';
       }else if(method==='gap'){
         r=M.standardizedGap(d,col(y),col(x),a,b);h='<h3>Brecha '+esc(a)+' − '+esc(b)+'</h3>'+table(['Estimando','Diferencia','EE','IC 95%'],[eRow('Bruta, poblacional',r.raw),eRow('Intra-país, países con peso igual',r.equal)])+table(['País','Brecha','EE','IC 95%','n A/B'],r.rows.map(e=>[...eRow(A.CNAME(e.label),e),e.nA+'/'+e.nB]))+'<p class="hint">La estandarización iguala la composición por país de los dos grupos; no controla otras covariables ni identifica causalidad.</p>';

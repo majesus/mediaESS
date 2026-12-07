@@ -845,14 +845,15 @@
     if (D && D.ok) {
       var r = D.r, effD = S.magnitude(r.eta2, [.01, .06, .14]), rowsD = labs.map(function (l) { return r.rows.filter(function (x) { return x.label === l; })[0]; }), mD = rowsD.length * (rowsD.length - 1) / 2;
       var stD = rowsD.map(function (g) { return { n: g.n, m: g.m, sd: g.sd, ci: [g.lo, g.hi] }; }), prD = [];
-      r.pairs.forEach(function (q) { var i = labs.indexOf(q.a), j = labs.indexOf(q.b), lo = Math.min(i, j), hi = Math.max(i, j); prD.push({ i: lo, j: hi, p: q.p, pb: NaN, diff: stD[hi].m - stD[lo].m }); });
-      S.holmAdjust(prD.map(function (x) { return x.p; })).forEach(function (a, i) { prD[i].pb = a; });
+      r.pairs.forEach(function (q) { var i = labs.indexOf(q.a), j = labs.indexOf(q.b), lo = Math.min(i, j), hi = Math.max(i, j); prD.push({ i: lo, j: hi, p: q.p, pb: q.pHolm, diff: stD[hi].m - stD[lo].m }); });
       var sgD = prD.filter(function (q) { return q.pb < .05; }).length, hiD = 0, loD = 0;
       stD.forEach(function (g, j) { if (g.m > stD[hiD].m) hiD = j; if (g.m < stD[loD].m) loD = j; });
       o.test = 'ANOVA de un factor · Wald con diseño (ESS)'; o.p = r.p; o.n = r.n; o.eff = effD; o.tree = 'anova';
       o.editorialClassic = { kind: 'anova', y: cy.l, x: cx.l, eta2: r.eta2, groups: labs.map(function (l, i) { return { label: l, mean: stD[i].m }; }), pairs: prD.map(function (q) { return { a: labs[q.i], b: labs[q.j], p: q.pb }; }) };
       o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', sgD + ' / ' + mD]];
       o.svg = chartMeans(labs, stD, r.gm, 'Media ponderada e IC 95 % de diseño · eje ampliado al rango de las medias');
+      // Reutiliza exactamente los contrastes del motor (A − B) y su IC familiar.
+      if(window.MediaESSAdvancedCharts){var fg=window.MediaESSAdvancedCharts.charts('groups',r,{})[1];if(fg)o.charts2=[{kind:'pairIntervals',title:fg.title,note:fg.note,svg:fg.svg,h:Number(fg.viewBox.split(' ')[3]),exportable:true}];}
       o.verdict = vdD(r.p, cx, cy, dirGrp(cy, labs[hiD], true));
       o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(effD, r.p, cx.l, cy.l, true);
       window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
@@ -860,8 +861,9 @@
         ['Tamaño', 'Las medias ponderadas van de ' + f(stD[loD].m, 2) + ' («' + labs[loD] + '») a ' + f(stD[hiD].m, 2) + ' («' + labs[hiD] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (η² ' + effD + ').'],
         ['Relevancia', relevance(r.p, effD, '«' + cx.l + '»', true)]];
       o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sgD + ' de ' + mD + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
+      o.post += '<b class="post-h">Diferencias entre todos los pares · IC simultáneos</b><div class="datawrap"><table><thead><tr><th>Grupo A − grupo B</th><th>Diferencia</th><th>EE (Taylor)</th><th>IC 95 % simultáneo (Bonferroni)</th><th>p Holm</th></tr></thead><tbody>'+r.pairs.map(function(q){return '<tr><td>'+esc(q.a)+' − '+esc(q.b)+'</td><td>'+f(q.m,3)+'</td><td>'+f(q.se,3)+'</td><td>'+(q.noInference?'No estimable':f(q.lo,3)+' a '+f(q.hi,3))+'</td><td>'+fp(q.pHolm)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">Se contrastan los '+mD+' pares. Holm ajusta los valores p; Bonferroni proporciona intervalos simultáneos con cobertura familiar nominal del 95 %. Un intervalo puede incluir cero aunque p Holm sea inferior a 0,05. Ninguno acredita equivalencia.</p>';
       dsgDone(o, D, 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)));
-      return dsgFinish(o, D, code, rFactor(fx) + '\n' + dsgSetup() + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fx) + ', des)\nregTermTest(fit, ~' + fname(fx) + ', df = degf(des))   # F de Wald con gl de diseño\nby <- svyby(~' + rn(cy.k) + ', ~' + fname(fx) + ', des, svymean, na.rm = TRUE, covmat = TRUE)\nby   # medias ponderadas por grupo\n# Todos los pares (t con los gl de diseño) y p ajustado de Holm\nk <- length(coef(by)); pr <- combn(k, 2)\nres <- t(apply(pr, 2, function(i) { cc <- rep(0, k); cc[i[1]] <- 1; cc[i[2]] <- -1; e <- svycontrast(by, cc); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); c(est = est, se = se, p = 2 * pt(-abs(est / se), degf(des))) }))\npares <- data.frame(par = apply(pr, 2, paste, collapse = "-"), res, p_holm = p.adjust(res[, "p"], "holm"))\npares');
+      return dsgFinish(o, D, code, rFactor(fx) + '\n' + dsgSetup() + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fx) + ', des)\nregTermTest(fit, ~' + fname(fx) + ', df = degf(des))   # F de Wald con gl de diseño\nby <- svyby(~' + rn(cy.k) + ', ~' + fname(fx) + ', des, svymean, na.rm = TRUE, covmat = TRUE)\nby   # medias ponderadas por grupo\n# Todos los pares: IC simultáneos de Bonferroni, p ajustado de Holm\nk <- length(coef(by)); pr <- combn(k, 2); m <- ncol(pr)\ncontrast_pair <- function(i, df) { cc <- rep(0, k); cc[i[1]] <- 1; cc[i[2]] <- -1; e <- svycontrast(by, cc); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); if(df<=0 || !is.finite(se) || se<=0) return(c(df=df,est=est,se=se,lo=NA,hi=NA,p=NA)); q <- qt(1-.05/(2*m),df); c(df=df,est=est,se=se,lo=est-q*se,hi=est+q*se,p=2*pt(-abs(est/se),df)) }\nres <- t(apply(pr, 2, function(i) contrast_pair(i, degf(des))))\npares <- data.frame(par = apply(pr, 2, paste, collapse = "-"), res, p_holm = p.adjust(res[, "p"], "holm", n=m))\npares\n# Sensibilidad: gl mínimos de soporte de los dos dominios, misma varianza Taylor.\nvalid <- !is.na(datos$' + rn(cy.k) + ') & !is.na(' + rRef(fx) + ')\nsupport <- sapply(by[["' + fx.col.k + (fx.col.type==='num'?'_f':'') + '"]], function(g){ a <- datos[valid & as.character(' + rRef(fx) + ')==as.character(g),]; nrow(unique(a[,c("cntry","stratum","psu")]))-nrow(unique(a[,c("cntry","stratum")])) })\nsc <- t(apply(pr,2,function(i) contrast_pair(i,min(support[i],degf(des)))))\nprint(cbind(sc,p_holm=p.adjust(sc[,"p"],"holm",n=m)))');
     }
     if (D && !D.ok && labs.length > 12) D.why = 'el diseño admite entre 2 y 12 grupos';
     return dsgFinish(o, D, code);
@@ -1526,7 +1528,7 @@
       o.read='<p><b>Solo referencia, no confirmatoria.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.read||'');
       o.post='<p class="hint"><b>Contrastes de referencia, no confirmatorios.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.post||'');
     }
-    if(o.sensitivity&&o.sensitivity.rows.length)o.code+='\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
+    if(o.sensitivity&&o.sensitivity.rows.length)o.code+=o.dsg&&o.dsg.kind==='groups'?'\n# Los pares de referencia y su sensibilidad conservadora están en pares y sc; consulte también la advertencia global en la consola y en el JSON.':'\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
     if(!st.meta.ess&&st.mode==='cty'){
       o.three=o.three.map(q=>q[0].endsWith('Alcance')?['Alcance','Archivo importado: población y procedencia por verificar. No extrapolar.']:q);
       o.read='<p><b>Archivo importado:</b> población y diseño declarado por verificar; no extrapolar.</p>'+(o.read||'');
@@ -1574,7 +1576,7 @@
     var an = d.an, labs = d.labs, g = d.st, k = labs.length, P = {};
     an.pairs.forEach(function (q) { P[q.i + '_' + q.j] = q; });
     var sig = an.pairs.filter(function (q) { return q.pb < .05; }).length;
-    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + sig + ' de ' + an.m + ' pares de grupos difieren de forma significativa. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p corregido (p<sub>Holm</sub> = p × ' + an.m + ').</p>';
+    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + sig + ' de ' + an.m + ' pares de grupos difieren de forma significativa. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p ajustado mediante Holm.</p>';
     h += '<table><thead><tr><th></th>';
     for (var c = 0; c < k - 1; c++) h += '<th>' + esc(labs[c]) + '<small>x̄ = ' + f(g[c].m, 2) + ' · n = ' + g[c].n + '</small></th>';
     h += '</tr></thead><tbody>';
