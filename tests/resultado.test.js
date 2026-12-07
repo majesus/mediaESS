@@ -47,6 +47,7 @@ console.log('Resultado.elige comprobado.');
  const g=S.holmAdjust([-.1,.02]);assert(Number.isNaN(g[0]));assert(Math.abs(g[1]-.04)<1e-15);}
 // P0-3 · Varianzas: truncamiento a cero solo dentro de la tolerancia relativa a la escala; nunca EE 0 por una varianza materialmente negativa
 {const v=R.seDesdeVarianza;assert.deepEqual(v(4,4),{se:2,estado:'ok'});assert.deepEqual(v(0,1),{se:0,estado:'nula'});
+ assert.deepEqual(v(1e-10,1),{se:1e-5,estado:'ok'});
  assert.deepEqual(v(-1e-12,1e-2),{se:0,estado:'nula'});assert.equal(v(-1e-6,1e-2).estado,'negativa');assert(Number.isNaN(v(-1e-6,1e-2).se));
  assert.equal(v(-1e-20).estado,'negativa');assert.equal(v(NaN,1).estado,'noEst');assert.equal(v(Infinity,1).estado,'noEst');}
 // los avisos del motor (perfil extrapolado o con soporte limitado) pasan al estado de fiabilidad

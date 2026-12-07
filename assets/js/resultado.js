@@ -22,13 +22,13 @@
     var m = adjP.length, est = adjP.filter(pValido), sig = est.filter(function (p) { return p < ALPHA; }).length;
     return { metodo: metodo || 'Holm', m: m, estimables: est.length, significativos: sig, noEstimables: m - est.length };
   }
-  /** Error típico a partir de una varianza calculada. {se, estado}: 'ok' (v > TOL_VAR · escala); 'nula' (|v| ≤ TOL_VAR · escala:
+  /** Error típico a partir de una varianza calculada. {se, estado}: 'ok' (v > 0); 'nula' (v = 0 o −TOL_VAR · escala ≤ v < 0:
    * indistinguible de 0 por redondeo, se trunca a 0 y no admite t ni IC); 'negativa' (materialmente negativa) y 'noEst' (no
    * finita): se = NaN. Sin escala, solo v = 0 exacto es 'nula'. */
   function seDesdeVarianza(v, escala) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return { se: NaN, estado: 'noEst' };
     var e = typeof escala === 'number' && Number.isFinite(escala) && escala > 0 ? escala : 0;
-    if (v === 0 || Math.abs(v) <= TOL_VAR * e) return { se: 0, estado: 'nula' };
+    if (v === 0 || (v < 0 && -v <= TOL_VAR * e)) return { se: 0, estado: 'nula' };
     return v > 0 ? { se: Math.sqrt(v), estado: 'ok' } : { se: NaN, estado: 'negativa' };
   }
   /** Estado inferencial de un contraste (P0-1). Entrada: { estimacion, inferior, superior (IC individual), nulo (0 por defecto),

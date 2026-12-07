@@ -596,6 +596,17 @@
         if (cond.length > 1 && !cond.some(function (c0) { return globalOut(c0.pq.k); })) sets.forEach(function (S0) { var nS = S0.mem.filter(function (q) { return cond.every(function (c0) { return c0.ok(q); }); }).length; if (nS < MINS) add(nS ? 'soporteLimitado' : 'extrapolacion', null, (nS ? 'soporte limitado para la combinación del perfil' : 'ningún caso de la base con la combinación del perfil') + ' (' + profTxt.map(function (q) { return q.label + ' = ' + q.val; }).join(', ') + ')', S0.label, nS); });
         if (F.num && modK && !M.num) { var mv0 = vOf(modK), hF = .5 * F.sd; M.present.forEach(function (lv) { var mem = [], gT = '«' + M.label + '» = «' + M.levels[lv] + '»'; mv0.forEach(function (v, q) { if (v === lv) mem.push(q); }); var mn = Infinity, mx = -Infinity; mem.forEach(function (q) { mn = Math.min(mn, fxs[q]); mx = Math.max(mx, fxs[q]); });
           fvals.forEach(function (fv, fi) { var hd = '«' + F.label + '» = ' + f(fv, 1) + ' (' + flabs[fi].join(' = ') + ')'; if (fv < mn || fv > mx) add('extrapolacion', F.k, hd + ' queda fuera del rango observado', gT, null); else { var nS = mem.filter(function (q) { return Math.abs(fxs[q] - fv) <= hF; }).length; if (nS < MINS) add('soporteLimitado', F.k, 'soporte limitado para ' + hd + ' (casos a ± 0,5 DE)', gT, nS); } }); }); }
+        if (modK && M.num) {
+          var mv = vOf(modK), me = ENC[modK];
+          grp.forEach(function (g) {
+            var hd = '«' + M.label + '» = ' + g.label;
+            if (g.v < me.min || g.v > me.max) add('extrapolacion', modK, hd + ' queda fuera del rango observado', ' (' + f(me.min, 1) + ' a ' + f(me.max, 1) + ')', null);
+            else sets.forEach(function (S0) {
+              var ns0 = S0.mem.filter(function (q) { return Math.abs(mv[q] - g.v) <= .5 * M.sd && cond.every(function (z) { return z.ok(q); }); }).length;
+              if (ns0 < MINS) add('soporteLimitado', modK, 'soporte limitado para ' + hd + ' (casos a ± 0,5 DE y perfil fijado)', S0.label, ns0);
+            });
+          });
+        }
         Object.keys(acc).forEach(function (id) { var a = acc[id], glob = a.g.filter(function (g) { return !g.t || /^ \(/.test(g.t); }), grp = a.g.filter(function (g) { return g.t && !/^ \(/.test(g.t); });
           var det = function (g) { return g.n === null ? '' : ': ' + g.n + ' casos'; };
           avisos.push({ tipo: a.tipo, variable: a.variable, grupos: grp.map(function (g) { return g.t; }), texto: a.head + (glob.length ? (glob[0].t || '') + det(glob[0]) : '') + (grp.length ? (glob.length ? '; también' : '') + ' en ' + (grp.length > 1 ? 'los grupos ' : 'el grupo ') + grp.map(function (g) { return g.t + det(g); }).join(', ') : '') + (a.tipo === 'extrapolacion' ? ': extrapolación del modelo' : '') }); });
