@@ -59,3 +59,26 @@ ra.editorial.items[1].sig=false;assert.match(C.main(ra,c)[0].text,/ningún predi
  rr=C.advanced('groups',{test:{p:NaN},rows:[{label:'A',m:4},{label:'B',m:3}],pairs:[]},{...base,x:'Edad',y:'Valor'});
  assert.match(rr[1].text,/no es estimable/);assert.doesNotMatch(rr[1].text,/No se detectan diferencias/);
  console.log('Orden diferencia → evidencia → relevancia comprobado en chi, binomial y grupos.');}
+
+// Auditoría del PR 52 (márgenes predictivos con diseño): unidades y decisión inferencial únicas.
+{const mc={...c,mode:'reg',level:'Sí',y:'Fuma actualmente'}, base=(contrasts,model='logit',extra={})=>({test:'Regresión logística binaria',n:1535,p:.0001,stats:[],editorial:{design:true,model,focal:'Edad (años)',form:'lin',moderator:'',controls:['Sexo'],predictors:['Edad (años)','Sexo'],contrasts,margins:{df:374,k:contrasts[0].k,unit:''},...extra},editorialInference:{p:.0001,n:1535,controlled:false,design:true}});
+ // (1) una diferencia de probabilidades de 0,15 (IC 0,05 a 0,25) se comunica en puntos porcentuales, nunca como razón de odds exp(0,15) = 1,16
+ let r=C.main(base([{from:24,to:75,group:'',eta:.15,lo:.05,hi:.25,p:.003,pHolm:.003,k:1,scale:'respuesta'}]),mc);verify(r);
+ for(const i of [1,2]){assert.match(r[i].text,/15,0 puntos porcentuales/);assert.match(r[i].text,/5,0 a 25,0 puntos porcentuales/);assert.doesNotMatch(r[i].text,/razón de (odds|posibilidades)|1,16|1,05|1,28/);}
+ assert.match(r[2].text,/diferencia de probabilidad = 15,0 puntos porcentuales/);assert.match(r[0].text,/es mayor a los 75 años que a los 24/);assert.match(r[3].text,/no son razones de odds/);
+ // Poisson: diferencia de recuentos esperados en su escala, sin exp()
+ r=C.main(base([{from:0,to:2,fromLabel:'Básicos',toLabel:'Superiores',group:'',eta:.48,lo:.15,hi:.81,p:.004,pHolm:.004,k:1,scale:'respuesta'}],'pois'),{...mc,y:'Días con deporte'});verify(r);
+ assert.match(r[2].text,/diferencia de recuento esperado = 0,48 \(IC 95 %: 0,15 a 0,81; p = 0,004\)/);assert.doesNotMatch(r[2].text,/razón de tasas|1,62/);assert.match(r[0].text,/recuento esperado .* es mayor para «Superiores» que para «Básicos»/);
+ // (2) p sin ajustar 0,030, p de Holm 0,060: IC individual que excluye el 0, pero la decisión es «no concluyente» en todos los componentes
+ const two=[{from:24,to:75,group:'Hombre',eta:.12,lo:.012,hi:.228,p:.03,pHolm:.06,k:2,scale:'respuesta'},{from:24,to:75,group:'Mujer',eta:.05,lo:-.02,hi:.12,p:.16,pHolm:.16,k:2,scale:'respuesta'}];
+ r=C.main(base(two,'logit',{moderator:'Sexo'}),mc);verify(r);
+ assert.match(r[0].text,/no se aprecia una diferencia clara/);assert.match(r[0].text,/ajustar por comparaciones múltiples/);assert.doesNotMatch(r[0].text,/es mayor/);
+ assert.match(r[1].text,/se hicieron 2 comparaciones, el resultado no es concluyente/);assert.doesNotMatch(r[1].text,/estadísticamente detectable/);
+ assert.match(r[2].text,/p ajustado por Holm = 0,060 sobre 2 comparaciones/);assert.match(r[2].text,/IC 95 % individual/);assert.match(r[2].text,/tras el ajuste de Holm por 2 comparaciones el resultado no es concluyente/);assert.doesNotMatch(r[2].text,/Contraste estadísticamente significativo/);
+ assert.match(r[2].text,/el mismo criterio de la tarjeta/);
+ // con Holm < 0,05 la decisión es significativa también en el titular
+ two[0].pHolm=.02;r=C.main(base(two,'logit',{moderator:'Sexo'}),mc);assert.match(r[0].text,/^En España, con «Sexo» = «Hombre», la probabilidad estimada .* es mayor a los 75 años que a los 24/);assert.match(r[1].text,/también después de tener en cuenta que se hicieron 2 comparaciones/);
+ // archivo importado con diseño: classic() no afirma «sin ajuste por diseño»
+ const up={mode:'reg',ess:false,y:'conteo',scope:'Archivo',source:'Archivo propio'};r=C.main({...base([{from:0,to:2,fromLabel:'Básicos',toLabel:'Superiores',group:'',eta:.48,lo:.15,hi:.81,p:.004,pHolm:.004,k:1,scale:'respuesta'}],'pois'),exploratory:false},up);
+ verify(r);assert.doesNotMatch(r[1].text+r[2].text,/sin ajuste por diseño/);assert.match(r[2].text,/contraste con el diseño muestral/);}
+console.log('Márgenes predictivos: puntos porcentuales, sin exp(), y una sola decisión inferencial (Holm) en todos los textos.');

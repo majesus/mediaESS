@@ -615,8 +615,9 @@
           (sigB ? 'Es una diferencia ajustada por composición, no un efecto causal.' : 'Con estos datos, la diferencia no se distingue de cero; eso no demuestra que sea nula.');
         effSent = [MG.sentence.replace(/\.$/, '')];
         if (!F.num) formTxt = 'categórica';
-        // el titular de «Cómo contarlo» lee el contraste P10–P90 en la escala de la respuesta, el mismo de la tarjeta
-        if (F.num) editorialContrasts = grp.map(function (g, gi) { var c = MG.con.filter(function (q) { return q.g === gi; })[0]; return { from: MG.fvals[0], to: MG.fvals[MG.fvals.length - 1], group: g.label, eta: c.est, lo: c.lo, hi: c.hi, scale: 'respuesta' }; });
+        // «Cómo contarlo» lee los mismos contrastes que la tarjeta: diferencias de márgenes en la escala de la respuesta
+        // (puntos porcentuales en la logística; nunca exp()) y la misma decisión inferencial (p de Holm sobre la familia)
+        editorialContrasts = MG.con.map(function (c) { return { from: MG.fvals[MG.fref], to: MG.fvals[c.f], fromLabel: F.num ? null : F.levels[MG.fvals[MG.fref]], toLabel: F.num ? null : F.levels[MG.fvals[c.f]], group: c.gLabel, eta: c.est, lo: c.lo, hi: c.hi, p: c.p, pHolm: c.pHolm, k: MG.con.length, scale: 'respuesta' }; });
         E.ylabel = s.model === 'logit' ? 'Probabilidad media prevista de «' + cy.l + '» = «' + lvName + '»' : s.model === 'pois' ? 'Recuento medio esperado de «' + cy.l + '»' : 'Valor medio previsto de «' + cy.l + '»';
         E.notes = ['Forma: ' + formTxt, testTxt ? testTxt.charAt(0).toUpperCase() + testTxt.slice(1) : '', 'Márgenes predictivos: predicción media sobre la muestra con ' + (MG.prof.length ? 'el perfil fijado (' + MG.prof.map(function (q) { return q.label + ' = ' + q.val; }).join(', ') + ') y ' : '') + 'el resto de covariables en sus valores observados · banda = IC 95 % de diseño (gl = ' + f(MG.df, 0) + ')' + (E.pts.length ? ' · puntos = casos observados' + (E.jit ? ' (con ligero desplazamiento aleatorio)' : '') : E.bins.length ? ' · círculos = medias observadas por tramos' : '')];
       }
@@ -706,7 +707,7 @@
     if (testTxt) o.ficha.push(['Contrastes de forma', testTxt]);
     o.ficha.push(['Contraste por variable', 'Wald conjunto ' + (isFinite(res.df) && s.model !== 'ord' ? 'F (gl del ' + (design ? 'diseño' : 'modelo') + ')' : 'χ²') + '; no depende de la referencia'], ['Valores perdidos', 'Casos completos: ' + f(nU, 0) + ' de ' + f(n0, 0) + ' (' + f(nU / n0 * 100, 1) + ' %)'], ['Ajuste', plain(o.stats.map(function (q) { return q[0] + ' ' + q[1]; }).join(' · '))]);
     o.key = [o.verdict, sizeTxt].concat(E && testTxt ? [testTxt.charAt(0).toUpperCase() + testTxt.slice(1)] : [], E && effSent.length ? [effSent.join('; ')] : [], E ? [] : sentences.slice(0, 2));
-    o.editorial={design:design,model:s.model,focal:F.label||'',form:form,moderator:modK?M.label:'',predictors:xs.map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),controls:xs.filter(k=>k!==F.k).map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),contrasts:editorialContrasts,focalTest:joint.find(j=>j.k===F.k)?.w||null};
+    o.editorial={design:design,model:s.model,focal:F.label||'',form:form,moderator:modK?M.label:'',moderatorNum:!!(modK&&M.num),predictors:xs.map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),controls:xs.filter(k=>k!==F.k&&k!==modK).map(k=>colOf(k).l).concat(useFE?['País (efectos fijos)']:[]),contrasts:editorialContrasts,margins:MG?{df:MG.df,k:MG.con.length,unit:cy.unit||''}:null,focalTest:joint.find(j=>j.k===F.k)?.w||null};
     // Sin predictor focal: un resumen conciso por predictor (efecto, IC y p) para la tarjeta y los textos
     var allItems = [];
     if (!F.k) {

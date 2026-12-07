@@ -30,4 +30,45 @@ for (const family of ['binomial', 'gaussian']) {
   const pr = ML.predictRow(g.coef.map(c => c.b), g.V, [1, 1, 0, 0, 1]), lin = family === 'binomial' ? 1 / (1 + Math.exp(-pr.eta)) : pr.eta, me = family === 'binomial' ? lin * (1 - lin) : 1;
   near(f.m[0], lin, 1e-12, family + ' perfil completo: predicción condicional'); near(Math.sqrt(f.V[0][0]), me * pr.se, 1e-9, family + ' perfil completo: EE por el método delta');
 }
+
+// ---- Auditoría del PR 52: Poisson, perfiles extremos y contrastes múltiples ----
+const ST = require('../assets/js/stats.js');
+const ccP = all.filter(r => r.dosprt !== '' && r.dosprt !== undefined && r.sexo && r.edad && r.estudios);
+const XP = ccP.map(enc), yP = ccP.map(r => +r.dosprt), DP = { w: ccP.map(r => +r.anweight), strata: ccP.map(r => r.stratum), psu: ccP.map(r => r.psu), fullStrata: D.fullStrata, fullPsu: D.fullPsu };
+{ // Poisson (cuasi-Poisson con diseño): sándwich, margen = media ponderada de exp(xβ), perfil completo por el método delta, contrastes en la escala del recuento
+  const g = ML.glm(yP, XP, Object.assign({ family: 'poisson', quasi: true }, DP)); assert(!g.error && g.converged, 'Poisson: ajuste');
+  const b = g.coef.map(c => c.b), IF = XP.map((x, i) => { const mu = Math.exp(x.reduce((s, v, j) => s + v * b[j], 0)), r = DP.w[i] * (yP[i] - mu); return g.Ainv.map(row => row.reduce((s, a, l) => s + a * x[l], 0) * r); });
+  const VIF = ML.designCov(IF, DP.strata, DP.psu, DP.fullStrata, DP.fullPsu); g.V.forEach((row, a) => row.forEach((v, c) => near(VIF[a][c], v, 1e-9, 'Poisson V[' + a + '][' + c + ']')));
+  const base = Object.assign({ family: 'poisson', beta: b, Ainv: g.Ainv, V: g.V, X: XP, y: yP }, DP), lv = [[0, 0], [1, 0], [0, 1]], spec = lv.map(v => ({ cols: [3, 4], vals: v }));
+  const scen = lv.map(v => r => { const q = r.slice(); q[3] = v[0]; q[4] = v[1]; return q; }), a = ML.margins(Object.assign({ scen }, base)), m = ML.margins(Object.assign({ spec }, base));
+  const W = DP.w.reduce((s, v) => s + v, 0);
+  lv.forEach((v, k) => { const man = XP.reduce((s, x, i) => { const q = x.slice(); q[3] = v[0]; q[4] = v[1]; return s + DP.w[i] * Math.exp(q.reduce((t, z, j) => t + z * b[j], 0)); }, 0) / W;
+    near(m.m[k], man, 1e-12, 'Poisson: margen = media ponderada de exp(xβ) ' + k); near(a.m[k], m.m[k], 1e-12, 'Poisson: spec ≡ escenarios ' + k); m.V[k].forEach((x, k2) => near(x, a.V[k][k2], 1e-10, 'Poisson: V spec')); assert(m.m[k] > 0); });
+  const c = ML.marginContrast(m, [-1, 0, 1]); near(c.est, m.m[2] - m.m[0], 1e-12, 'Poisson: Δ en recuentos, sin exp()'); assert(Math.abs(c.est - Math.exp(b[4])) > 0.05, 'Poisson: Δ no es la razón de tasas');
+  const f = ML.margins(Object.assign({ spec: [{ cols: [1, 2, 3, 4], vals: [1, 0, 0, 1] }] }, base)), pr = ML.predictRow(b, g.V, [1, 1, 0, 0, 1]);
+  near(f.m[0], Math.exp(pr.eta), 1e-12, 'Poisson: perfil completo = exp(η)'); near(Math.sqrt(f.V[0][0]), Math.exp(pr.eta) * pr.se, 1e-9, 'Poisson: EE del perfil = μ·EE(η)'); near(f.Vcov[0][0] + 1, 1, 1e-14, 'Poisson: perfil completo sin variabilidad de composición');
+}
+{ // perfiles extremos (logística): edad tipificada a ±6 DE y a ±40 DE (extrapolación), con el resto fijado y con la composición observada
+  const g = ML.glm(y, X, Object.assign({ family: 'binomial' }, D)), b = g.coef.map(c => c.b), base = Object.assign({ family: 'binomial', beta: b, Ainv: g.Ainv, V: g.V, X, y }, D);
+  for (const z of [-40, -6, 6, 40]) {
+    const all1 = ML.margins(Object.assign({ spec: [{ cols: [1, 2, 3, 4], vals: [1, z, 0, 1] }] }, base)), pr = ML.predictRow(b, g.V, [1, 1, z, 0, 1]), pz = 1 / (1 + Math.exp(-pr.eta));
+    assert(all1.m[0] > 0 && all1.m[0] < 1 && Number.isFinite(all1.V[0][0]) && all1.V[0][0] >= 0, 'perfil extremo z = ' + z + ': margen en (0, 1) y varianza finita');
+    near(all1.m[0], pz, 1e-12, 'perfil extremo z = ' + z + ': predicción condicional'); near(Math.sqrt(all1.V[0][0]) + 1, pz * (1 - pz) * pr.se + 1, 1e-12, 'perfil extremo z = ' + z + ': EE delta p(1−p)·EE(η)');
+    const obs = ML.margins(Object.assign({ spec: [{ cols: [2], vals: [z] }] }, base)), dg = ML.margins(Object.assign({ spec: [{ cols: [2], vals: [z] }], diag: true }, base));
+    assert(obs.m[0] > 0 && obs.m[0] < 1 && Number.isFinite(obs.V[0][0]) && obs.V[0][0] >= 0, 'perfil extremo z = ' + z + ' (composición observada)');
+    near(dg.se[0] + 1, Math.sqrt(obs.V[0][0]) + 1, 1e-10, 'perfil extremo z = ' + z + ': vía diag ≡ completa'); ok++;
+  }
+}
+{ // contrastes múltiples: coherencia lineal de estimaciones y covarianzas entre contrastes, y Holm como p.adjust(method = "holm")
+  const g = ML.glm(y, X, Object.assign({ family: 'binomial' }, D)), b = g.coef.map(c => c.b), base = Object.assign({ family: 'binomial', beta: b, Ainv: g.Ainv, V: g.V, X, y }, D);
+  const m = ML.margins(Object.assign({ spec: [[0, 0], [1, 0], [0, 1]].map(v => ({ cols: [3, 4], vals: v })) }, base));
+  const L1 = [-1, 1, 0], L2 = [-1, 0, 1], L3 = [0, -1, 1], c1 = ML.marginContrast(m, L1), c2 = ML.marginContrast(m, L2), c3 = ML.marginContrast(m, L3);
+  const cov12 = L1.reduce((s, a, k) => s + L2.reduce((t, bb, k2) => t + a * m.V[k][k2] * bb, 0), 0);
+  near(c3.est, c2.est - c1.est, 1e-12, 'contrastes: Δ3 = Δ2 − Δ1'); near(c3.se * c3.se, c1.se * c1.se + c2.se * c2.se - 2 * cov12, 1e-10, 'contrastes: Var(Δ2 − Δ1) con la covarianza entre contrastes');
+  // Holm frente a p.adjust(c(0.01, 0.04, 0.03, 0.005), "holm") = 0.03, 0.06, 0.06, 0.02 (R 4.x)
+  const h = ST.holmAdjust([0.01, 0.04, 0.03, 0.005]); [0.03, 0.06, 0.06, 0.02].forEach((v, i) => near(h[i], v, 1e-12, 'Holm ' + i));
+  // el caso de la auditoría: p = 0,030 con dos comparaciones → Holm 0,060 (no concluyente)
+  near(ST.holmAdjust([0.03, 0.2])[0], 0.06, 1e-12, 'Holm: 0,030 con 2 comparaciones');
+  const h1 = ST.holmAdjust([0.5, 0.9, 0.8]); h1.forEach(v => assert(v <= 1, 'Holm acotado en 1'));
+}
 console.log('OK · ' + ok + ' comprobaciones de los márgenes predictivos superadas');

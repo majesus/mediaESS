@@ -962,16 +962,9 @@
     var K = ['cntry', 'anweight', 'psu', 'stratum'], miss = K.filter(function (k) { return !F.byK[k]; });
     if (miss.length) return 'faltan las columnas ' + miss.join(', ');
     if (F._dsgIssue !== undefined) return F._dsgIssue;
-    var w = F.byK.anweight, issue = '';
-    // Política única (la misma que Survey2.design): ninguna fila puede carecer de peso positivo, país, estrato o PSU, y cada estrato debe tener ≥ 2 PSU.
-    if (w.type !== 'num') issue = 'anweight no es numérico';
-    else if (w.v.some(function (x) { return x === null || !(x > 0); })) issue = 'hay filas sin peso positivo en anweight';
-    else if (['cntry', 'psu', 'stratum'].some(function (k) { return F.byK[k].v.some(function (x) { return x === null; }); })) issue = 'hay filas sin país, estrato o PSU';
-    else {
-      var P = {}; F.byK.cntry.v.forEach(function (c, i) { var h = c + '\u0001' + F.byK.stratum.v[i]; (P[h] = P[h] || {})[F.byK.psu.v[i]] = 1; });
-      var lone = Object.keys(P).filter(function (h) { return Object.keys(P[h]).length < 2; }).length;
-      if (lone) issue = 'hay ' + lone + ' estratos con una única PSU';
-    }
+    // Política única en Manifiesto.validarDiseno (también la del manifiesto descargable): peso numérico, positivo y finito,
+    // identificadores completos, ≥ 2 PSU por estrato y ≥ 1 gl; la misma que Survey2.design.
+    var issue = window.Manifiesto.validarDiseno(F);
     return (F._dsgIssue = issue);
   }
   function hasDesign() { return !designIssue(); }
@@ -1484,7 +1477,7 @@
     }
     // Conservar el contraste de origen antes de restringir la inferencia poblacional.
     // Un p clásico no es un p ajustado por diseño; solo sirve como evidencia condicional.
-    o.editorialInference={p:!o.noP&&Number.isFinite(o.p)?o.p:null,n:o.n,controlled:false,design:!!o.dsg};
+    o.editorialInference={p:!o.noP&&Number.isFinite(o.p)?o.p:null,n:o.n,controlled:false,design:!!o.dsg||!!(st.mode==='reg'&&o.editorial&&o.editorial.design)};
     if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
     if (st.mode === 'cty') o.post = (o.post || '') + distributionPost();
     if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {

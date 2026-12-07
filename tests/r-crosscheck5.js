@@ -21,7 +21,16 @@ const CASES=[
   {name:'logística, focal categórico con efectos fijos de país (España y Portugal)',c:['ES','PT'],sel:{model:'logit',y:'fuma',lv:'Sí',focal:'estudios',fe:true},tol:1e-6,pm:true},
   {name:'logística, focal numérico con spline cúbico, interacción con sexo y perfil fijado (España y Portugal, efectos fijos)',c:['ES','PT'],sel:{model:'logit',y:'fuma',lv:'Sí',focal:'edad',form:'rcs',knots:'4',mod:'sexo',fe:true,prof:{estudios:'Superiores',cntry:'PT'}},tol:1e-6},
   {name:'lineal, focal polinómico, moderador numérico y todas las covariables fijadas (predicción condicional, Francia)',c:['FR'],sel:{focal:'edad',form:'poly2',mod:'ppltrst',xs:['sexo','edad','estudios','ppltrst'],prof:{sexo:'Mujer',estudios:'Medios'}},tol:1e-8},
+  // Auditoría del PR 52: contrastes múltiples (familia de Holm de 4), perfiles extremos (extrapolación) y Poisson
+  {name:'lineal, focal categórico × moderador categórico: 4 contrastes con Holm (España)',c:['ES'],sel:{focal:'estudios',mod:'sexo'},tol:1e-8,minCon:4},
+  {name:'logística, perfil extremo fuera del rango observado (edad = 110, ingresos altos; España)',c:['ES'],sel:{model:'logit',y:'fuma',lv:'Sí',focal:'estudios',prof:{edad:'110',ingresos:'Altos'}},tol:1e-6,warn:/fuera del rango observado/},
+  {name:'Poisson (cuasi-Poisson) de un archivo importado, focal categórico (España y Portugal)',upload:true,sel:{y:'conteo',model:'pois',xs:['sexo','edad','estudios'],focal:'estudios'},tol:1e-6,pm:true},
+  {name:'Poisson de un archivo importado, focal numérico (P10–P90) con interacción por sexo',upload:true,sel:{y:'conteo',model:'pois',xs:['sexo','edad','estudios'],focal:'edad',mod:'sexo'},tol:1e-6},
+  {name:'Poisson de un archivo importado, perfil extremo con todas las covariables fijadas (edad = 100, estudios superiores)',upload:true,sel:{y:'conteo',model:'pois',xs:['sexo','edad','estudios'],focal:'sexo',prof:{edad:'100',estudios:'Superiores'}},tol:1e-6,warn:/fuera del rango observado/},
 ];
+// archivo importado de recuentos (días con deporte) con las columnas de diseño: el único modo de obtener una Poisson con diseño
+const UP=(()=>{const L=fs.readFileSync(path.join(ROOT,'data','ess11_europa.csv'),'utf8').trim().split(/\r?\n/),H=L[0].split(','),ix=k=>H.indexOf(k),K=['cntry','anweight','psu','stratum','conteo','sexo','edad','estudios'],src={conteo:'dosprt'};
+  return [K.join(',')].concat(L.slice(1).map(l=>l.split(',')).filter(v=>v[ix('cntry')]==='ES'||v[ix('cntry')]==='PT').map(v=>K.map(k=>v[ix(src[k]||k)]).join(','))).join('\n');})();
 (async()=>{
   const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   try{
@@ -31,7 +40,15 @@ const CASES=[
     await page.waitForFunction(()=>window.__ess?.st?.full&&document.querySelector('#headline:not([hidden])'));
     let checked=0;
     for(const C of CASES){
-      const js=await page.evaluate(C=>{const A=window.__ess,st=A.st;A.setCountries(C.c);st.mode='reg';A.setDefaults();Object.assign(st.sel,{design:true},C.sel);A.renderAll();const o=window.__mediaESS.result;
+      let upPath=null;
+      if(C.upload&&!(await page.evaluate(()=>window.__ess.st.full.name==='conteo.csv'))){
+        await page.locator('#file').setInputFiles({name:'conteo.csv',mimeType:'text/csv',buffer:Buffer.from(UP)});
+        await page.waitForFunction(()=>window.__ess.st.full.name==='conteo.csv');
+        for(const k of ['conteo','edad'])await page.selectOption('#variable-type-list [data-measure="'+k+'"]','quantitative');
+        await page.waitForFunction(()=>['conteo','edad'].every(k=>window.__ess.st.full.byK[k].type==='num'));
+      }
+      if(C.upload){upPath=path.join(os.tmpdir(),'mediaess-conteo.csv');fs.writeFileSync(upPath,UP);}
+      const js=await page.evaluate(C=>{const A=window.__ess,st=A.st;if(C.c)A.setCountries(C.c);st.mode='reg';A.setDefaults();Object.assign(st.sel,{design:true},C.sel);A.renderAll();const o=window.__mediaESS.result;
         return {code:o.code,raw:o.raw,err:o.error||null,kind:o.chartKind,fine:o.head&&o.head.fine,post:o.post};},C);
       assert(!js.err,C.name+': '+js.err);
       const M=js.raw&&js.raw.margins;assert(M&&M.rows.length>=2,C.name+': sin márgenes');
@@ -41,7 +58,11 @@ const CASES=[
       const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mediaess-r5-'));
       // La logística es iterativa: R (glm.control por defecto, epsilon = 1e-8) se detiene antes que la consola; en la prueba
       // se ajusta con epsilon = 1e-12 para comparar los márgenes a 1e-6 en vez de a la precisión de la convergencia de R.
-      const code=js.code.replace(/family = quasibinomial\(\)\)/g,'family = quasibinomial(), control = glm.control(epsilon = 1e-12, maxit = 100))');
+      let code=js.code.replace(/family = quasibinomial\(\)\)/g,'family = quasibinomial(), control = glm.control(epsilon = 1e-12, maxit = 100))').replace(/family = quasipoisson\(\)\)/g,'family = quasipoisson(), control = glm.control(epsilon = 1e-12, maxit = 100))');
+      if(upPath){assert(/read\.csv\("(data\/)?conteo\.csv"/.test(code),C.name+': el R exportado debe leer el archivo importado');code=code.replace(/read\.csv\("(data\/)?conteo\.csv"/,'read.csv('+JSON.stringify(upPath));}
+      if(C.minCon)assert(M.con.length>=C.minCon,C.name+': '+M.con.length+' contrastes');
+      if(C.warn)assert(C.warn.test(js.post),C.name+': aviso de extrapolación en la tabla de márgenes');
+      if(C.minCon){const h=M.con.map(c=>c.pHolm),p0=M.con.map(c=>c.p);assert(h.every((v,i)=>v>=p0[i]-1e-15),C.name+': Holm ≥ p');}
       runR(code+out,dir);
       const mR=rd(dir,'margen.csv'),cR=rd(dir,'contrastes.csv'),gl=+rd(dir,'gl.csv')[0].gl,T=C.tol;
       assert.equal(gl,M.df,C.name+': gl del diseño');checked++;
