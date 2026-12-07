@@ -616,7 +616,7 @@
     o.domainAvisos = rows.filter(function(e){return Number.isFinite(e.supportDf)&&e.supportDf<=0;}).map(function(e){return '«'+e.label+'»: sin grados de libertad de soporte para la sensibilidad conservadora.';});
   }
   function dsgFinish(o, D, code, rcode) {
-    if (D && D.ok) { o.code = head() + rcode + '\n\n# --- Contraste clásico, sin diseño (solo orientativo) ---\n' + code.replace(head(), ''); return o; }
+    if (D && D.ok) { o.code = head() + rcode + (o.rSensitivity?'\n\n# Sensibilidad conservadora (misma varianza Taylor)\nmediaess_support <- function(ok){a<-datos[which(ok),c("cntry","stratum","psu"),drop=FALSE];nrow(unique(a))-nrow(unique(a[,c("cntry","stratum"),drop=FALSE]))}\n'+o.rSensitivity:'') + '\n\n# --- Contraste clásico, sin diseño (solo orientativo) ---\n' + code.replace(head(), ''); return o; }
     if (D) o.dsgFail = D.why;
     o.code = code; return o;
   }
@@ -740,6 +740,7 @@
       o.post = o.post.replace('Residuos tipificados corregidos (mayores |z|)', 'Residuos tipificados corregidos de la muestra, sin ponderar (mayores |z|)');
       o.post = '<b class="post-h">Distribución de respuestas por grupo · ponderada</b><div class="datawrap"><table><thead><tr><th>Grupo X</th><th>Respuesta Y</th><th>n válido</th><th>% total</th><th>% dentro de X</th></tr></thead><tbody>'+r.cells.map(function(q){return '<tr><td>'+esc(q.x)+'</td><td>'+esc(q.y)+'</td><td>'+f(q.n,0)+'</td><td>'+f(q.prop*100,1)+'</td><td>'+f(q.rowProp*100,1)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">Compare el % dentro de X para una misma respuesta. Los porcentajes usan los pesos ESS y los casos válidos en ambas variables; n es el recuento sin ponderar.</p>'+o.post;
       dsgDone(o, D, 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)));
+      o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na('+rRef(fx)+')&!is.na('+rRef(fy)+')))\nif(dfs>0)print(c(df=dfs,p=pf(as.numeric(sc$statistic),as.numeric(sc$parameter[1]),as.numeric(sc$parameter[1])*dfs,lower.tail=FALSE))) else print("Sensibilidad no estimable")';
       return dsgFinish(o, D, code, (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\n' + dsgSetup() + 'sc <- svychisq(~' + fname(fx) + ' + ' + fname(fy) + ', des, statistic = "F")   # F de Rao–Scott de segundo orden\nsvytable(~' + fname(fx) + ' + ' + fname(fy) + ', des)         # tabla ponderada');
     }
     return dsgFinish(o, D, code);
@@ -773,6 +774,7 @@
         ['Tamaño', 'Diferencia de ' + f((q.est - s.p0) * 100, 1) + ' puntos porcentuales respecto de p₀ (h de Cohen = ' + f(q.h, 2) + ', efecto ' + effD + ').'],
         ['Relevancia', q.p >= .05 ? 'Resultado no concluyente: el intervalo de diseño es amplio. No demuestra que la proporción sea igual a p₀.' : 'La proporción de la población difiere de la referencia bajo el diseño: revise si p₀ era un supuesto razonable y si la desviación tiene consecuencias prácticas.']];
       dsgDone(o, D, 'p exacto ' + (b.p < .001 ? '< 0,001' : '= ' + f(b.p, 3)) + ', IC de Clopper-Pearson ' + f(b.ci[0] * 100, 1) + ' %–' + f(b.ci[1] * 100, 1) + ' %');
+      o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na('+rRef(fv)+')))\npe<-as.numeric(coef(e));sp<-as.numeric(SE(e));if(dfs>0&&sp>0&&pe>0&&pe<1){l<-qlogis(pe);q<-qt(.975,dfs)*sp/(pe*(1-pe));print(c(df=dfs,lo=plogis(l-q),hi=plogis(l+q),p='+ (s.alt==='greater'?'pt(tt,dfs,lower.tail=FALSE)':s.alt==='less'?'pt(tt,dfs)':'2*pt(-abs(tt),dfs)') +'))}else print("Sensibilidad no estimable")';
       return dsgFinish(o, D, code, rFactor(fv) + '\n' + dsgSetup() + 'des <- update(des, I = as.numeric(' + rRef(fv).replace('datos$', '') + ' == ' + rs(s.lv) + '))   # NA donde falta la variable\ne <- svymean(~I, des, na.rm = TRUE)\nci <- svyciprop(~I, des, method = "logit", na.rm = TRUE)\nconfint(ci)                                     # IC 95 % logit con gl de diseño\ntt <- as.numeric((coef(e) - ' + s.p0 + ') / SE(e))\n' + (s.alt === 'greater' ? 'pt(tt, degf(des), lower.tail = FALSE)' : s.alt === 'less' ? 'pt(tt, degf(des))' : '2 * pt(-abs(tt), degf(des))') + '   # p de Wald con gl de diseño');
     }
     return dsgFinish(o, D, code);
@@ -959,6 +961,7 @@
         ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
         ['Relevancia', relevance(q.p, effD, 'esta relación', true) + ' Correlación no implica causalidad.']];
       dsgDone(o, D, 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)));
+      o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na(datos$'+rn(cx.k)+')&!is.na(datos$'+rn(cy.k)+')))\nif(dfs>0&&se>0&&abs(r)<1){q<-qt(.975,dfs)*se/(1-r^2);print(c(df=dfs,lo=tanh(atanh(r)-q),hi=tanh(atanh(r)+q),p=2*pt(-abs(r/se),dfs)))}else print("Sensibilidad no estimable")';
       return dsgFinish(o, D, code, dsgSetup() + 'des <- update(des, XX = ' + rn(cx.k) + '^2, YY = ' + rn(cy.k) + '^2, XY = ' + rn(cx.k) + ' * ' + rn(cy.k) + ')\nm <- svymean(~' + rn(cx.k) + ' + ' + rn(cy.k) + ' + XX + YY + XY, des, na.rm = TRUE)\nrc <- svycontrast(m, quote((XY - ' + rn(cx.k) + ' * ' + rn(cy.k) + ') / sqrt((XX - ' + rn(cx.k) + '^2) * (YY - ' + rn(cy.k) + '^2))))   # r ponderada y su EE\nr <- as.numeric(coef(rc)); se <- as.numeric(SE(rc)); g <- degf(des)\nc(r = r, ee = se, p = 2 * pt(-abs(r / se), g), lo = tanh(atanh(r) - qt(.975, g) * se / (1 - r^2)), hi = tanh(atanh(r) + qt(.975, g) * se / (1 - r^2)))   # p de t con gl de diseño; IC delta en escala de Fisher');
     }
     return dsgFinish(o, D, code);
@@ -1529,7 +1532,7 @@
       o.read='<p><b>Solo referencia, no confirmatoria.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.read||'');
       o.post='<p class="hint"><b>Contrastes de referencia, no confirmatorios.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.post||'');
     }
-    if(o.sensitivity&&o.sensitivity.rows.length)o.code+=o.dsg&&o.dsg.kind==='groups'?'\n# Los pares de referencia y su sensibilidad conservadora están en pares y sc; consulte también la advertencia global en la consola y en el JSON.':'\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
+    if(o.sensitivity&&o.sensitivity.rows.length)o.code+=o.dsg&&o.dsg.kind==='groups'?'\n# Los pares de referencia y su sensibilidad conservadora están en pares y sc; consulte también la advertencia global en la consola y en el JSON.':o.rSensitivity?'\n# Se incluye la sensibilidad conservadora para el contraste indicado. Consulte también la ficha JSON.':'\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
     if(!st.meta.ess&&st.mode==='cty'){
       o.three=o.three.map(q=>q[0].endsWith('Alcance')?['Alcance','Archivo importado: población y procedencia por verificar. No extrapolar.']:q);
       o.read='<p><b>Archivo importado:</b> población y diseño declarado por verificar; no extrapolar.</p>'+(o.read||'');
