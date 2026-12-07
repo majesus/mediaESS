@@ -174,6 +174,11 @@
     return pack(resultTitle(c,tested?(o.p<.05?topic(c.y||o.cap)+' muestra una relación estadística con '+topic(c.x):noRelation(c.y||o.cap,c.x)):'no existe un contraste concluyente para '+topic(c.y||o.cap)),plainEvidence(o.p),join(test,stats,tested?p(o.p):''),'No concluir equivalencia por un resultado no significativo.',c,o.n);
   }
   function advanced(method,r,c){const y=quoted(c.y),x=quoted(c.x), e=(v)=>f(v.m)+' ('+interval(v.lo,v.hi)+')', base='Análisis de encuesta compleja, ponderado con anweight.', a=quoted(c.a), b=quoted(c.b);let title,body,technical,w='No confundir intervalos individuales con contrastes simultáneos.';
+    if(method==='distribution'){
+      const pct=v=>f(v*100,1)+' %', desc=r.rows.map(v=>v.label+': '+pct(v.parts[0].m)+' en respuestas ≤ '+r.low+', '+pct(v.parts[2].m)+' en respuestas ≥ '+r.high+' (n válido '+v.n+' de '+v.nSelected+')').join('; ');
+      const dif=r.pairs.map(v=>v.band+': '+f(v.m*100,1)+' pp, '+(v.noInference?'no estimable':interval(v.lo*100,v.hi*100)+'; Holm '+p(v.pHolm))).join('; ');
+      return pack(resultTitle(c,'cómo se distribuyen las respuestas en '+topic(c.y),!c.ess),desc+'. Consulte la distribución completa; no es una medida de conflicto social.',base+' '+desc+'. Diferencias A − B (IC simultáneos Bonferroni): '+dif+'.', 'Los cortes deben fijarse antes de explorar. Concentración en extremos no demuestra bimodalidad, causalidad ni antagonismo entre grupos.',c,r.n);
+    }
     switch(method){
       case 'corr': title=RS.elige(r.p,'Se detecta asociación lineal','Evidencia insuficiente de asociación lineal','Asociación lineal no estimable')+' entre '+x+' y '+y;body='La correlación ponderada de Pearson entre '+x+' y '+y+' es '+e(r)+'. '+evidence(r.p);technical=body+' '+p(r.p)+'. IC delta en escala Fisher.';w='Una correlación no mide toda forma de asociación y no es causal.';break;
       case 'cross':title=RS.elige(r.p,'Se detecta asociación','Evidencia insuficiente de asociación','Asociación no estimable')+' entre '+x+' y '+y;body=evidence(r.p)+' V de Cramér ponderada descriptiva = '+f(r.v,3)+'.';technical='Rao–Scott F = '+f(r.F,3)+', gl = '+f(r.df1,2)+' y '+f(r.df2,2)+', '+p(r.p)+'. '+body;w='La prueba global no identifica qué celdas explican la asociación.';break;

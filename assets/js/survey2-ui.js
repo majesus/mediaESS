@@ -4,6 +4,7 @@
   const ctl=$('sv2-controls'),out=$('sv2-result');
   let signature='',last=null;
   const methods=[['cross','Asociación categórica · Rao–Scott'],['corr','Correlación ponderada'],['groups','Medias por grupos · Wald y pares'],['countries','Países · promedio y rangos'],['gap','Brecha bruta y estandarizada'],['adjusted','Medias ajustadas · interacción'],['ordinal','Regresión ordinal · diagnóstico'],['holdout','Predicción · validación por PSU'],['cluster','Estabilidad de segmentos · remuestreo'],['claim','Comprobar afirmación sobre una media']];
+  methods.push(['distribution','Distribución de opiniones · extremos y centro']);
   const opt=(items,current)=>items.map(([v,l])=>'<option value="'+esc(String(v))+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(String(l))+'</option>').join('');
   const sel=(id,label,items,current)=>'<div class="ctl"><span>'+esc(label)+'</span><select id="'+id+'">'+opt(items,current)+'</select></div>';
   const inp=(id,label,v)=>'<div class="ctl"><span>'+esc(label)+'</span><input id="'+id+'" type="number" step="any" value="'+v+'"></div>';
@@ -22,6 +23,7 @@
     let t=val('sv2-threshold','5'),margin=val('sv2-margin','0'),dir=val('sv2-dir','gt');
     const continuous=['corr','ordinal','holdout','cluster'];
     let X=continuous.includes(m)?numeric():categorical(),Y=m==='cross'?categorical():m==='ordinal'?st.ds.cols.filter(c=>!c.hidden&&!reserved(c)&&c.nuniq>=3&&c.nuniq<=11&&(c.type==='num'||c.measure==='ordinal'&&(c.numericCandidate||ordText(c)))):numeric();
+    if(m==='distribution'){X=X.concat(st.ctys.length>1?[st.ds.byK.cntry]:[]);Y=st.meta.ess?numeric().filter(c=>c.measure==='scale'&&c.nuniq<=21&&c.v.every(v=>v===null||Number.isInteger(v))):[];}
     if(!X.some(c=>c.k===x))x=X[0]?.k||'';
     if(!Y.some(c=>c.k===y)||(['cross',...continuous].includes(m)&&x===y))y=Y.find(c=>c.k!==x)?.k||'';
     if(multiRound()){m='trend';Y=numeric();if(!Y.some(c=>c.k===y))y=Y[0]?.k||'';}
@@ -30,7 +32,7 @@
     if(!['countries','claim','trend'].includes(m))h+=sel('sv2-x',continuous.includes(m)?'Variable X':'Grupo / variable X',vars(X),x);
     h+=sel('sv2-y','Variable resultado Y',vars(Y.filter(c=>!['cross',...continuous].includes(m)||c.k!==x)),y);
     if(m==='cluster')h+=sel('sv2-k','Grupos k (preespecificado)',[2,3,4,5,6].map(k=>[k,k]),val('sv2-k','3'));
-    if(m==='gap'||m==='adjusted'){
+    if(m==='gap'||m==='adjusted'||m==='distribution'){
       const levels=[...new Set((st.ds.byK[x]?.v||[]).filter(v=>v!=null))].sort().map(v=>[v,v]);
       if(!levels.some(l=>l[0]===a))a=levels[0]?.[0]||'';
       if(!levels.some(l=>l[0]===b)||a===b)b=levels.find(l=>l[0]!==a)?.[0]||'';
@@ -38,6 +40,7 @@
     }
     if(m==='adjusted'){const Z=numeric().filter(c=>c.k!==y);if(!Z.some(c=>c.k===z))z=Z[0]?.k||'';h+=sel('sv2-z','Covariable numérica',vars(Z),z);}
     if(m==='claim')h+=sel('sv2-dir','Afirmación', [['gt','Media mayor que umbral + margen'],['lt','Media menor que umbral − margen'],['equiv','Equivalencia con margen (TOST)']],dir)+inp('sv2-threshold','Umbral',Number(t)||0)+inp('sv2-margin','Margen sustantivo',Number(margin)||0);
+    if(m==='distribution'){const choices=[['','Seleccione un corte']].concat([...new Set((st.full.byK[y]?.v||[]).filter(Number.isFinite))].sort((a,b)=>a-b).map(v=>[v,v]));h+=sel('sv2-low','Extremo inferior (≤)',choices,val('sv2-low',''))+sel('sv2-high','Extremo superior (≥)',choices,val('sv2-high',''))+'<p class="hint">Fija los cortes según el significado de la pregunta antes de explorar. No se calcula un índice de polarización.</p>';}
     if(m==='trend')h+='<label><input id="sv2-comparable" type="checkbox"> He verificado comparabilidad de pregunta, escala, universo, fechas y modo con los codebooks.</label>';
     ctl.innerHTML=h+'<button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button>';
   }
@@ -93,6 +96,12 @@
         if(!$('sv2-comparable').checked)throw Error('Documente la comparabilidad antes de interpretar una evolución.');
         r=M.trend(col('anweight'),col('stratum'),col('psu'),col('cntry'),col('essround'),col(y));d.df=r.df;
         h='<h3>Evolución en muestras independientes</h3>'+table(['País','Ronda','Media','EE','IC 95%','n'],r.rows.map(e=>[A.CNAME(e.country)+(e.thin?' ⚠':''),e.round,f(e.m,3),f(e.se,3),ci(e),e.n]))+table(['País','Rondas','Cambio','EE','IC simultáneo Bonferroni','p Holm'],r.pairs.map(e=>[A.CNAME(e.country),e.from+' → '+e.to,f(e.m,3),f(e.se,3),ci(e),A.fp(e.pHolm)]))+'<p class="hint">Países excluidos por falta de datos comunes: '+esc(r.excluded.join(', ')||'ninguno')+'. La ronda no equivale al año exacto de entrevista; no es seguimiento longitudinal.</p>';
+      }else if(method==='distribution'){
+        if(!st.meta.ess)throw Error('Esta primera versión requiere el diccionario ESS integrado.');
+        const l=val('sv2-low',''),u=val('sv2-high','');if(l===''||u==='')throw Error('Seleccione ambos cortes sustantivos.');
+        r=M.distribution(d,col(y),col(x),a,b,Number(l),Number(u),[...new Set(st.full.byK[y].v.filter(Number.isFinite))]);
+        const pct=p=>f(p*100,1)+' %',bounds=e=>e.noInference?'no estimable':pct(e.lo)+' a '+pct(e.hi),names={inferior:'≤ '+l,central:'Entre '+l+' y '+u+' (sin extremos)',superior:'≥ '+u};
+        h='<h3>Distribución de respuestas ponderadas</h3>'+table(['Respuesta',...r.rows.map(e=>e.label)],r.levels.map((v,i)=>[v,...r.rows.map(e=>pct(e.distribution[i].prop))]))+r.rows.map(e=>'<p><b>'+esc(e.label)+'</b> · '+e.n+'/'+e.nSelected+' respuestas válidas, cobertura ponderada '+pct(e.coverage)+' · '+e.psu+' PSU</p><div role="img" aria-label="'+esc('Distribución de '+e.label)+'" style="display:flex;width:100%;height:18px">'+e.distribution.map((v,i)=>'<span title="'+esc(v.value+': '+pct(v.prop))+'" style="width:'+v.prop*100+'%;background:hsl('+Math.round(220-i*180/Math.max(1,r.levels.length-1))+' 45% 45%);border-right:1px solid white"></span>').join('')+'</div>').join('')+table(['Grupo','Banda','% válido','IC 95%'],r.rows.flatMap(e=>e.parts.map(q=>[e.label,names[q.band],pct(q.m),bounds(q)])))+table(['A − B','Diferencia (pp)','IC simultáneo Bonferroni (pp)','p Holm'],r.pairs.map(q=>[names[q.band],f(q.m*100,1),q.noInference?'no estimable':f(q.lo*100,1)+' a '+f(q.hi*100,1),A.fp(q.pHolm)]))+'<p class="hint">La cobertura indicada es sobre filas seleccionadas, no sobre un universo elegible acreditado. Concentración en extremos no equivale a conflicto social ni demuestra bimodalidad. Los cortes deben justificarse antes de explorar.</p>';
       }else{
         let m=M.means(d,[col(y)]),e=M.contrast(m,[1]),threshold=Number(val('sv2-threshold')),margin=Number(val('sv2-margin')),direction=val('sv2-dir');r={...M.claim(e,threshold,margin,direction),estimate:e,n:m.n[0],threshold,margin,direction};
         h='<h3>'+esc(r.verdict)+'</h3>'+table(['Media estimada','IC '+r.level+'%','Umbral','Margen'],[[f(e.m,3),ci(r),f(threshold,3),f(margin,3)]])+'<p class="hint">Evalúa una hipótesis numérica explícita, no la veracidad general de un titular. Los resultados son preliminares si los márgenes se eligieron después de explorar los datos.</p>';
@@ -113,6 +122,7 @@
         if(r.pairs&&r.pairs.some(e=>e.pHolm!==undefined)){fam=R.familia(r.pairs.map(e=>e.pHolm));h+='<p class="hint">Familia de '+fam.m+' comparaciones (Holm): '+fam.significativos+' significativas'+(fam.noEstimables?', '+fam.noEstimables+' no estimables (no se cuentan como no significativas)':'')+'.</p>';}
         estado={fiabilidad:fi,decision:r.test&&r.test.p!==undefined?R.decision(r.test.p):undefined,familia:fam};}
       let code=refR(method,x,y,a,b,z);
+      if(method==='distribution')code+='\nL <- '+r.low+'; U <- '+r.high+'\ndes <- update(des, G=factor(X, levels=c('+A.rs(a)+','+A.rs(b)+')), inferior=as.numeric(Y<=L), central=as.numeric(Y>L & Y<U), superior=as.numeric(Y>=U))\nsub <- subset(des, !is.na(G) & !is.na(Y))\nprint(prop.table(svytable(~Y+G, sub), 2))\n# Contrastes A − B por banda, familia preespecificada de tres; IC simultáneos Bonferroni.\nres <- t(sapply(c("inferior", "central", "superior"), function(k) { b <- svyby(reformulate(k), ~G, sub, svymean, covmat=TRUE); m <- coef(b); s <- SE(b); e <- svycontrast(b,c(1,-1)); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); if (any(m<=0 | m>=1 | s<=0) || !is.finite(se) || se<=0) return(c(est=est,se=NA,lo=NA,hi=NA,p=NA)); q <- qt(1-.05/6,degf(des)); c(est=est,se=se,lo=est-q*se,hi=est+q*se,p=2*pt(-abs(est/se),degf(des))) }))\nprint(cbind(res,p_holm=p.adjust(res[,"p"],"holm",n=3)))';
       const mi=A.missingInfo?A.missingInfo([y,x,z].filter(Boolean)):null;
       if(mi&&mi.notes.length)h+='<p class="hint"><b>Valores perdidos por motivo</b> ('+esc(mi.scope)+'). '+esc(mi.notes.join(' · '))+'.</p>';
       last={method,x,y,a,b,z,countries:st.ctys.slice(),dataset:st.meta.id,source:st.meta.name,result:r,estado,universo:[y,x,z].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(c=>c&&c.universe).map(c=>({variable:c.k,universo:c.universe})),perdidosPorMotivo:mi?{ambito:mi.scope,variables:mi.data}:null,scope:'respuestas válidas, no causal',referenceR:code,design:{df:d.df,weights:'anweight',lonelyPSU:'fail',variance:'Taylor'},exploratory:true};
