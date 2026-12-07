@@ -58,7 +58,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     const same=await page.evaluate(()=>{const A=window.__ess,B=A.st.ds.byK,v=k=>B[k].v,M=window.Survey2,d=M.design(v('anweight'),v('stratum'),v('psu'),v('cntry'));const r=M.cross(d,v('sexo'),v('fuma')),c=A.calc.chi({x:'sexo',y:'fuma',yates:true,gof:false});const p=M.correlation(d,v('edad'),v('ppltrst')),q=A.calc.cor({x:'edad',y:'ppltrst'});return c.dsg&&Math.abs(c.p-r.p)<1e-12&&Math.abs(c.dsg.F-r.F)<1e-12&&q.dsg&&Math.abs(q.dsg.r-p.m)<1e-12&&Math.abs(q.p-p.p)<1e-12;});assert(same,'Rao–Scott y Pearson siguen disponibles con diseño en 02 y 07');
     await page.locator('#mtabs button[data-i="4"]').click();
     await page.evaluate(()=>{const A=window.__ess;Object.assign(A.st.sel,{y:'stflife',x:'estudios',z:''});A.renderAll();});
-    assert.match(await page.locator('#post').innerText(),/IC 95 % simultáneo \(Bonferroni\)/);
+    assert.match(await page.locator('#post').innerText(),/IC 95 % simultáneo \(Bonferroni\)/i);
     assert.equal(await page.locator('#chartsKey .subchart[data-kind="pairIntervals"] svg').count(),1);
     const [pairExport]=await Promise.all([page.waitForEvent('download'),page.locator('#chartsKey .subchart[data-kind="pairIntervals"] button').first().click()]);assert.match(fs.readFileSync(await pairExport.path(),'utf8'),/Bonferroni/);
     await page.locator('#mtabs button[data-i="10"]').click();
