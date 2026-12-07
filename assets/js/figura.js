@@ -79,6 +79,7 @@
   }
   function resultsFor(o) {
     if (o.sensitivity && o.sensitivity.blocked) return [o.sensitivity.notice];
+    if (o.sensitivity && o.sensitivity.partial) return [A.editorialTitle?A.editorialTitle(o):o.verdict,o.sensitivity.notice].map(plain).filter(Boolean);
     var k = o.key && o.key.length ? o.key.slice() : [o.verdict].concat((o.three || []).map(function (q) { return q[0] + ': ' + q[1]; }));
     var t = A.editorialTitle ? A.editorialTitle(o) : '';
     if (t) k[0] = t; // el titular redactado sustituye al veredicto formal, que ya figura en el contraste aplicado
