@@ -23,9 +23,12 @@
     equivGap:{x:'sexo',y:'fuma',a:'Hombre',b:'Mujer',event:'Sí',eqmargin:'5',q:'¿Son prácticamente equivalentes los porcentajes de fumadores de hombres y mujeres con un margen de ±5 puntos?',read:'La equivalencia exige que todo el IC90 esté dentro de −5 y +5 puntos y que p TOST < 0,05. El margen es ilustrativo, no una recomendación universal; justifíquelo antes de analizar.'},
     decomposition:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',c1:'edad',c2:'estudios',c3:'',q:'¿Qué parte de la brecha de satisfacción vital se asocia con diferencias observadas de edad y estudios?',read:'La brecha total se descompone en dos componentes en unidades de la escala. El residual no mide discriminación ni causas; los componentes dependen del modelo.'}
   };
+  const purpose={cross:'Compara porcentajes de respuesta entre grupos.',corr:'Comprueba si dos medidas tienden a subir o bajar juntas.',groups:'Compara la satisfacción media entre varios grupos.',countries:'Compara países y muestra cuánta incertidumbre hay en sus puestos.',gap:'Compara dos grupos, distinguiendo la influencia del peso de cada país.',adjusted:'Compara dos grupos teniendo en cuenta sus diferencias de edad.',ordinal:'Estudia una respuesta con categorías ordenadas, de menor a mayor interés.',holdout:'Comprueba si un modelo predice mejor que una referencia sencilla en datos reservados.',cluster:'Comprueba si al repetir el análisis aparecen agrupaciones parecidas.',claim:'Contrasta la media observada con una cifra de referencia.',distribution:'Compara cuántas personas se sitúan en los extremos y en el centro.',equivGap:'Comprueba si la diferencia es suficientemente pequeña según un margen elegido previamente.',decomposition:'Separa una diferencia total en la parte asociada a características observadas y la parte residual.'};
+  let controlNumber=0;
+  const controlLabel=(id,label)=>(id==='sv2-method'?'':'<em>'+String(++controlNumber).padStart(2,'0')+'</em>')+esc(label);
   const opt=(items,current)=>items.map(([v,l])=>'<option value="'+esc(String(v))+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(String(l))+'</option>').join('');
-  const sel=(id,label,items,current)=>'<div class="ctl"><span>'+esc(label)+'</span><select id="'+id+'">'+opt(items,current)+'</select></div>';
-  const inp=(id,label,v)=>'<div class="ctl"><span>'+esc(label)+'</span><input id="'+id+'" type="number" step="any" value="'+v+'"></div>';
+  const sel=(id,label,items,current)=>'<div class="ctl"><label for="'+id+'">'+controlLabel(id,label)+'</label><select id="'+id+'">'+opt(items,current)+'</select></div>';
+  const inp=(id,label,v)=>'<div class="ctl"><label for="'+id+'">'+controlLabel(id,label)+'</label><input id="'+id+'" type="number" step="any" value="'+v+'"></div>';
   const val=(id,fallback)=>$(id)?$(id).value:fallback;
   const reserved=c=>['id','idno','anweight','stratum','psu','essround','cntry','mode','fieldwork'].includes(c.k)||c.k.endsWith('_raw');
   const numeric=()=>st.ds.cols.filter(c=>!c.hidden&&c.type==='num'&&c.nuniq>1&&!reserved(c));
@@ -36,6 +39,7 @@
   const ordCodes=c=>{const lv=ordText(c);return lv?c.v.map(v=>v===null?null:lv.indexOf(v)+1):c.v.map(v=>v===null?null:Number(v));};
   const vars=cs=>cs.map(c=>[c.k,c.l||c.k]);
   function draw(preset){
+    controlNumber=0;
     const read=(id,fallback)=>preset&&Object.prototype.hasOwnProperty.call(preset,id.slice(4))?preset[id.slice(4)]:val(id,fallback);
     if(!st.ds||!A.hasDesign()){ctl.innerHTML='<p class="hint">Se necesitan país, anweight, stratum y psu válidos.</p>';out.textContent='';last=null;return;}
     let m=read('sv2-method','cross'),x=read('sv2-x','sexo'),y=read('sv2-y','fuma'),a=read('sv2-a',''),b=read('sv2-b',''),z=read('sv2-z','edad');
@@ -50,6 +54,8 @@
     if(multiRound()){m='trend';Y=numeric();if(!Y.some(c=>c.k===y))y=Y[0]?.k||'';}
     else if(m==='trend')m='cross';
     let h=sel('sv2-method','Método',multiRound()?[['trend','Evolución por país y ronda']]:methods,m);
+    const ex=st.meta.ess&&examples[m];
+    h+=(ex?'<div class="step sv2-example"><span class="overline">Pregunta de ejemplo</span><p class="sv2-question">'+esc(ex.q)+'</p><p class="hint">'+esc(purpose[m])+' Ejemplo: '+esc((ex.countries||['ES']).map(A.CNAME).join(', '))+'.</p><button type="button" class="btn red" id="sv2-example">Probar ejemplo</button><p class="hint">Carga la pregunta y calcula. Después puede cambiar los controles.</p></div>':m==='trend'?'<p class="hint">Compare una misma pregunta en rondas y países comunes. Verifique la comparabilidad antes de calcular.</p>':'')+'<div class="step"><span class="overline">Personalice el análisis</span><p class="hint">Modifique las variables o los grupos para responder a su propia pregunta.</p></div>';
     if(!['countries','claim','trend'].includes(m))h+=sel('sv2-x',continuous.includes(m)?'Variable X':'Grupo / variable X',vars(X),x);
     h+=sel('sv2-y','Variable resultado Y',vars(Y.filter(c=>!['cross',...continuous].includes(m)||c.k!==x)),y);
     if(m==='cluster')h+=sel('sv2-k','Grupos k (preespecificado)',[2,3,4,5,6].map(k=>[k,k]),read('sv2-k','3'));
@@ -69,11 +75,57 @@
     if(m==='distribution'){const choices=[['','Seleccione un corte']].concat([...new Set((st.full.byK[y]?.v||[]).filter(Number.isFinite))].sort((a,b)=>a-b).map(v=>[v,v]));h+=sel('sv2-low','Extremo inferior (≤)',choices,read('sv2-low',''))+sel('sv2-high','Extremo superior (≥)',choices,read('sv2-high',''))+'<p class="hint">Fija los cortes según el significado de la pregunta antes de explorar. No se calcula un índice de polarización.</p>';}
     if(m==='equivGap'){const cat=st.ds.byK[y]?.type==='cat';if(cat){const lv=[...new Set(st.ds.byK[y].v.filter(v=>v!=null))].sort().map(v=>[v,v]);h+=sel('sv2-event','Respuesta que se compara',lv,read('sv2-event',''));}h+=inp('sv2-eqmargin','Margen ±Δ ('+(cat?'puntos porcentuales':'unidades de Y')+')',Number(read('sv2-eqmargin','0'))||0)+'<p class="hint">Justifica y fija el margen antes de explorar. No demostrar diferencia no demuestra equivalencia.</p>';}
     if(m==='trend')h+='<label><input id="sv2-comparable" type="checkbox"> He verificado comparabilidad de pregunta, escala, universo, fechas y modo con los codebooks.</label>';
-    const ex=st.meta.ess&&examples[m];
-    ctl.innerHTML=h+'<button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button>'+(ex?'<div style="flex:1 0 100%;min-width:0;border-top:1px solid var(--border);padding-top:10px"><div class="overline">Ejemplo guiado · '+esc((ex.countries||['ES']).map(A.CNAME).join(', '))+'</div><p style="margin:4px 0 8px;font-weight:600">'+esc(ex.q)+'</p><button type="button" class="btn" id="sv2-example">Probar ejemplo</button><p class="hint" style="margin-top:6px">Carga los países y las variables del ejemplo y calcula automáticamente.</p></div>':m==='trend'?'<p class="hint">Ejemplo de uso: compare una misma pregunta en dos rondas y países comunes. Verifique la comparabilidad antes de calcular; nunca se confirma automáticamente.</p>':'');
+    ctl.innerHTML='<div class="panelhead"><span class="overline">Configuración</span></div>'+h+'<div class="row"><button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button></div>';
   }
   const table=(headers,rows)=>'<div class="datawrap"><table class="res"><thead><tr>'+headers.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   const ci=r=>isFinite(r.lo)&&isFinite(r.hi)?f(r.lo,3)+' a '+f(r.hi,3):'—',eRow=(name,e)=>[name+(e.thin?' ⚠':''),f(e.m,3),f(e.se,3),e.noInference?'no estimable':ci(e)];
+  // La tarjeta reutiliza la decisión editorial del mismo resultado, nunca un contraste nuevo.
+  function summaryCard(method,r,context,rows){
+    let metric='',label='',extra='',entry=null,scale=1;
+    const num=(v,d=2)=>Number.isFinite(v)?f(v,d):'No estimable';
+    switch(method){
+      case 'cross':metric=num(r.v,3);label='Intensidad de asociación (0–1)';extra='Compare los porcentajes de respuesta de cada grupo en la tabla.';break;
+      case 'corr':entry=r;label='Correlación (−1 a +1)';extra='El signo indica la dirección; valores cercanos a cero indican poca relación lineal.';break;
+      case 'groups':{const ms=r.rows.filter(e=>Number.isFinite(e.m)).map(e=>e.m);metric=ms.length>1?num(Math.max(...ms)-Math.min(...ms)):'No estimable';label='Distancia entre las medias extremas (unidades)';extra='La comparación global no identifica qué pares difieren; consulte la tabla.';break;}
+      case 'countries':entry=r.population;label='Media de personas ponderadas';extra='Media con igual peso por país: '+num(r.equal.m)+'. Consulte los intervalos de puesto.';break;
+      case 'gap':entry=r.raw;label='Diferencia bruta A − B';extra='Con igual peso por país: '+num(r.equal.m)+'. No implica causalidad.';break;
+      case 'adjusted':entry=r.gap;label='Diferencia ajustada A − B';extra='Comparación según el modelo y los casos completos, no causal.';break;
+      case 'ordinal':metric=Number.isFinite(r.diagnostic.p)?r.diagnostic.p<.05?'No adecuado':'Sin rechazo':'No estimable';label='Diagnóstico del modelo';extra='Sin rechazo no significa que el supuesto sea correcto.';break;
+      case 'holdout':metric=num(r.relativeRMSE,3);label='Error relativo de predicción';extra='Menor que 1: mejora la referencia en esta prueba. No es validación externa.';break;
+      case 'cluster':metric=num(r.median,3);label='Acuerdo mediano entre agrupaciones';extra='1 = coincidencia perfecta; 0 = acuerdo esperado por azar.';break;
+      case 'claim':entry=r.estimate;label='Media estimada';extra=r.verdict+'. Umbral: '+num(r.threshold)+'; margen: '+num(r.margin)+'.';break;
+      case 'distribution':metric=String(r.rows.length);label='Grupos comparados';extra=r.rows.map(e=>e.label+': '+num(e.parts[0].m*100,1)+' % en el extremo inferior y '+num(e.parts[2].m*100,1)+' % en el superior').join('; ')+'. Consulte también el centro; no es un índice de polarización.';break;
+      case 'equivGap':entry=r.estimate;scale=r.proportion?100:1;label='Brecha A − B'+(r.proportion?' (puntos porcentuales)':' (unidades)');extra='Margen ±'+num(r.margin*scale)+'. La equivalencia exige todo el IC90 dentro del margen.';break;
+      case 'decomposition':entry=r.components[0];label='Brecha total A − B (unidades)';extra='La descomposición separa características observadas y residual. No mide causas ni discriminación.';break;
+      case 'trend':metric=String(r.pairs.length);label='Comparaciones entre rondas';extra='Se comparan muestras independientes, no las mismas personas.';break;
+    }
+    if(entry)metric=num(entry.m*scale);
+    const blocked=context.sensitivity?.blocked||context.fiabilidad?.state==='no',chips=[];
+    if(Number.isFinite(r.n))chips.push('n = '+f(r.n,0));
+    const ref=blocked?' (referencia)':'';
+    if(entry&&method!=='equivGap'&&method!=='claim'&&Number.isFinite(entry.lo)&&Number.isFinite(entry.hi))chips.push('IC 95 %'+ref+': '+num(entry.lo*scale)+' a '+num(entry.hi*scale));
+    if((method==='equivGap'||method==='claim')&&Number.isFinite(r.lo)&&Number.isFinite(r.hi))chips.push('IC '+(method==='equivGap'?90:r.level)+' %'+ref+': '+num(r.lo*scale)+' a '+num(r.hi*scale));
+    const p0=method==='groups'?r.test.p:['cross','corr'].includes(method)?r.p:['gap','adjusted'].includes(method)?entry?.p:method==='ordinal'?r.diagnostic.p:null;
+    if(Number.isFinite(p0))chips.push('p'+(method==='ordinal'?' del diagnóstico':'')+ref+' '+A.fp(p0));
+    if(Number.isFinite(r.pTOST)&&(method==='equivGap'||method==='claim'))chips.push('p TOST'+ref+' '+A.fp(r.pTOST));
+    if(context.fiabilidad)chips.push('Fiabilidad: '+context.fiabilidad.label.toLowerCase());
+    if(blocked){metric=context.fiabilidad?.state==='no'?'No estimable':'No concluyente';label='Decisión de publicación';extra=context.sensitivity?.blocked?context.sensitivity.notice:'Consulte las estimaciones disponibles y las limitaciones.';}
+    return '<div class="headline sv2-headline"><div class="kick">Resultado principal · análisis exploratorio</div><div class="big'+(blocked||method==='ordinal'?' caution':'')+'">'+esc(metric)+'<small>'+esc(label)+'</small></div><p class="lead">'+esc(rows[0].text)+'</p><p>'+esc(extra)+'</p><div class="chips">'+chips.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div><p class="universe">'+esc(context.scope)+' · respuestas válidas. Revise las cautelas antes de publicar.</p><div class="sv2-editorial"><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div></div>';
+  }
+  function detailSections(html){
+    const tmp=document.createElement('template');tmp.innerHTML=html;
+    const result=document.createElement('div');result.className='panel d results sv2-details';
+    result.innerHTML='<div class="overline">Resultados del análisis</div>';
+    let section=null,count=0,hasTable=false;
+    const start=title=>{section=document.createElement('section');section.className='rsec';const h=document.createElement('h3');h.className='rsec-h';h.innerHTML='<em>'+String(++count).padStart(2,'0')+'</em>'+esc(title);section.append(h);result.append(section);hasTable=false;};
+    for(const node of [...tmp.content.children]){
+      if(node.tagName==='H3'){start(node.textContent);continue;}
+      const table=node.classList.contains('datawrap');
+      if(!section)start('Contraste y estimaciones');else if(table&&hasTable)start('Comparaciones y cifras de detalle');else if(node.tagName==='DETAILS')start('Reproducibilidad');
+      section.append(node);if(table)hasTable=true;
+    }
+    return result;
+  }
   function rankChart(r){
     const k=r.ranking.k;if(k<2)return '<p class="hint">Un solo país: descripción sin ranking comparativo.</p>';
     return '<figure class="rank-chart"><figcaption><b>Intervalos simultáneos de puesto (95 %)</b> · 1 = media mayor</figcaption><div style="display:grid;grid-template-columns:minmax(5rem,1fr) 2fr;gap:6px;align-items:center;margin:12px 0">'+r.rows.map(e=>{
@@ -103,7 +155,7 @@
     return header.join('\n');
   }
   function calculate(){
-    last=null;out.textContent='';
+    last=null;out.textContent='';$('sv2-export').disabled=true;
     try{
       let method=val('sv2-method'),x=val('sv2-x',''),y=val('sv2-y'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','');
       const col=k=>st.ds.byK[k]?.v,d=method==='trend'?{n:st.ds.n}:M.design(col('anweight'),col('stratum'),col('psu'),col('cntry'));
@@ -197,13 +249,14 @@
       commonResult.publicationStatus=sensitivity.blocked?'noConfirmatorio':sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
       if(method==='equivGap'||method==='claim'&&r.direction==='equiv')commonResult.equivalencia={veredicto:r.verdict,margen:r.margin,nulo:r.threshold,unidades:r.proportion?'proporción; ×100 = pp':'unidades de respuesta',pTOST:r.pTOST??null,pInferior:r.pL??null,pSuperior:r.pU??null,ic90:[r.lo,r.hi],diferencia:{estimacion:r.estimate.m,ee:r.estimate.se,ic95:[r.estimate.lo,r.estimate.hi],p:r.estimate.p}};
       last={method,x,y,a,b,z,countries:st.ctys.slice(),dataset:st.meta.id,source:st.meta.name,result:r,commonResult,estado,universo:[y,x,z,...(r.covariates||[])].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(c=>c&&c.universe).map(c=>({variable:c.k,universo:c.universe})),perdidosPorMotivo:mi?{ambito:mi.scope,variables:mi.data}:null,scope:'respuestas válidas, no causal',referenceR:code,design:commonResult.diseno?{df:d.df,dfInferencia:r.df??d.df,weights:'anweight',lonelyPSU:'fail',variance:'Taylor'}:null,exploratory:true};
-      out.innerHTML=h+'<p><b>Base válida:</b> '+f(r.n,0)+' de '+f(d.n,0)+' · gl de diseño '+d.df+' · '+esc(A.ctyLabel())+'.</p><p class="hint">Inferencia de muestra compleja con pesos fijos. Ronda y tabla seleccionadas; no se generaliza a no participantes. Revise las bases, comparabilidad y multiplicidad antes de citar.</p><details><summary>Referencia R (reproducibilidad)</summary><pre class="code">'+esc(code)+'</pre></details>';
       const label=k=>st.ds.byK[k]?.l||k, cs=(method==='trend'?r.common:st.ctys).map(A.CNAME).join(', ');
       const context={fiabilidad:estado.fiabilidad,x:label(x),y:label(y),a,b,z:label(z),ess:!!st.meta.ess,countries:cs,name:A.CNAME,scope:(st.meta.ess?'Personas de 15 o más años residentes en hogares privados de '+cs+'; ESS11 (2023–24)':'Archivo importado; países '+cs+(method==='trend'?'; rondas '+r.rounds.join(', '):'')+'; universo por verificar'),source:st.meta.ess?'Fuente: European Social Survey ERIC (2026), ESS11 integrated file, edición 4.2 (trabajo de campo 2023–24), Sikt. DOI: 10.21338/ess11e04_2. Elaboración: mediaESS.':'Fuente: archivo importado '+st.meta.name+'; procedencia por verificar.'};
-      out.insertAdjacentHTML('beforeend','<div class="editorial-special"><button type="button" class="contarlo-btn" aria-haspopup="dialog">Cómo contarlo ↗</button></div>');
-      context.sensitivity=sensitivity;out.querySelector('.contarlo-btn').addEventListener('click',()=>window.MediaESSContarlo.open(A,window.MediaESSContarlo.advanced(method,r,context)));
+      context.sensitivity=sensitivity;const editorial=window.MediaESSContarlo.advanced(method,r,context);
+      out.innerHTML=summaryCard(method,r,context,editorial);
+      out.append(detailSections(h+'<h3>Base y alcance</h3><p><b>Base válida:</b> '+f(r.n,0)+' de '+f(d.n,0)+(commonResult.diseno?' · gl de diseño '+d.df:'')+' · '+esc(A.ctyLabel())+'.</p><p class="hint">Encuesta con pesos fijos. Ronda y tabla seleccionadas; revise las bases, comparabilidad y multiplicidad antes de citar.</p><details><summary>Referencia R (reproducibilidad)</summary><pre class="code">'+esc(code)+'</pre></details>'));
+      out.querySelector('.contarlo-btn').addEventListener('click',()=>window.MediaESSContarlo.open(A,editorial));
       $('sv2-export').disabled=false;
-    }catch(e){out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
+    }catch(e){last=null;$('sv2-export').disabled=true;out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
   }
   ctl.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
     last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();});
@@ -211,7 +264,7 @@
     if(e.target.id==='sv2-example'){
       const method=val('sv2-method'),ex=examples[method];if(!st.meta.ess||!ex)return;
       A.setCountries(ex.countries||['ES']);draw({...ex,method});calculate();
-      if(last)out.insertAdjacentHTML('afterbegin','<div style="border-left:3px solid var(--accent);padding:8px 10px;margin:10px 0"><div class="overline">Cómo interpretar este ejemplo</div><p style="margin:4px 0">'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
+      if(last)out.querySelector('.sv2-headline').insertAdjacentHTML('afterend','<div class="panel d sv2-reading"><div class="overline">Cómo interpretar este ejemplo</div><p>'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
     }
     if(e.target.id==='sv2-run')calculate();
     if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}

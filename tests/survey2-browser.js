@@ -38,10 +38,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // Los ejemplos predefinidos ejecutan el motor real y no exigen configuración manual.
     for(const method of await page.$$eval('#sv2-method option',o=>o.map(x=>x.value))){
       await page.selectOption('#sv2-method',method);
+      assert(await page.evaluate(()=>document.querySelector('#sv2-example').getBoundingClientRect().bottom<document.querySelector('#sv2-y').closest('.ctl').getBoundingClientRect().top),'ejemplo antes de personalización');
       await page.click('#sv2-example');
       assert.equal(await page.locator('#sv2-result .err').count(),0,method+': '+await page.locator('#sv2-result').innerText());
       assert(await page.locator('#sv2-export').isEnabled(),method);
       assert.match(await page.locator('#sv2-result').innerText(),/Cómo interpretar este ejemplo/i);
+      assert.equal(await page.locator('#sv2-result .sv2-headline').count(),1,method);
+      assert(await page.locator('#sv2-result .sv2-details .rsec').count()>=2,method);
+      assert(await page.evaluate(()=>{const e=document.querySelector('#survey2');return e.scrollWidth<=e.clientWidth+1;}),method+' desbordamiento móvil');
       if(method==='equivGap')assert.equal(await page.locator('#sv2-eqmargin').inputValue(),'5');
       if(method==='countries')assert.equal(await page.locator('.rank-chart svg').count(),3);
     }
