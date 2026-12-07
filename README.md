@@ -116,6 +116,7 @@ El gráfico ordena los países, marca el de referencia y la media del conjunto s
 | Archivo | Descripción |
 |---|---|
 | `data/ess11_europa.csv` | European Social Survey, ronda 11, archivo integrado edición 4.2: **30 países, 50.116 personas**, 37 variables recodificadas según el codebook, `cntry`, `idno` y las columnas de diseño `anweight`, `psu` y `stratum` |
+| `data/ess11_europa_motivos.csv` | Motivo de cada celda vacía (no aplicable, rechazo, no sabe, sin respuesta), recuperado del archivo oficial; la consola lo usa para informar de los excluidos |
 | `data/ess11_europa_diccionario.csv` | Diccionario variable a variable: origen, regla de recodificación, códigos que pasan a vacío según el codebook y recuento de vacíos |
 | `data/ess11_europa_vacios_por_pais.csv` | Porcentaje de vacíos por variable y país |
 | `data/ess11_es.csv` | Las 1.844 filas de España, con las columnas del antiguo subconjunto (compatibilidad) |

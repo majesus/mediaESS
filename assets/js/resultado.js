@@ -19,7 +19,7 @@
   function fiabilidad(i) {
     var why = [], thin = Array.isArray(i.thin) ? i.thin : [], thinN = Array.isArray(i.thin) ? i.thin.length : (i.thin || 0);
     (i.ordinales || []).forEach(function (l) { why.push('«' + l + '» es una escala ordinal de pocas categorías tratada como aproximadamente métrica'); });
-    (i.universos || []).forEach(function (l) { why.push('«' + l.nombre + '» solo describe a ' + l.universo); });
+    (i.universos || []).forEach(function (l) { why.push('«' + l.nombre + '» solo describe a ' + String(l.universo).replace(/^solo\s+/i, '')); });
     if (thinN) why.push('base escasa (menos de ' + MIN_N + ' casos o ' + MIN_PSU + ' PSU)' + (thin.length ? ' en ' + thin.join(', ') : ' en ' + thinN + ' fila(s)'));
     if (i.noInf) why.push('sin inferencia en ' + i.noInf + ' fila(s) (error típico no estimable)');
     if (Number.isFinite(i.n) && i.n < MIN_N) why.push('solo ' + Math.round(i.n) + ' casos');

@@ -7,7 +7,7 @@
   var W = 600, H = 340, curH = 340, curK = null;
 
   var DATASETS = [
-    { id: 'ess11_europa', ess: true, name: 'ESS ronda 11 · 30 países (n = 50.116)', csv: 'data/ess11_europa.csv', dic: 'data/ess11_europa_diccionario.json',
+    { id: 'ess11_europa', ess: true, name: 'ESS ronda 11 · 30 países (n = 50.116)', csv: 'data/ess11_europa.csv', dic: 'data/ess11_europa_diccionario.json', motivos: 'data/ess11_europa_motivos.csv',
       src: 'Fuente: European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, <a href="https://doi.org/10.21338/ess11e04_2">doi:10.21338/ess11e04_2</a>; 30 países, variables recodificadas según el codebook («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0 (uso no comercial); documentación CC BY-SA 4.0. Los contrastes 01–06 son de muestreo aleatorio simple y sin ponderar; el modo «Países · diseño» pondera con <code>anweight</code> y usa <code>psu</code> y <code>stratum</code>. Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
       cty: { y: 'likrisk', lv: '', gx: '', ga: '', gb: '' },
       ctyPresets: [['Gusto por el riesgo', 'likrisk'], ['Fuma (%)', 'fuma', 'Sí'], ['Brecha por sexo · riesgo', 'likrisk', '', 'sexo', 'Mujer', 'Hombre'], ['Minutos en Internet', 'netustm'], ['Inmigración', 'imwbcnt'], ['Brecha 15-29 vs 60-74 · diversión', 'i_fun', '', 'edad_t', '15-29', '60-74']],
@@ -183,8 +183,14 @@
   }
   function loadBuiltin(meta) {
     $('msg').innerHTML = '';
-    Promise.all([fetch(meta.csv).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }), fetch(meta.dic).then(function (r) { if(!r.ok)throw new Error('Diccionario no disponible: '+r.status);return r.json(); })])
-      .then(function (a) { useDataset(buildDataset(parseCSV(a[0]), a[1], meta.name), meta, a[0], meta.csv.split('/').pop(), meta.csv); })
+    Promise.all([fetch(meta.csv).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }), fetch(meta.dic).then(function (r) { if(!r.ok)throw new Error('Diccionario no disponible: '+r.status);return r.json(); }),
+      // D5: motivo de cada vacío (no aplicable frente a no respuesta). Opcional: sin él, la consola funciona igual y no desglosa.
+      meta.motivos ? fetch(meta.motivos).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) : null])
+      .then(function (a) {
+        var ds = buildDataset(parseCSV(a[0]), a[1], meta.name);
+        st.motivos = null;
+        if (a[2] && window.Perdidos) { var res = window.Perdidos.adjuntar(parseCSV(a[2]).rows, ds); st.motivos = res.ok ? res : null; if (!res.ok && window.console) console.warn('Motivos de perdidos no aplicados: ' + res.error); }
+        useDataset(ds, meta, a[0], meta.csv.split('/').pop(), meta.csv); })
       .catch(function (e) {
         $('msg').innerHTML = '<div class="err">No se pudo cargar <code>' + esc(meta.csv) + '</code> (' + esc(e.message) + '). Si abrió el archivo con doble clic (<code>file://</code>), sirva la carpeta con <code>python -m http.server</code> o utilice «Subir mi CSV».</div>';
       });
@@ -197,6 +203,7 @@
     var cols = full.cols.map(function (c) {
       var o = {}; Object.keys(c).forEach(function (k) { o[k] = c[k]; });
       o.v = idx.map(function (i) { return c.v[i]; });
+      if (c.why) o.why = idx.map(function (i) { return c.why[i]; });
       var u = {}; o.v.forEach(function (x) { if (x !== null) u[x] = 1; }); o.nuniq = Object.keys(u).length; return o;
     });
     return { name: full.name, n: idx.length, hasObs: full.hasObs, dic: full.dic, cols: cols, byK: cols.reduce(function (a, c) { a[c.k] = c; return a; }, {}), text: full.text, rows: idx };
@@ -1355,9 +1362,30 @@
     if (!c || !w) return '';
     var d = S.weightedDistribution(c.v, w.v), rows = d.levels.slice();
     if (c.type === 'num') rows.sort(function (a,b) { return a.value-b.value; });
-    var intro = '<p class="hint"><b>Cobertura de la variable:</b> ' + f(d.n,0) + ' respuestas válidas de ' + f(st.ds.n,0) + ' (' + f(d.n/st.ds.n*100,1) + ' %). El resto se excluye; puede incluir no respuesta y no aplicabilidad. n efectivo por dispersión de pesos (Kish): ' + f(d.kish,0) + ' (no incluye conglomeración). </p>';
+    var intro = '<p class="hint"><b>Cobertura de la variable:</b> ' + f(d.n,0) + ' respuestas válidas de ' + f(st.ds.n,0) + ' (' + f(d.n/st.ds.n*100,1) + ' %). ' + (function () { var mi = missingInfo([st.sel.y]); return mi && mi.notes.length ? 'Excluidas: ' + esc(mi.notes[0].replace(/^«[^»]*»: /, '')) + '.' : 'El resto se excluye; puede incluir no respuesta y no aplicabilidad.'; })() + ' n efectivo por dispersión de pesos (Kish): ' + f(d.kish,0) + ' (no incluye conglomeración). </p>';
     if (st.sel.gx || rows.length > 30) return intro;
     return intro + '<details><summary>Distribución ponderada completa (respuestas válidas)</summary><div class="datawrap"><table><thead><tr><th>Respuesta</th><th>n</th><th>% ponderado</th></tr></thead><tbody>' + rows.map(function(r) { return '<tr><td>' + esc(String(r.value)) + '</td><td>' + r.n + '</td><td>' + f(r.prop*100,1) + ' %</td></tr>'; }).join('') + '</tbody></table></div><p class="hint">Distribución descriptiva, sin intervalos simultáneos.</p></details>';
+  }
+  // D5: variables que entran en el análisis activo (las mismas que nombra la ficha técnica).
+  function analysisKeys() {
+    var s = st.sel || {}, m = st.mode, k = m === 'manual' ? st.tab : m, ks;
+    if (m === 'cty') ks = [s.y, s.gx];
+    else if (m === 'reg') ks = [s.y].concat(s.xs || []);
+    else if (m === 'clu') ks = (s.vars || []).slice();
+    else if (k === 'bin') ks = [s.v];
+    else if (k === 'two') ks = [s.y, s.a, s.b];
+    else if (k === 't') ks = [s.y, s.x];
+    else if (k === 'chi' && s.gof) ks = [s.x];
+    else ks = [s.x, s.y, s.z];
+    return ks.filter(function (x, i, a) { return x && a.indexOf(x) === i && st.ds && st.ds.byK[x]; });
+  }
+  // D5: vacíos por motivo en las filas de los países seleccionados; null si el conjunto no trae motivos.
+  function missingInfo(keys) {
+    if (!st.motivos || !window.Perdidos || !st.ds) return null;
+    var P = window.Perdidos, notes = [], data = [];
+    (keys || analysisKeys()).forEach(function (k) { var c = st.ds.byK[k]; if (!c || !c.why) return; var d = P.desglose(c); if (!d || !d.vacios) return;
+      notes.push(P.texto(c.l, d, function (x) { return f(x, 0); })); data.push(P.json(k, c.l, d)); });
+    return { notes: notes, data: data, scope: 'filas de ' + ctyLabel() };
   }
   // Estado de fiabilidad de tres niveles, independiente de la significación estadística:
   // 'ok' = estimable; 'warn' = interpretar con cautela (con motivos); 'no' = no estimable.
@@ -1385,7 +1413,7 @@
         if(levels.length>30){levels=levels.slice().sort((a,b)=>b.prop-a.prop).slice(0,30);note+=' Se muestran las 30 categorías más frecuentes de '+d.levels.length+'.';}
         rows=rows.concat(levels.map(function(r){return [String(r.value),f(r.n,0)+' · '+f(100*r.prop,1)+' %'];}));
       }
-      blocks.push('<div class="descriptive-variable"><b>'+esc(c.l)+' <small>('+esc(k)+')</small></b><p class="hint">'+f(d.n,0)+' válidos · '+f(st.ds.n-d.n,0)+' sin valor válido o peso. '+esc(note)+'</p>'+(rows.length?'<dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl>':'<p class="hint">Sin respuestas válidas.</p>')+'</div>');
+      blocks.push('<div class="descriptive-variable"><b>'+esc(c.l)+' <small>('+esc(k)+')</small></b><p class="hint">'+f(d.n,0)+' válidos · '+f(st.ds.n-d.n,0)+' sin valor válido o peso. '+(c.why?(function(){var md=window.Perdidos.desglose(c);return md&&md.vacios?esc(window.Perdidos.texto(c.l,md,function(x){return f(x,0);}).replace(/^«[^»]*»: /,'Vacíos: '))+'. ':'';})():'')+esc(note)+'</p>'+(rows.length?'<dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl>':'<p class="hint">Sin respuestas válidas.</p>')+'</div>');
     });
     // H08: cobertura por país; la ponderación no corrige la no respuesta a la propia pregunta
     var cov=[], cc0=st.ds.byK.cntry;
@@ -1482,7 +1510,7 @@
     // Jerarquía de resultados. La tarjeta negra (portada.js) muestra el titular, la cifra principal, la
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
     // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
-    o.reliab = reliability(o);
+    o.reliab = reliability(o); o.missing = missingInfo();
     o.bigIdx = bigIdx(o); o.leadKey = st.mode !== 'reg' && o.three.some(function (q) { return q[0] === 'Tamaño'; }) ? 'Tamaño' : null;
     $('test').textContent = o.test; $('why').textContent = o.why;
     var cells = complementCells(o);
@@ -1605,7 +1633,7 @@
   document.addEventListener('keydown', function (e) { if (!MB.classList.contains('open'))return; if(e.key==='Escape'){e.preventDefault();closeBonf();}else if(e.key==='Tab'){var a=Array.from(MB.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')).filter(function(x){return x.getClientRects().length;});if(!a.length)return;var first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}} });
 
   window.__ess = { setK: function (k) { curK = k; }, openModal: openModal, st: st, calc: calc, EXT: EXT, S: S, f: f, fp: fp, esc: esc, rs: rs, rn: rn, rv: rv, CNAME: CNAME, txt: txt, ticks: ticks, tf: tf, W: W, setH: function (h) { curH = h; }, factorOf: factorOf, levelsOf: levelsOf, mselHTML: mselHTML, mselSync: mselSync, MS: MS, renderAll: renderAll, setCountries: setCountries,
-    ctyAll: ctyAll, ctyIsAll: ctyIsAll, ctyOne: ctyOne, ctyLabel: ctyLabel, hasDesign: hasDesign, finish: finish, err: err, head: head, setDefaults: setDefaults, openModal: openModal, GROUPS: GROUPS, overlap: overlap, PARENT: PARENT, PALETTE: PALETTE, RED: RED, GOLD: GOLD, SLATE: SLATE, DARK: DARK, ctyIndex: ctyIndex, levelSelect: levelSelect, chk: chk, ctyYCols: ctyYCols, ctyGCols: ctyGCols, planning: planning };
+    ctyAll: ctyAll, ctyIsAll: ctyIsAll, ctyOne: ctyOne, ctyLabel: ctyLabel, hasDesign: hasDesign, missingInfo: missingInfo, analysisKeys: analysisKeys, finish: finish, err: err, head: head, setDefaults: setDefaults, openModal: openModal, GROUPS: GROUPS, overlap: overlap, PARENT: PARENT, PALETTE: PALETTE, RED: RED, GOLD: GOLD, SLATE: SLATE, DARK: DARK, ctyIndex: ctyIndex, levelSelect: levelSelect, chk: chk, ctyYCols: ctyYCols, ctyGCols: ctyGCols, planning: planning };
   // arranque
   init();
 })();
