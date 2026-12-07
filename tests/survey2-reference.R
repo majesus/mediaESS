@@ -58,3 +58,9 @@ ord <- svyolr(yo~xz,ds)
 near(as.numeric(coef(ord,intercepts=FALSE)),j$ordinal$m,1e-4)
 near(sqrt(vcov(ord)[1,1]),j$ordinal$se,1e-3)
 cat("Referencia R survey: coincidencia en correlación, Rao-Scott, Wald, medias y brechas.\n")
+des <- update(des, indicator=as.numeric(x==0))
+for (type in c("eq","ep")) {
+  z <- if(type=="eq") "y" else "indicator"; b <- svyby(reformulate(z),~g,des,svymean,covmat=TRUE); e <- svycontrast(b,c(1,-1)); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); df0 <- degf(des); o <- j[[type]]; delta <- o$margin
+  near(est,o$estimate$m); near(se,o$estimate$se); near(df0,o$df); near(est-qt(.95,df0)*se,o$lo); near(est+qt(.95,df0)*se,o$hi)
+  pl <- pt((est+delta)/se,df0,lower.tail=FALSE); pu <- pt((est-delta)/se,df0); near(pl,o$pL); near(pu,o$pU); near(max(pl,pu),o$pTOST)
+}

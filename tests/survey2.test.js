@@ -23,6 +23,10 @@ assert.throws(()=>M.design([1,1],[1,1],[1,1],['A','A']),/única PSU/);
 assert.throws(()=>M.cross(d,v('g'),v('g')),/celdas/);
 assert(M.claim({m:0,se:.1,df:40,lo:-.2,hi:.2},0,.3,'equiv').verdict.includes('respaldada'));
 assert(M.claim({m:0,se:.1,df:40,lo:-.2,hi:.2},0,.05,'equiv').verdict.includes('no demostrada'));
+assert.equal(M.claim({m:0,se:0,df:40},0,.3,'equiv').noInference,true);
+const exact=S.qt(.95,40)*.1;assert.equal(M.claim({m:0,se:.1,df:40},0,exact,'equiv').verdict,'Equivalencia no demostrada');
+const eq=M.gapEquivalence(d,v('y'),v('g'),'A','B',.8),er=M.gapEquivalence(d,v('y'),v('g'),'B','A',.8);near(eq.estimate.m,-er.estimate.m);near(eq.pTOST,er.pTOST);near(eq.pL,er.pU);assert(eq.pTOST>=0&&eq.pTOST<=1);
+const ep=M.gapEquivalence(d,v('x').map(x=>Number(x===0)),v('g'),'A','B',.1,true);assert(ep.proportion);assert.equal(M.gapEquivalence(d,rows.map(()=>1),v('g'),'A','B',.1,true).noInference,true);
 const tr=M.trend(v('w').concat(v('w')),v('h').concat(v('h')),v('p').concat(v('p')),v('c').concat(v('c')),rows.map(()=>10).concat(rows.map(()=>11)),v('y').concat(v('y').map(x=>x+1)));
 assert.equal(tr.df,84);assert.equal(tr.pairs.length,2);tr.pairs.forEach(e=>near(e.m,1));
 const adj=M.adjustedMeans(v('w'),v('h'),v('p'),v('c'),v('y'),v('g'),'A','B',v('x'));
@@ -43,6 +47,6 @@ assert(ordinal.n>1000&&ordinal.se>0&&ordinal.diagnostic.p>=0&&ordinal.diagnostic
 if(process.argv[2]==='--dump') {
   const text=['c,h,p,x,g,y,w',...rows.map(r=>[r.c,r.h,r.p,r.x,r.g,r.y,r.w].join(','))].join('\n');
   fs.writeFileSync(process.argv[3],text);
-  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal}));
+  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal,eq,ep}));
 }
 console.log('Inferencia avanzada: comprobaciones superadas');

@@ -246,13 +246,23 @@
   }
   function claim(e,threshold,margin,direction){
     if(!num(threshold)||!num(margin)||margin<0)fail('Introduzca umbral y margen válidos.');
+    if(direction==='equiv'&&!(margin>0))fail('La equivalencia exige un margen positivo fijado por adelantado.');
+    if(!num(e.m)||!num(e.se)||!(e.se>0)||!num(e.df)||e.df<1)return {verdict:'No estimable',lo:null,hi:null,level:direction==='equiv'?90:95,pTOST:null,noInference:true};
     const q=S.qt(.95,e.df),l=e.m-q*e.se,u=e.m+q*e.se;
     if(direction==='equiv'){
-      if(!(margin>0))fail('La equivalencia exige un margen positivo fijado por adelantado.');
-      return {verdict:l>threshold-margin&&u<threshold+margin?'Equivalencia respaldada (TOST)':'Equivalencia no demostrada',lo:l,hi:u,level:90};
+      const tL=(e.m-threshold+margin)/e.se,tU=(e.m-threshold-margin)/e.se,upper=t=>t>=0?S.pT2(t,e.df)/2:1-S.pT2(t,e.df)/2,pL=upper(tL),pU=upper(-tU),pTOST=Math.max(pL,pU);
+      return {verdict:pTOST<.05&&l>threshold-margin&&u<threshold+margin?'Equivalencia respaldada (TOST)':'Equivalencia no demostrada',lo:l,hi:u,level:90,pL,pU,pTOST};
     }
     let lo=e.lo,hi=e.hi,edge=threshold+(direction==='gt'?margin:-margin);
     return {verdict:direction==='gt'?(lo>edge?'Respaldada':hi<edge?'Contradicha':'No concluyente'):(hi<edge?'Respaldada':lo>edge?'Contradicha':'No concluyente'),lo,hi,level:95};
+  }
+  function gapEquivalence(d,y,g,a,b,margin,proportion=false,countryComparison=false){
+    if(!valid(a)||!valid(b)||a===b||!num(margin)||margin<=0||proportion&&margin>=1)fail('Seleccione dos grupos distintos y un margen sustantivo positivo (menor de 100 pp para proporciones).');
+    if(proportion&&y.some(v=>num(v)&&v!==0&&v!==1))fail('La proporción exige una variable indicadora 0/1.');
+    const r=means(d,[y,y],[g.map(v=>v===a),g.map(v=>v===b)]);
+    if(countryComparison){const df=k=>sum([...d.groups.entries()].filter(([id])=>JSON.parse(id)[0]===k).map(([,v])=>v.size-1));r.df=Math.min(df(a),df(b));}
+    const e=proportion&&r.m.some(v=>v<=0||v>=1)?{m:r.m[0]-r.m[1],se:NaN,lo:NaN,hi:NaN,p:NaN,df:r.df,noInference:true}:safe(()=>contrast(r,[1,-1]),r.m[0]-r.m[1],r.df);
+    return {...claim(e,0,margin,'equiv'),estimate:e,margin,threshold:0,direction:'equiv',proportion,orientation:'A − B',rows:[a,b].map((label,i)=>({label,m:r.m[i],n:r.n[i],psu:r.psu[i],thin:r.thin[i]})),n:sum(r.n),df:r.df};
   }
   function trend(w,h,p,c,round,y){
     if(round.some(r=>!valid(r)||!Number.isInteger(Number(r))))fail('Ronda ausente o inválida.');
@@ -278,5 +288,5 @@
     holmFinite(pairs);
     return {rows,pairs,rounds,common,excluded:countries.filter(c=>!common.includes(c)),n:sum(r.n),df:d.df};
   }
-  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,trend};
+  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,gapEquivalence,trend};
 });

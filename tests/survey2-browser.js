@@ -285,6 +285,15 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // (página nueva: en la pestaña del PVQ el panel de tipos, con el botón del manifiesto, está oculto)
     await page.goto('http://localhost/index.html');
     await page.waitForFunction(()=>window.__ess?.st?.full&&document.querySelector('#headline:not([hidden])'));
+    await page.locator('#mtabs button[data-i="10"]').click();
+    await page.selectOption('#sv2-method','equivGap');await page.selectOption('#sv2-x','sexo');await page.selectOption('#sv2-y','stflife');
+    await page.locator('#sv2-eqmargin').fill('0.5');await page.locator('#sv2-eqmargin').press('Tab');await page.click('#sv2-run');
+    await page.waitForFunction(()=>/IC 90%/i.test(document.querySelector('#sv2-result').textContent));
+    assert.match(await page.locator('#sv2-result').innerText(),/p TOST/i);
+    await page.selectOption('#sv2-y','fuma');assert.equal(await page.locator('#sv2-eqmargin').inputValue(),'0');
+    await page.selectOption('#sv2-event','Sí');await page.locator('#sv2-eqmargin').fill('5');await page.locator('#sv2-eqmargin').press('Tab');await page.click('#sv2-run');
+    await page.waitForFunction(()=>/IC 90%/i.test(document.querySelector('#sv2-result').textContent));
+    assert.match(await page.locator('#sv2-result').innerText(),/pp/i);
     for(const [nm,wv] of [['peso_neg.csv','-1'],['peso_cero.csv','0']]){
       const csv='cntry,anweight,stratum,psu,y,x\n'+Array.from({length:40},(_,i)=>['ES',i===7?wv:1,'s'+(i%2),'p'+(i%4),i%7,i%5].join(',')).join('\n');
       await page.setInputFiles('#file',{name:nm,mimeType:'text/csv',buffer:Buffer.from(csv)});
