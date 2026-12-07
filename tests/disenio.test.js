@@ -42,6 +42,12 @@ near(a.r,b.r,1e-10);near(a.se,b.se,1e-10);
 assert.throws(()=>D.chi({...v.base,p:v.base.p.map(()=>1),x:v.cv('sexo'),y:v.cv('fuma')}),/única PSU/);
 assert.throws(()=>D.chi({...v.base,w:v.base.w.map((x,i)=>i?x:null),x:v.cv('sexo'),y:v.cv('fuma')}),/inválidos/);
 assert.throws(()=>D.test('xx',{}),/sin versión/);
+// Los mismos identificadores locales en dos países no comparten estrato ni PSU.
+{
+  const S=require('../assets/js/stats'),ML=require('../assets/js/ml'),data=[];
+  for(let c=0;c<2;c++)for(let h=0;h<3;h++)for(let p=0;p<4;p++)for(let i=0;i<3;i++){const x=i+p/3+h/7;data.push({cntry:c?'PT':'ES',stratum:h,psu:p,x,y:2+1.3*x+c*.4+Math.sin((p+1)*(h+2)+i+c),w:1+i*.2});}
+  const col=k=>data.map(r=>r[k]),fit=ML.glm(col('y'),col('x').map(x=>[1,x]),{family:'gaussian',w:col('w'),strata:S.countryStrata(col('stratum'),col('cntry')),psu:col('psu')});assert(!fit.error);assert.equal(fit.dinfo.nStrata,6);assert.equal(fit.dinfo.nPsu,24);out.nested={data,df:fit.df,V:fit.V};
+}
 const di=process.argv.indexOf('--dump');
 if(di>0)fs.writeFileSync(process.argv[di+1],JSON.stringify(out));
 console.log('Contrastes con diseño muestral: comprobaciones superadas');

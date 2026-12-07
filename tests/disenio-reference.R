@@ -6,15 +6,17 @@ args <- commandArgs(trailingOnly=TRUE)
 j <- fromJSON(args[1], simplifyVector=FALSE)
 near <- function(x,y,tol=1e-7,what="") { x <- as.numeric(x); y <- as.numeric(y); if(length(x)!=1||length(y)!=1||is.na(x)||is.na(y)||!(abs(x-y)<tol*max(1,abs(y)))) stop(sprintf("%s: R %s != JS %s",what,format(x,digits=10),format(y,digits=10))) }
 d0 <- read.csv("data/ess11_europa.csv", na.strings=c("","NA"), encoding="UTF-8")
-for(nm in names(j)){
+for(nm in setdiff(names(j),"nested")){
   o <- j[[nm]]; d <- subset(d0, cntry %in% unlist(o$cs))
   des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=d); df <- degf(des)
+  support <- function(ok){a<-d[which(ok),c("cntry","stratum","psu"),drop=FALSE];min(df,nrow(unique(a))-nrow(unique(a[,c("cntry","stratum")])))}
   near(df,o$chi$df,what=paste(nm,"degf"))
   # χ² de Rao–Scott (F de segundo orden)
   for(k in list(c("chi","sexo","fuma"),c("chi3","estudios","habitat"))){
     ct <- svychisq(as.formula(paste0("~",k[2],"+",k[3])),des,statistic="F")
     near(as.numeric(ct$statistic),o[[k[1]]]$F,what=paste(nm,k[1],"F")); near(ct$p.value,o[[k[1]]]$p,what=paste(nm,k[1],"p"))
     near(as.numeric(ct$parameter[1]),o[[k[1]]]$df1,what=paste(nm,k[1],"df1")); near(as.numeric(ct$parameter[2]),o[[k[1]]]$df2,what=paste(nm,k[1],"df2"))
+    dfs<-support(!is.na(d[[k[2]]])&!is.na(d[[k[3]]])); near(pf(as.numeric(ct$statistic),as.numeric(ct$parameter[1]),as.numeric(ct$parameter[1])*dfs,lower.tail=FALSE),o[[k[1]]]$conservativeTest$p,what=paste(nm,k[1],"p sensibilidad"))
   }
   # Bondad de ajuste a proporciones iguales: F de Wald de H0: p_j = 1/k, gl = degf(des)
   m <- svymean(~factor(estudios), des, na.rm=TRUE); k <- length(coef(m)); b <- (coef(m)-1/k)[-k]; W <- as.numeric(t(b) %*% solve(vcov(m)[-k,-k]) %*% b)
@@ -67,6 +69,7 @@ for(nm in names(j)){
   des2 <- update(des, e2=ifelse(okc,edad^2,NA), p2=ifelse(okc,ppltrst^2,NA), ep=ifelse(okc,edad*ppltrst,NA), ed=ifelse(okc,edad,NA), pp=ifelse(okc,ppltrst,NA))
   m <- svymean(~ed+pp+e2+p2+ep,des2,na.rm=TRUE); cr <- svycontrast(m,quote((ep-ed*pp)/sqrt((e2-ed^2)*(p2-pp^2))))
   near(as.numeric(coef(cr)),o$cor$r,what=paste(nm,"cor r")); near(as.numeric(SE(cr)),o$cor$se,what=paste(nm,"cor se"))
+  dfs<-support(okc);rho<-as.numeric(coef(cr));see<-as.numeric(SE(cr));q<-qt(.975,dfs)*see/(1-rho^2);near(dfs,o$cor$sensitivity$df,what="gl correlación soporte");near(tanh(atanh(rho)-q),o$cor$sensitivity$lo,what="IC correlación soporte");near(2*pt(-abs(rho/see),dfs),o$cor$sensitivity$p,what="p correlación soporte")
   # Proporción frente a p0 = 0,25: IC logit (svyciprop) y t de Wald con gl de diseño
   d2 <- update(des, ind=ifelse(is.na(fuma),NA,as.numeric(fuma=="S\u00ed")))
   mp <- svymean(~ind,d2,na.rm=TRUE); pe <- as.numeric(coef(mp)); sp <- as.numeric(SE(mp))
@@ -74,5 +77,11 @@ for(nm in names(j)){
   near(2*pt(-abs((pe-.25)/sp),df),o$bin$p,what=paste(nm,"bin p"))
   ci <- svyciprop(~ind,d2,method="logit",na.rm=TRUE); cc <- as.numeric(confint(ci))
   near(cc[1],o$bin$ci[[1]],what=paste(nm,"bin lo")); near(cc[2],o$bin$ci[[2]],what=paste(nm,"bin hi"))
+  dfs<-support(!is.na(d$fuma));q<-qt(.975,dfs)*sp/(pe*(1-pe));near(dfs,o$bin$sensitivity$df,what="gl proporción soporte");near(plogis(qlogis(pe)-q),o$bin$sensitivity$lo,what="IC proporción soporte");near(2*pt(-abs((pe-.25)/sp),dfs),o$bin$sensitivity$p,what="p proporción soporte")
+}
+if(!is.null(j$nested)){
+  a <- do.call(rbind,lapply(j$nested$data,as.data.frame)); des <- svydesign(ids=~psu,strata=~interaction(cntry,stratum,drop=TRUE),weights=~w,nest=TRUE,data=a); fit <- svyglm(y~x,des)
+  near(fit$df.residual,j$nested$df,what="gl regresión estratos repetidos")
+  for(i in 1:2)for(k in 1:2)near(vcov(fit)[i,k],j$nested$V[[i]][[k]],what="covarianza regresión estratos repetidos")
 }
 cat("Referencia R survey: χ² de Rao–Scott, t, F de Wald (1 y 2 factores), bondad de ajuste, tercera variable, correlación y proporción con diseño coinciden.\n")

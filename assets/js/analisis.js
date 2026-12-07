@@ -405,7 +405,7 @@
     var xs = s.xs.filter(function (k) { return colOf(k) && k !== s.y && !A.overlap(k, s.y); });
     if (!xs.length && !s.fe) return A.err('Elija al menos un predictor (desplegable «Predictores»).');
     var n0 = st.ds.n, useFE = s.fe && st.ds.byK.cntry && A.factorOf(st.ds.byK.cntry).levels.length > 1, design = !!(s.design && A.hasDesign() && s.model !== 'ord');
-    var Wt = design ? st.ds.byK.anweight.v : null, Ps = design ? st.ds.byK.psu.v : null, Sh = design ? st.ds.byK.stratum.v : null;
+    var Wt = design ? st.ds.byK.anweight.v : null, Ps = design ? st.ds.byK.psu.v : null, Sh = design ? A.S.countryStrata(st.ds.byK.stratum.v,st.ds.byK.cntry.v) : null;
     // casos completos
     var need = [cy.v].concat(xs.map(function (k) { return colOf(k).v; })); if (useFE) need.push(st.ds.byK.cntry.v);
     var idx = []; for (var i = 0; i < n0; i++) { var ok = true; for (var j = 0; j < need.length; j++) if (need[j][i] === null || need[j][i] === undefined) { ok = false; break; } if (ok && design && !(Wt[i] > 0)) ok = false; if (ok) idx.push(i); }
@@ -836,7 +836,7 @@
     if (s.model === 'logit') { code += 'datos$y1 <- as.numeric(datos$' + yv + ' == ' + rs(lvName) + ')\n'; yv = 'y1'; }
     fml = yv + ' ~ ' + fx.join(' + ');
     if (s.model === 'ord') code += 'library(MASS)\nmod <- polr(factor(' + yv + ', ordered = TRUE) ~ ' + fx.join(' + ') + ', data = datos, Hess = TRUE, method = "logistic")\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))   # razones de odds acumuladas (IC de Wald)';
-    else if (design) code += 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n' + ((form === 'poly2' || form === 'poly3') && F.k ? '# poly() no admite NA: se seleccionan los casos completos dentro del diseño (conserva estratos y PSU, como svyglm)\ndes <- des[complete.cases(des$variables[, ' + rv([yv].concat(xs, useFE ? ['cntry'] : [])) + ']), ]\n' : '') + 'mod <- svyglm(' + fml + ', design = des, family = ' + { lm: 'gaussian()', logit: 'quasibinomial()', pois: 'quasipoisson()' }[s.model] + ')\nsummary(mod)\nconfint(mod)' + (expo ? '\nexp(cbind(coef(mod), confint(mod)))' : '');
+    else if (design) code += 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~interaction(cntry, stratum, drop=TRUE), weights = ~anweight, nest = TRUE, data = datos)\n' + ((form === 'poly2' || form === 'poly3') && F.k ? '# poly() no admite NA: se seleccionan los casos completos dentro del diseño (conserva estratos y PSU, como svyglm)\ndes <- des[complete.cases(des$variables[, ' + rv([yv].concat(xs, useFE ? ['cntry'] : [])) + ']), ]\n' : '') + 'mod <- svyglm(' + fml + ', design = des, family = ' + { lm: 'gaussian()', logit: 'quasibinomial()', pois: 'quasipoisson()' }[s.model] + ')\nsummary(mod)\nconfint(mod)' + (expo ? '\nexp(cbind(coef(mod), confint(mod)))' : '');
     else if (s.model === 'lm') code += 'mod <- lm(' + fml + ', data = datos)\nsummary(mod)\nconfint(mod)\nlibrary(car); vif(mod)   # colinealidad';
     else if (s.model === 'logit') code += 'mod <- glm(' + fml + ', data = datos, family = binomial)\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))\nlibrary(pROC); auc(roc(datos$' + yv + '[complete.cases(datos[, c(' + rv([s.y].concat(xs)) + ')])], fitted(mod)))';
     else code += 'mod <- glm(' + fml + ', data = datos, family = quasipoisson)\nsummary(mod)   # φ = dispersión estimada\nexp(cbind(IRR = coef(mod), confint.default(mod)))';
