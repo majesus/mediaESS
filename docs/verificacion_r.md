@@ -25,4 +25,9 @@ Resultado: las cuatro familias coinciden con R a las tolerancias indicadas; la v
 - Correlación de Pearson con `cor.test` en dos pares de variables: r, t, gl, p, IC de Fisher, y la recta de mínimos cuadrados (`lm`).
 - La consola expone `o.rawClassic` (cifras del contraste clásico sin formatear) en estas tres pruebas; el cruce desactiva el diseño solo en la prueba para que el R exportado sea el clásico. Coinciden 53 valores con tolerancias 1e-8 a 1e-7 y 1e-12 en los recuentos; no hubo discrepancias en el motor.
 
+`tests/r-crosscheck5.js` (márgenes predictivos con diseño en la regresión; véase docs/margenes.md):
+- Márgenes, EE como `svypredmeans`, EE de la linealización conjunta, IC, diferencias con la referencia, p y p de Holm frente a la función `margenes()` del R exportado (svyglm + `svyrecvar`), en cuatro configuraciones (focal categórico y numérico, efectos fijos de país, interacción, perfil fijado y predicción condicional).
+- Con focal categórico sin moderador ni perfil, además frente a `survey::svypredmeans`.
+- Hallazgos corregidos al exportar: con forma polinómica, `poly()` fallaba en R si el focal tenía NA (ahora se seleccionan los casos completos dentro del diseño), y `anova()` con Rao-Scott podía fallar en la aproximación de punto de silla (ahora usa `method = "Wald"`, como el panel).
+
 Fuera de la verificación: módulos avanzados distintos de «grupos» y «tendencia» (cruce, correlación, brecha, ajustada, ordinal, validación y estabilidad); sus cálculos tienen pruebas unitarias propias, pero no cruce con R.

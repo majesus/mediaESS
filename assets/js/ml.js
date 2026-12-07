@@ -319,7 +319,7 @@
       var se = Math.sqrt(V[j2][j2]), t = b0 / se, pv = useT ? S.pT2(t, df) : 2 * (1 - S.pnorm(Math.abs(t)));
       return { b: b0, se: se, t: t, p: pv, lo: b0 - tq * se, hi: b0 + tq * se };
     });
-    var res = { coef: coef, n: n, p: p, df: df, dfRes: dfRes, deviance: dev, nullDeviance: nullDev, phi: phi, converged: conv, iter: it + 1, family: o.family || 'gaussian', design: design, dinfo: dinfo, fitted: mu, quasi: !!o.quasi, pearsonDisp: pearson / dfRes, V: V };
+    var res = { Ainv: Ainv, coef: coef, n: n, p: p, df: df, dfRes: dfRes, deviance: dev, nullDeviance: nullDev, phi: phi, converged: conv, iter: it + 1, family: o.family || 'gaussian', design: design, dinfo: dinfo, fitted: mu, quasi: !!o.quasi, pearsonDisp: pearson / dfRes, V: V };
     var weighted = !!o.w;
     if (res.family === 'gaussian') { var tss = 0; for (i = 0; i < n; i++) tss += w[i] * (y[i] - ybar) * (y[i] - ybar); res.r2 = 1 - dev / tss; res.r2adj = 1 - (1 - res.r2) * (n - 1) / dfRes; res.sigma = Math.sqrt(dev / dfRes); }
     else res.mcfadden = 1 - dev / nullDev;
@@ -332,6 +332,85 @@
     // factores de inflación de la varianza (sobre las columnas sin constante)
     if (p > 2) { var R = corMat(X.map(function (r) { return r.slice(1); })), Ri = R ? inv(R) : null; if (Ri) res.vif = Ri.map(function (r, a3) { return r[a3]; }); }
     return res;
+  }
+  /** Varianza de diseño de los totales de las columnas de Z (n × q): linealización de último conglomerado con
+   * survey.lonely.psu = "fail", la misma fórmula que usa glm() (y survey::svyrecvar). Z ya incorpora los pesos.
+   * fullStrata/fullPsu: las PSU del diseño sin casos válidos cuentan con total cero, como en el subconjunto de R.
+   * Devuelve null si algún estrato tiene una sola PSU. */
+  function designCov(Z, strata, psu, fullStrata, fullPsu, diagOnly) {
+    var n = Z.length, q = n ? Z[0].length : 0, st = {}, i, a, c;
+    if (fullStrata && fullPsu) for (i = 0; i < fullStrata.length; i++) { var s0 = st[fullStrata[i]] || (st[fullStrata[i]] = {}); if (!s0[fullPsu[i]]) s0[fullPsu[i]] = new Array(q).fill(0); }
+    for (i = 0; i < n; i++) { var s1 = st[strata[i]] || (st[strata[i]] = {}), u = s1[psu[i]] || (s1[psu[i]] = new Array(q).fill(0)), z = Z[i]; for (a = 0; a < q; a++) u[a] += z[a]; }
+    var B = []; for (a = 0; a < q; a++) B.push(new Array(q).fill(0));
+    var lonely = 0;
+    Object.keys(st).forEach(function (h) {
+      var us = Object.keys(st[h]).map(function (k) { return st[h][k]; }), m = us.length; if (m < 2) { lonely++; return; }
+      var ub = new Array(q).fill(0); us.forEach(function (u) { for (var a1 = 0; a1 < q; a1++) ub[a1] += u[a1] / m; });
+      us.forEach(function (u) { for (var a1 = 0; a1 < q; a1++) { var d = u[a1] - ub[a1]; if (d === 0) continue; if (diagOnly) B[a1][a1] += m / (m - 1) * d * d; else for (var c1 = 0; c1 < q; c1++) B[a1][c1] += m / (m - 1) * d * (u[c1] - ub[c1]); } });
+    });
+    return lonely ? null : B;
+  }
+  /** Márgenes predictivos con diseño muestral (Graubard y Korn, 1999; survey::svypredmeans).
+   * Para cada escenario k, scen[k](fila, i) devuelve la fila del modelo (con la constante) con los valores fijados
+   * (predictor focal, perfil); el resto de covariables conserva su valor observado. El margen es la media ponderada
+   * de las predicciones en la escala de la respuesta: m_k = Σ w_i g(x_ik'β) / Σ w_i.
+   * Varianza «svypredmeans»: D V D' (incertidumbre de β, método delta) + varianza de diseño de la media de las
+   * predicciones (incertidumbre de la distribución de covariables), sin término cruzado.
+   * Varianza «completa»: linealización conjunta z_ik = w_i (g_ik − m_k)/W + D_k' A⁻¹ u_i, que incluye la covarianza
+   * entre ambas fuentes (robusta a una especificación incorrecta del modelo); se calcula como contraste.
+   * o: {family, beta, Ainv, V, X, y, w, strata, psu, fullStrata, fullPsu, scen (funciones) o spec ([{cols, vals}] con las mismas
+   * columnas fijadas en valores constantes: vía rápida), diag (solo varianzas, sin la completa: curvas)}. Familias canónicas: u_i = w_i (y_i − μ_i) x_i. */
+  function margins(o) {
+    var fam = FAM[o.family || 'gaussian'], X = o.X, n = X.length, p = o.beta.length, K = (o.spec || o.scen).length, w = o.w, i, j, k;
+    var W = 0; for (i = 0; i < n; i++) W += w[i];
+    var G = [], m = new Array(K).fill(0), D = [], buf = new Array(p); for (k = 0; k < K; k++) D.push(new Array(p).fill(0));
+    if (o.spec) { // vía rápida: cada escenario fija las mismas columnas (spec[k].cols) en valores constantes (spec[k].vals)
+      var ch = o.spec[0].cols, isCh = new Array(p).fill(false); ch.forEach(function (j0) { isCh[j0] = true; });
+      for (i = 0; i < n; i++) {
+        var xi = X[i], base = 0, nz = []; for (j = 0; j < p; j++) if (!isCh[j] && xi[j] !== 0) { base += xi[j] * o.beta[j]; nz.push(j); }
+        var gf = new Array(K);
+        for (k = 0; k < K; k++) {
+          var sv = o.spec[k].vals, et = base, q; for (q = 0; q < ch.length; q++) et += sv[q] * o.beta[ch[q]];
+          var gg = fam.linkinv(et), cc = w[i] * fam.mu_eta(et) / W; gf[k] = gg; m[k] += w[i] * gg / W;
+          var Dk = D[k]; for (q = 0; q < nz.length; q++) Dk[nz[q]] += cc * xi[nz[q]]; for (q = 0; q < ch.length; q++) Dk[ch[q]] += cc * sv[q];
+        }
+        G.push(gf);
+      }
+    } else for (i = 0; i < n; i++) {
+      var gi = new Array(K);
+      for (k = 0; k < K; k++) {
+        var r = o.scen[k](X[i], i, buf), eta = 0; for (j = 0; j < p; j++) eta += r[j] * o.beta[j];
+        var g = fam.linkinv(eta), me = fam.mu_eta(eta); gi[k] = g; m[k] += w[i] * g / W;
+        var c = w[i] * me / W; for (j = 0; j < p; j++) if (r[j] !== 0) D[k][j] += c * r[j];
+      }
+      G.push(gi);
+    }
+    // influencia de β (sándwich de glm): IFβ_i = A⁻¹ u_i; su varianza de diseño es V
+    var Zb = [], Zf = [];
+    if (o.diag) {
+      for (i = 0; i < n; i++) { var zd = new Array(K); for (k = 0; k < K; k++) zd[k] = w[i] * (G[i][k] - m[k]) / W; Zb.push(zd); }
+      var Vd = designCov(Zb, o.strata, o.psu, o.fullStrata, o.fullPsu, true); if (!Vd) return { error: 'Diseño no estimable: hay estratos con una sola PSU (política fail).' };
+      return { m: m, se: m.map(function (_, k3) { var t3 = 0; for (var a3 = 0; a3 < p; a3++) { if (D[k3][a3] === 0) continue; for (var b3 = 0; b3 < p; b3++) t3 += D[k3][a3] * o.V[a3][b3] * D[k3][b3]; } return Math.sqrt(Math.max(0, t3 + Vd[k3][k3])); }), W: W, n: n };
+    }
+    for (i = 0; i < n; i++) {
+      var e0 = 0; for (j = 0; j < p; j++) e0 += X[i][j] * o.beta[j];
+      var res = w[i] * (o.y[i] - fam.linkinv(e0)), ifb = new Array(p).fill(0);
+      for (j = 0; j < p; j++) { var s = 0; for (var l = 0; l < p; l++) s += o.Ainv[j][l] * X[i][l]; ifb[j] = s * res; }
+      var zb = new Array(K), zf = new Array(K);
+      for (k = 0; k < K; k++) { var a = 0; for (j = 0; j < p; j++) a += D[k][j] * ifb[j]; zb[k] = w[i] * (G[i][k] - m[k]) / W; zf[k] = zb[k] + a; }
+      Zb.push(zb); Zf.push(zf);
+    }
+    var Vcov = designCov(Zb, o.strata, o.psu, o.fullStrata, o.fullPsu), Vfull = designCov(Zf, o.strata, o.psu, o.fullStrata, o.fullPsu);
+    if (!Vcov || !Vfull) return { error: 'Diseño no estimable: hay estratos con una sola PSU (política fail).' };
+    var Vmod = [], Vsvy = [];
+    for (k = 0; k < K; k++) { Vmod.push(new Array(K).fill(0)); Vsvy.push(new Array(K).fill(0)); }
+    for (k = 0; k < K; k++) for (var k2 = 0; k2 < K; k2++) { var t = 0; for (j = 0; j < p; j++) { if (D[k][j] === 0) continue; for (var l2 = 0; l2 < p; l2++) t += D[k][j] * o.V[j][l2] * D[k2][l2]; } Vmod[k][k2] = t; Vsvy[k][k2] = t + Vcov[k][k2]; }
+    return { m: m, V: Vsvy, Vfull: Vfull, Vmod: Vmod, Vcov: Vcov, D: D, W: W, n: n };
+  }
+  /** Contraste lineal L·m de los márgenes con su EE (V de margins) */
+  function marginContrast(mg, L, V) {
+    V = V || mg.V; var est = 0, v = 0; L.forEach(function (a, k) { est += a * mg.m[k]; L.forEach(function (b, k2) { v += a * V[k][k2] * b; }); });
+    return { est: est, se: Math.sqrt(Math.max(0, v)) };
   }
   function corMat(Xs) {
     var n = Xs.length, p = Xs[0].length, mu = new Array(p).fill(0), i, j, l; Xs.forEach(function (r) { for (j = 0; j < p; j++) mu[j] += r[j] / n; });
@@ -423,5 +502,5 @@
     return { eta: eta, se: Math.sqrt(Math.max(0, v)) };
   }
 
-  return { wald: wald, rcsKnots: rcsKnots, rcsBasis: rcsBasis, predictRow: predictRow, quantile7: quantile7, rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc };
+  return { wald: wald, rcsKnots: rcsKnots, rcsBasis: rcsBasis, predictRow: predictRow, quantile7: quantile7, rng: rng, sampleIdx: sampleIdx, inv: inv, prepare: prepare, zscore: zscore, kmeans: kmeans, silhouette: silhouette, calinskiHarabasz: calinskiHarabasz, daviesBouldin: daviesBouldin, sweepK: sweepK, pca: pca, ward: ward, cutree: cutree, hdbscan: hdbscan, glm: glm, polr: polr, auc: auc, designCov: designCov, margins: margins, marginContrast: marginContrast };
 });

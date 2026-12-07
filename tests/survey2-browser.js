@@ -167,10 +167,12 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.match(await page.locator('#bmodal .zoom-info').innerText(),/Qué muestra[\s\S]*Cómo leerlo[\s\S]*Cautelas/i);
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>!document.querySelector('#bmodal.open'));
-    // con predictor focal vuelve el contraste entre percentiles
+    // con predictor focal y diseño muestral, la tarjeta resume los márgenes predictivos (percentil 10 frente a 90) sin leer la ausencia de evidencia como igualdad
     await page.selectOption('select[data-k="focal"]','edad');
     await page.waitForFunction(()=>!document.querySelector('#headline .hl-items'));
-    assert((await page.locator('#headline').textContent()).includes('compatible con ausencia de diferencia'));
+    {const hl=await page.locator('#headline').textContent();assert(hl.includes('percentil 10')&&hl.includes('no se distingue de cero')&&hl.includes('no demuestra que sea nula'),hl);}
+    assert.equal(await page.evaluate(()=>window.__mediaESS.result.chartKind),'margins');
+    assert((await page.locator('body').textContent()).includes('Márgenes predictivos con diseño muestral'));
     assert(!((await page.locator('#headline').textContent()).includes('disminuye')));
     // gráficos clave apilados bajo el principal y gráficos de apoyo en el modal
     assert.equal(await page.locator('#chartsKey .subchart').count(),1);
