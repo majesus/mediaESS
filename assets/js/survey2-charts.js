@@ -65,7 +65,7 @@
       if(method==='equivGap')chips.push(['Margen','±'+f(r.margin*(r.proportion?100:1),2)+(r.proportion?' pp':' unidades')]);
       if(method==='distribution')chips.push(['Cortes','≤ '+r.low+'; ≥ '+r.high]);
       if(method==='decomposition')chips.push(['Características',r.covariates.join(', ')]);
-      const fig={title:editorial[0].text,kicker:g.title,results:[g.note,...(c.sensitivity?.blocked?[c.sensitivity.notice]:[])],chips,scope:c.countries,viewBox:g.viewBox,o:{svg:g.svg,reliab:c.fiabilidad},universe:[c.scope,...metadata.universo.map(e=>e.variable+': '+e.universo)],sourceLine:c.ess?'Fuente: ESS11, ed. 4.2 · DOI 10.21338/ess11e04_2 · CC BY-NC-SA 4.0 · datos adaptados.':c.source};
+      const fig={title:editorial[0].text,kicker:g.title,results:[g.note,...(c.sensitivity?.blocked||c.sensitivity?.partial?[c.sensitivity.notice]:[])],chips,scope:c.countries,viewBox:g.viewBox,o:{svg:g.svg,reliab:c.fiabilidad},universe:[c.scope,...metadata.universo.map(e=>e.variable+': '+e.universo)],sourceLine:c.ess?'Fuente: ESS11, ed. 4.2 · DOI 10.21338/ess11e04_2 · CC BY-NC-SA 4.0 · datos adaptados.':c.source};
       const status=t=>box.querySelector('.sv2-chart-status').textContent=t,name='mediaESS_'+method+'_'+(i+1);
       for(const format of ['svg','png'])box.querySelector('.sv2-'+format).addEventListener('click',()=>window.__essFigura.exportFigure(fig,format,name,status));host.append(box);
     }
