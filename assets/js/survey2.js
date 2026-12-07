@@ -150,6 +150,33 @@
     const A=contrast(r,u),B=contrast(r,v),gap=contrast(r,u.map((q,j)=>q-v[j]));
     return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,conditionalReference:true};
   }
+  // Oaxaca–Blinder agregado; referencia WLS conjunta con indicador de grupo.
+  // D = media(A) − media(B) por las ecuaciones normales con intercepto.
+  // C = (xA − xB)' beta*, R = D − C. La influencia conjunta conserva la covarianza.
+  function decomposition(d,y,g,a,b,covariates){
+    if(!valid(a)||!valid(b)||a===b||!Array.isArray(covariates)||!covariates.length||covariates.length>3)fail('Seleccione dos grupos distintos y entre una y tres covariables.');
+    const ix=y.map((v,i)=>num(v)&&(g[i]===a||g[i]===b)&&covariates.every(c=>c.categorical?valid(c.v[i]):num(c.v[i]))?i:-1).filter(i=>i>=0),groups=[a,b], ii=groups.map(k=>ix.filter(i=>g[i]===k));
+    if(ii.some(r=>r.length<MIN_N))fail('Cada grupo necesita al menos 30 casos completos.');
+    const warnings=[], W=ii.map(r=>sum(r.map(i=>d.w[i]))), columns=[];
+    covariates.forEach(c=>{
+      if(c.categorical){const lev=[...new Set(ix.map(i=>c.v[i]))].sort();if(lev.length<2||lev.length>12||lev.some(k=>ii.some(r=>!r.some(i=>c.v[i]===k))))fail('Categorías sin soporte común o demasiado numerosas: '+c.name);if(lev.some(k=>ii.some(r=>r.filter(i=>c.v[i]===k).length<MIN_N)))warnings.push('Categorías con base pequeña para '+c.name+' (menos de 30 casos).');lev.slice(1).forEach(k=>columns.push({name:c.name+'='+k,value:i=>Number(c.v[i]===k)}));}
+      else {const vals=ii.map(r=>r.map(i=>c.v[i])),mins=vals.map(v=>v.reduce((m,x)=>Math.min(m,x),Infinity)),maxs=vals.map(v=>v.reduce((m,x)=>Math.max(m,x),-Infinity));if(Math.min(...maxs)<=Math.max(...mins))fail('Sin intervalo de soporte común: '+c.name);if(mins[0]!==mins[1]||maxs[0]!==maxs[1])warnings.push('Rangos distintos para '+c.name+'; posible extrapolación.');const mu=sum(ix.map(i=>d.w[i]*c.v[i]))/(W[0]+W[1]),sd=Math.sqrt(sum(ix.map(i=>d.w[i]*(c.v[i]-mu)**2))/(W[0]+W[1]));if(!(sd>0))fail('Covariable constante: '+c.name);columns.push({name:c.name,center:mu,scale:sd,value:i=>(c.v[i]-mu)/sd});}
+    });
+    const k=columns.length+1;if(k>16)fail('Demasiados parámetros para la primera versión.');
+    const X=i=>[1,...columns.map(c=>c.value(i))],Xp=i=>[...X(i),Number(g[i]===a)], dot=(u,v)=>sum(u.map((x,j)=>x*v[j]));
+    const h=Array(d.n),p=Array(d.n);for(const [key,units] of d.groups)for(const [id,rows] of units)rows.forEach(i=>{h[i]=key;p[i]=id;});
+    const fit=(r,fn)=>{if(r.length<=fn(r[0]).length)fail('Base insuficiente para el ajuste.');const f=ML.glm(r.map(i=>y[i]),r.map(fn),{family:'gaussian',w:r.map(i=>d.w[i]),strata:r.map(i=>h[i]),psu:r.map(i=>p[i]),fullStrata:h,fullPsu:p});if(f.error||!f.converged)fail(f.error||'Ajuste no convergente.');return f;};
+    const fa=fit(ii[0],X),fb=fit(ii[1],X),fp=fit(ix,Xp),beta=fp.coef.map(q=>q.b),bs=beta.slice(0,k),
+      xm=ii.map((r,j)=>X(r[0]).map((_,k0)=>sum(r.map(i=>d.w[i]*X(i)[k0]))/W[j])), ym=ii.map((r,j)=>sum(r.map(i=>d.w[i]*y[i]))/W[j]),diff=xm[0].map((v,j)=>v-xm[1][j]);
+    const D=ym[0]-ym[1],C=dot(diff,bs),R=D-C;
+    if(Math.abs(D-(dot(xm[0],fa.coef.map(q=>q.b))-dot(xm[1],fb.coef.map(q=>q.b))))>1e-8*Math.max(1,Math.abs(D),Math.abs(ym[0]),Math.abs(ym[1])))fail('No se cumple la identidad de la brecha ponderada.');
+    const z=Array.from({length:d.n},()=>[0,0,0]);
+    ix.forEach(i=>{const j=g[i]===a?0:1,sign=j===0?1:-1,x=X(i),xp=Xp(i),w=d.w[i],dIF=sign*w*(y[i]-ym[j])/W[j],xIF=x.map((v,l)=>sign*w*(v-xm[j][l])/W[j]),res=w*(y[i]-dot(xp,beta)),bIF=fp.Ainv.slice(0,k).map(row=>dot(row,xp)*res),cIF=dot(bs,xIF)+dot(diff,bIF);z[i]=[dIF,cIF,dIF-cIF];});
+    const V=covariance(d,z),df=Math.min(fa.df,fb.df,fp.df),names=['total','caracteristicas','residual'];
+    const components=[D,C,R].map((m,i)=>({...safe(()=>estimate(m,Math.sqrt(V[i][i]),df),m,df),component:names[i]}));
+    const rows=ii.map((r,j)=>{const psu=new Set(r.map(i=>JSON.stringify([h[i],p[i]]))).size;return {label:groups[j],n:r.length,nSelected:g.filter(v=>v===groups[j]).length,psu,thin:psu<MIN_PSU,mean:ym[j]};});
+    return {components,V,rows,df,n:ix.length,warnings,reference:'modelo conjunto con indicador de grupo (A), excluido del vector común',columns:columns.map(({name,center,scale})=>({name,center,scale})),orientation:'A − B',model:'lineal, casos completos',variance:'Taylor conjunta de D, C y D−C; gl mínimos residuales de los tres ajustes'};
+  }
   // Weighted proportional odds with a single explicitly numeric predictor.
   // Scores are linearized across the original PSU/strata, including zero scores for out-of-domain rows.
   function ordinal(d,y,x){
@@ -278,5 +305,5 @@
     holmFinite(pairs);
     return {rows,pairs,rounds,common,excluded:countries.filter(c=>!common.includes(c)),n:sum(r.n),df:d.df};
   }
-  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,trend};
+  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,decomposition,ordinal,holdout,clusterStability,claim,trend};
 });

@@ -58,3 +58,19 @@ ord <- svyolr(yo~xz,ds)
 near(as.numeric(coef(ord,intercepts=FALSE)),j$ordinal$m,1e-4)
 near(sqrt(vcov(ord)[1,1]),j$ordinal$se,1e-3)
 cat("Referencia R survey: coincidencia en correlación, Rao-Scott, Wald, medias y brechas.\n")
+# Oaxaca–Blinder: cálculo independiente sin tipificar x (invarianza de la descomposición agregada).
+fa <- svyglm(y~x, subset(des,g=="A")); fb <- svyglm(y~x, subset(des,g=="B")); fp <- svyglm(y~x+I(g=="A"), des)
+ma <- coef(svymean(~y+x,subset(des,g=="A"))); mb <- coef(svymean(~y+x,subset(des,g=="B")))
+delta <- unname(ma["y"]-mb["y"]); C <- unname((ma["x"]-mb["x"])*coef(fp)["x"]); R <- delta-C
+for (i in 1:3) near(c(delta,C,R)[i],j$ob$components[[i]]$m)
+X <- model.matrix(fp); w <- weights(des); bread <- solve(crossprod(X,w*X)); A <- d$g=="A"; W <- ifelse(A,sum(w[A]),sum(w[!A])); sg <- ifelse(A,1,-1)
+IFd <- sg*(d$y-ifelse(A,ma["y"],mb["y"]))/W
+IFx <- sg*(d$x-ifelse(A,ma["x"],mb["x"]))/W
+IFb <- (X%*%bread)[,2]*residuals(fp,type="response")
+IFc <- coef(fp)["x"]*IFx+(ma["x"]-mb["x"])*IFb
+dd <- update(des, iD=IFd, iC=IFc, iR=IFd-IFc)
+VV <- vcov(svytotal(~iD+iC+iR,dd))
+for (i in 1:3) for (k in 1:3) near(VV[i,k],j$ob$V[[i]][[k]])
+df0 <- min(degf(subset(des,g=="A"))-length(coef(fa))+1,degf(subset(des,g=="B"))-length(coef(fb))+1,degf(des)-length(coef(fp))+1)
+near(df0,j$ob$df)
+for (i in 1:3) {se <- sqrt(VV[i,i]); est <- c(delta,C,R)[i]; q <- qt(.975,df0); near(se,j$ob$components[[i]]$se); near(est-q*se,j$ob$components[[i]]$lo); near(est+q*se,j$ob$components[[i]]$hi)}
