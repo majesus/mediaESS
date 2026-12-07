@@ -100,10 +100,8 @@
       // D11: con diseño muestral los terciles son cuantiles ponderados (inversa de la CDF ponderada por anweight)
       var aw = st.ds && st.ds.byK.anweight && st.ds.byK.anweight.v;
       if (aw && hasDesign() && aw.length === col.v.length) {
-        var pr = []; col.v.forEach(function (x, i) { if (x !== null && aw[i] > 0) pr.push([x, aw[i]]); });
-        pr.sort(function (a, b) { return a[0] - b[0]; });
-        var tw = pr.reduce(function (z, r) { return z + r[1]; }, 0), wq = function (p) { var c = 0; for (var i = 0; i < pr.length; i++) { c += pr[i][1]; if (c / tw >= p - 1e-12) return pr[i][0]; } return pr[pr.length - 1][0]; };
-        q1 = wq(1 / 3); q2 = wq(2 / 3);
+        var tq = S.wquantile(col.v.map(function (x) { return x === null ? NaN : x; }), aw, [1 / 3, 2 / 3]);
+        q1 = tq[0]; q2 = tq[1];
       }
       if (q1 === q2) { // empates: dos terciles coinciden; dos grupos en lugar de un nivel vacío (cut() de R no admite cortes repetidos)
         levels = ['Bajo (≤ ' + f(q1, 2) + ')', 'Alto (> ' + f(q1, 2) + ')'];
@@ -1388,7 +1386,7 @@
       if (c.type === 'num' && c.measure === 'ordinal') ord.push(c.l);
       if (c.universe) uni.push({ nombre: c.l, universo: c.universe.replace(/\s*\(.*$/, '') });
     });
-    return window.Resultado.fiabilidad({ thin: o.thin, n: o.n, exploratory: o.exploratory, noInference: o.noInference, noP: o.noP, p: o.p, ordinales: ord, universos: uni });
+    return window.Resultado.fiabilidad({ thin: o.thin, n: o.n, exploratory: o.exploratory, noInference: o.noInference, noP: o.noP, p: o.p, ordinales: ord, universos: uni, avisos: o.margenesAvisos });
   }
   function descriptivePost(o) {
     var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];

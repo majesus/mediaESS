@@ -234,8 +234,10 @@
   /** ANOVA de un factor + pairwise.t.test(pool.sd = TRUE, p.adjust = "holm") + IC de cada media con el MSE común */
   /** Ajuste de Holm (control FWER, uniformemente menos conservador que Bonferroni). Los p no finitos se cuentan en la familia
    * planificada (m) pero su p ajustado es NaN: un contraste no estimable no es un contraste no significativo. */
+  // Holm sobre la familia planificada: m cuenta también los contrastes no estimables (no se reduce retrospectivamente);
+  // un p no finito o fuera de [0, 1] no es una entrada válida y su p ajustado queda NaN (no estimable).
   function holmAdjust(ps) {
-    var m = ps.length, ix = ps.map(function (p, i) { return i; }).filter(function (i) { return isFinite(ps[i]); }).sort(function (a, b) { return ps[a] - ps[b]; }), out = ps.map(function () { return NaN; }), prev = 0;
+    var m = ps.length, ix = ps.map(function (p, i) { return i; }).filter(function (i) { return typeof ps[i] === 'number' && isFinite(ps[i]) && ps[i] >= 0 && ps[i] <= 1; }).sort(function (a, b) { return ps[a] - ps[b]; }), out = ps.map(function () { return NaN; }), prev = 0;
     ix.forEach(function (i, r) { prev = Math.max(prev, Math.min(1, (m - r) * ps[i])); out[i] = prev; });
     return out;
   }
@@ -441,11 +443,26 @@
   }
   // Cuantiles de la distribución empírica ponderada (inversa de la CDF).
   // DE descriptiva de la distribución, no error típico ni estimador insesgado.
+  // Cuantil ponderado: inversa de la función de distribución empírica ponderada, Q(p) = mín{x : F_w(x) ≥ p}. Coincide con
+  // survey::svyquantile(qrule = "math") salvo si p < F_w(x₍₁₎): survey 4.2.1 (qs() con last() = 1) devuelve entonces x₍₂₎;
+  // aquí, x₍₁₎. La referencia R de tests/cuantiles-reference.R implementa esta misma convención y documenta la diferencia.
+  // La comparación acumulada admite una tolerancia de 1e-12 para que un error de redondeo en la suma de pesos no desplace
+  // el cuantil al valor siguiente.
+  // Es la única implementación de la consola: la usan los terciles ponderados, los resúmenes descriptivos y los
+  // percentiles del predictor focal de los márgenes predictivos. rows: [{value, prop}] ordenadas por value.
+  function invCdf(rows, p) { var c = 0; for (var i = 0; i < rows.length; i++) { c += rows[i].prop; if (c + 1e-12 >= p) return rows[i].value; } return rows[rows.length - 1].value; }
+  /** Cuantiles ponderados de x (pesos w; sin w, todos iguales) en las probabilidades probs. Se excluyen valores no finitos y pesos no positivos. */
+  function wquantile(x, w, probs) {
+    var pr = [], tw = 0, i; for (i = 0; i < x.length; i++) { var wi = w ? w[i] : 1; if (typeof x[i] === 'number' && isFinite(x[i]) && wi > 0 && isFinite(wi)) { pr.push({ value: x[i], prop: wi }); tw += wi; } }
+    if (!pr.length) return probs.map(function () { return NaN; });
+    pr.sort(function (a, b) { return a.value - b.value; }); pr.forEach(function (r) { r.prop /= tw; });
+    return probs.map(function (p) { return invCdf(pr, p); });
+  }
   function weightedSummary(y, w) {
     var d = weightedDistribution(y.map(function(v){return typeof v === 'number' && isFinite(v) ? v : null;}), w);
     var a = d.levels.sort(function(x,z){return x.value-z.value;});
     if (!a.length) return null;
-    function q(p, rows){rows=rows||a;var c=0; for(var i=0;i<rows.length;i++){c+=rows[i].prop;if(c+1e-12>=p)return rows[i].value;}return rows[rows.length-1].value;}
+    function q(p, rows){return invCdf(rows||a,p);}
     var m=a.reduce(function(s,r){return s+r.value*r.prop;},0), q1=q(.25), q3=q(.75), iqr=q3-q1, med=q(.5), dev=a.map(function(r){return {value:Math.abs(r.value-med),prop:r.prop};}).sort(function(x,z){return x.value-z.value;});
     var inside=a.filter(function(r){return r.value>=q1-1.5*iqr && r.value<=q3+1.5*iqr;});
     return {n:d.n,missing:d.missing,mean:m,sd:Math.sqrt(a.reduce(function(s,r){return s+r.prop*Math.pow(r.value-m,2);},0)),min:a[0].value,max:a[a.length-1].value,q1:q1,med:med,q3:q3,iqr:iqr,mad:q(.5,dev),low:inside[0].value,high:inside[inside.length-1].value,extremes:a.filter(function(r){return r.value<inside[0].value||r.value>inside[inside.length-1].value;}).map(function(r){return r.value;})};
@@ -500,7 +517,7 @@
   return {
     svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, weightedSummary: weightedSummary, measurementType:measurementType, ordinalSummary:ordinalSummary, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
-    dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, summary: summary, groupStats: groupStats,
+    dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, wquantile: wquantile, summary: summary, groupStats: groupStats,
     chisqTest: chisqTest, chisqGof: chisqGof, binomTest: binomTest, tTest: tTest, lmSequential: lmSequential, dummies: dummies,
     interaction: interaction, compareModels: compareModels, anovaOneWay: anovaOneWay, holmAdjust: holmAdjust, corTest: corTest, magnitude: magnitude, olsFit: olsFit, partialCor: partialCor, wilson: wilson, cmhTest: cmhTest
   };

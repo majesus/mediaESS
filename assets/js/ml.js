@@ -2,9 +2,9 @@
  * Sin dependencias salvo window.Stats / require('./stats.js'). Funciona en el navegador (window.ML) y en Node (module.exports).
  * Validado frente a scikit-learn, SciPy y statsmodels en tests/ml.test.js. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./stats.js'));
-  else root.ML = factory(root.Stats);
-})(typeof self !== 'undefined' ? self : this, function (S) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./stats.js'), require('./resultado.js'));
+  else root.ML = factory(root.Stats, root.Resultado);
+})(typeof self !== 'undefined' ? self : this, function (S, RS) {
   'use strict';
 
   // ------------------------------------------------------------ utilidades
@@ -386,31 +386,36 @@
       G.push(gi);
     }
     // influencia de β (sándwich de glm): IFβ_i = A⁻¹ u_i; su varianza de diseño es V
-    var Zb = [], Zf = [];
+    var Zb = [], Zf = [], zsqF = new Array(K).fill(0);
     if (o.diag) {
-      for (i = 0; i < n; i++) { var zd = new Array(K); for (k = 0; k < K; k++) zd[k] = w[i] * (G[i][k] - m[k]) / W; Zb.push(zd); }
+      // zsq: escala del error de cancelación de la varianza de composición (Σ (w g / W)², con holgura 2 por el factor n_h/(n_h − 1))
+      var zsq = new Array(K).fill(0); for (i = 0; i < n; i++) { var zd = new Array(K); for (k = 0; k < K; k++) { zd[k] = w[i] * (G[i][k] - m[k]) / W; zsq[k] += 2 * Math.pow(w[i] * G[i][k] / W, 2); } Zb.push(zd); }
       var Vd = designCov(Zb, o.strata, o.psu, o.fullStrata, o.fullPsu, true); if (!Vd) return { error: 'Diseño no estimable: hay estratos con una sola PSU (política fail).' };
-      return { m: m, se: m.map(function (_, k3) { var t3 = 0; for (var a3 = 0; a3 < p; a3++) { if (D[k3][a3] === 0) continue; for (var b3 = 0; b3 < p; b3++) t3 += D[k3][a3] * o.V[a3][b3] * D[k3][b3]; } return Math.sqrt(Math.max(0, t3 + Vd[k3][k3])); }), W: W, n: n };
+      // EE de cada punto: una varianza materialmente negativa o no finita da EE = NaN (no estimable), nunca 0 por truncamiento ciego
+      var seSt = m.map(function (_, k3) { var t3 = 0, s3 = Math.abs(Vd[k3][k3]) + zsq[k3]; for (var a3 = 0; a3 < p; a3++) { if (D[k3][a3] === 0) continue; for (var b3 = 0; b3 < p; b3++) { var u3 = D[k3][a3] * o.V[a3][b3] * D[k3][b3]; t3 += u3; s3 += Math.abs(u3); } } return RS.seDesdeVarianza(t3 + Vd[k3][k3], s3); });
+      return { m: m, se: seSt.map(function (q) { return q.se; }), seEstado: seSt.map(function (q) { return q.estado; }), W: W, n: n };
     }
     for (i = 0; i < n; i++) {
       var e0 = 0; for (j = 0; j < p; j++) e0 += X[i][j] * o.beta[j];
       var res = w[i] * (o.y[i] - fam.linkinv(e0)), ifb = new Array(p).fill(0);
       for (j = 0; j < p; j++) { var s = 0; for (var l = 0; l < p; l++) s += o.Ainv[j][l] * X[i][l]; ifb[j] = s * res; }
       var zb = new Array(K), zf = new Array(K);
-      for (k = 0; k < K; k++) { var a = 0; for (j = 0; j < p; j++) a += D[k][j] * ifb[j]; zb[k] = w[i] * (G[i][k] - m[k]) / W; zf[k] = zb[k] + a; }
+      for (k = 0; k < K; k++) { var a = 0; for (j = 0; j < p; j++) a += D[k][j] * ifb[j]; zb[k] = w[i] * (G[i][k] - m[k]) / W; zf[k] = zb[k] + a; zsqF[k] += 2 * Math.pow(w[i] * G[i][k] / W, 2); }
       Zb.push(zb); Zf.push(zf);
     }
     var Vcov = designCov(Zb, o.strata, o.psu, o.fullStrata, o.fullPsu), Vfull = designCov(Zf, o.strata, o.psu, o.fullStrata, o.fullPsu);
     if (!Vcov || !Vfull) return { error: 'Diseño no estimable: hay estratos con una sola PSU (política fail).' };
-    var Vmod = [], Vsvy = [];
-    for (k = 0; k < K; k++) { Vmod.push(new Array(K).fill(0)); Vsvy.push(new Array(K).fill(0)); }
-    for (k = 0; k < K; k++) for (var k2 = 0; k2 < K; k2++) { var t = 0; for (j = 0; j < p; j++) { if (D[k][j] === 0) continue; for (var l2 = 0; l2 < p; l2++) t += D[k][j] * o.V[j][l2] * D[k2][l2]; } Vmod[k][k2] = t; Vsvy[k][k2] = t + Vcov[k][k2]; }
-    return { m: m, V: Vsvy, Vfull: Vfull, Vmod: Vmod, Vcov: Vcov, D: D, W: W, n: n };
+    var Vmod = [], Vsvy = [], Vabs = [];   // Vabs: suma de valores absolutos de los términos de V (escala para la tolerancia de redondeo)
+    for (k = 0; k < K; k++) { Vmod.push(new Array(K).fill(0)); Vsvy.push(new Array(K).fill(0)); Vabs.push(new Array(K).fill(0)); }
+    for (k = 0; k < K; k++) for (var k2 = 0; k2 < K; k2++) { var t = 0, ta = 0; for (j = 0; j < p; j++) { if (D[k][j] === 0) continue; for (var l2 = 0; l2 < p; l2++) { var u = D[k][j] * o.V[j][l2] * D[k2][l2]; t += u; ta += Math.abs(u); } } Vmod[k][k2] = t; Vsvy[k][k2] = t + Vcov[k][k2]; Vabs[k][k2] = ta + Math.abs(Vcov[k][k2]) + Math.sqrt(zsqF[k] * zsqF[k2]); }
+    return { m: m, V: Vsvy, Vfull: Vfull, Vmod: Vmod, Vcov: Vcov, Vabs: Vabs, D: D, W: W, n: n };
   }
-  /** Contraste lineal L·m de los márgenes con su EE (V de margins) */
+  /** Contraste lineal L·m de los márgenes con su EE (V de margins). Una varianza ligeramente negativa por redondeo (relativa a la
+   * escala Σ|L_k|·Vabs_kk'·|L_k'|) se trunca a 0; una materialmente negativa o no finita da se = NaN y seEstado 'negativa'/'noEst'.
+   * Un contraste de escenarios idénticos tiene varianza 0 (seEstado 'nula'): no admite t ni IC. */
   function marginContrast(mg, L, V) {
-    V = V || mg.V; var est = 0, v = 0; L.forEach(function (a, k) { est += a * mg.m[k]; L.forEach(function (b, k2) { v += a * V[k][k2] * b; }); });
-    return { est: est, se: Math.sqrt(Math.max(0, v)) };
+    V = V || mg.V; var A = mg.Vabs, est = 0, v = 0, sc = 0; L.forEach(function (a, k) { est += a * mg.m[k]; L.forEach(function (b, k2) { v += a * V[k][k2] * b; sc += Math.abs(a * b) * (A && V === mg.V ? A[k][k2] : Math.abs(V[k][k2])); }); });
+    var r = RS.seDesdeVarianza(v, sc); return { est: est, se: r.se, seEstado: r.estado };
   }
   function corMat(Xs) {
     var n = Xs.length, p = Xs[0].length, mu = new Array(p).fill(0), i, j, l; Xs.forEach(function (r) { for (j = 0; j < p; j++) mu[j] += r[j] / n; });

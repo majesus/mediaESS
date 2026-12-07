@@ -82,3 +82,42 @@ ra.editorial.items[1].sig=false;assert.match(C.main(ra,c)[0].text,/ningún predi
  const up={mode:'reg',ess:false,y:'conteo',scope:'Archivo',source:'Archivo propio'};r=C.main({...base([{from:0,to:2,fromLabel:'Básicos',toLabel:'Superiores',group:'',eta:.48,lo:.15,hi:.81,p:.004,pHolm:.004,k:1,scale:'respuesta'}],'pois'),exploratory:false},up);
  verify(r);assert.doesNotMatch(r[1].text+r[2].text,/sin ajuste por diseño/);assert.match(r[2].text,/contraste con el diseño muestral/);}
 console.log('Márgenes predictivos: puntos porcentuales, sin exp(), y una sola decisión inferencial (Holm) en todos los textos.');
+
+// P0-1 · Matriz de aceptación en los textos: titular, texto divulgativo, redacción académica y cautelas dicen lo mismo que la tarjeta.
+{const mc={...c,mode:'reg',level:'Sí',y:'Fuma actualmente'};
+ const mk=(r0,extra={})=>({test:'Regresión logística binaria',n:1535,p:.0001,stats:[],editorial:{design:true,model:'logit',focal:'Sexo',form:'lin',moderator:'',controls:['Edad'],predictors:['Sexo','Edad'],contrasts:[{from:0,to:1,fromLabel:'Hombre',toLabel:'Mujer',group:'',scale:'respuesta',k:2,...r0},{from:0,to:1,fromLabel:'Hombre',toLabel:'Mujer',group:'',scale:'respuesta',k:2,eta:.01,lo:-.05,hi:.07,p:.7,pHolm:.7}],margins:{estado:'ok',df:374,k:2,unit:'',tipo:'margen_estandarizado',perfil:[],observadas:['Edad'],avisos:[],categoriaPositiva:'Sí',n:1535},...extra},editorialInference:{p:.0001,n:1535,controlled:false,design:true}});
+ const all=r=>r.map(x=>x.text).join('\n');
+ // (1) p 0,003 · Holm 0,012 · IC 0,05 a 0,25 → significativo tras el ajuste
+ let r=C.main(mk({eta:.15,lo:.05,hi:.25,p:.003,pHolm:.012}),mc);verify(r);assert.match(r[0].text,/es mayor para «Mujer» que para «Hombre»/);assert.match(r[2].text,/significativo tras el ajuste de Holm/);
+ // (2) p 0,030 · Holm 0,060 · IC 0,01 a 0,20 → no concluyente tras el ajuste; se conservan ambos (IC individual y p ajustado)
+ r=C.main(mk({eta:.105,lo:.01,hi:.20,p:.03,pHolm:.06}),mc);verify(r);assert.match(r[0].text,/no se aprecia una diferencia clara/);assert.match(r[2].text,/IC 95 % individual: 1,0 a 20,0 puntos porcentuales; p ajustado por Holm = 0,060/);assert.match(r[2].text,/no es concluyente/);assert.doesNotMatch(all(r),/simultáne[oa]s? (?!no)/);
+ // (3) p 0,030 · Holm no estimable · IC 0,01 a 0,20 → contraste ajustado no estimable: cifras conservadas, sin afirmar diferencia ni igualdad
+ r=C.main(mk({eta:.105,lo:.01,hi:.20,p:.03,pHolm:NaN}),mc);verify(r);
+ assert.match(r[0].text,/no se puede evaluar si .* difiere .* tras el ajuste por comparaciones múltiples/);assert.doesNotMatch(r[0].text,/es mayor|no se aprecia/);
+ assert.match(r[2].text,/p ajustado por Holm no estimable sobre 2 comparaciones/);assert.match(r[2].text,/No se puede evaluar la significación tras el ajuste por comparaciones múltiples/);assert.match(r[2].text,/1,0 a 20,0 puntos porcentuales/);
+ assert.match(r[1].text,/No se puede evaluar la significación tras el ajuste por comparaciones múltiples/);const first=t=>t.split(/(?=Al comparar «Mujer»)/)[1];assert.doesNotMatch(first(r[1].text)+first(r[2].text),/estadísticamente detectable|estadísticamente significativ|no demuestra que la diferencia sea nula/);
+ // (4) p 0,200 · Holm 0,400 · IC −0,05 a 0,20 → no significativo; no demuestra igualdad
+ r=C.main(mk({eta:.075,lo:-.05,hi:.20,p:.2,pHolm:.4}),mc);verify(r);assert.match(r[0].text,/no se aprecia una diferencia clara/);assert.match(r[1].text,/no demuestra que la diferencia sea nula/);
+ // (5) p y Holm no estimables, IC no disponible → no estimable, sin intervalo ficticio ni «NaN»
+ r=C.main(mk({eta:.1,lo:NaN,hi:NaN,p:NaN,pHolm:NaN}),mc);
+ for(const row of r)assert.doesNotMatch(row.text,/NaN|undefined/);assert.match(r[0].text,/no se puede evaluar si/);assert.match(r[2].text,/IC 95 % no estimable/);assert.match(r[1].text,/No ha sido posible calcular su intervalo de confianza/);assert.doesNotMatch(first(r[1].text),/no demuestra que la diferencia sea nula|estadísticamente detectable/);
+ // (6) entrada inválida (p fuera de [0, 1]) → no permite decisión
+ r=C.main(mk({eta:.1,lo:.01,hi:.2,p:-.1,pHolm:1.2}),mc);assert.match(r[0].text,/no se puede evaluar si/);assert.doesNotMatch(first(r[1].text),/estadísticamente detectable/);
+ // la decisión del motor (dec) prevalece: los textos no la recalculan
+ r=C.main(mk({eta:.15,lo:.05,hi:.25,p:.003,pHolm:.012,dec:{decision:'noEst',motivo:'ajusteNoEstimable'}}),mc);assert.match(r[0].text,/no se puede evaluar si/);
+
+ // P0-2 · Perfil, tipo de estimando, categoría positiva y cautelas en titular, texto y cautelas (no solo en la tabla)
+ const prof={estado:'ok',df:374,k:2,unit:'',tipo:'prediccion_condicional',perfil:[{label:'Edad (años)',val:'110'}],observadas:[],avisos:[{tipo:'extrapolacion',texto:'«Edad (años)» = 110 queda fuera del rango observado en la base de estimación (16,0 a 90,0): es una extrapolación del modelo'}],categoriaPositiva:'Sí',n:1535};
+ r=C.main(mk({eta:.15,lo:.05,hi:.25,p:.003,pHolm:.012},{margins:prof,controls:['Edad (años)']}),mc);verify(r);
+ assert.match(r[0].text,/para el perfil «Edad \(años\)» = «110» \(predicción condicional\)/);assert.match(r[0].text,/\(extrapolación del modelo\)$/);
+ assert.match(r[1].text,/predicción condicional de ese perfil, no un efecto marginal poblacional/);assert.doesNotMatch(r[1].text,/en promedio/);assert.match(r[1].text,/probabilidad de responder «Sí»/);
+ assert.match(r[1].text,/Cautela sobre el perfil: «Edad \(años\)» = 110 queda fuera del rango observado/);assert.match(r[2].text,/Predicción condicional de un perfil/);assert.match(r[2].text,/Categoría modelizada: «Sí»/);
+ assert.match(r[3].text,/No generalizar el perfil fijado/);
+ for(const row of r)assert.doesNotMatch(row.text,/todos los residentes|a todos los/i);assert.match(r[2].text,/no se extiende a toda la población residente/);assert.match(r[2].text,/casos completos del modelo/);
+ // margen estandarizado con perfil parcial: distribución observada del resto entre los casos completos; soporte limitado en el titular
+ const part={...prof,tipo:'margen_estandarizado',observadas:['Sexo'],avisos:[{tipo:'soporteLimitado',texto:'soporte limitado para «Edad (años)» = 85 en el grupo «Nivel de estudios» = «Superiores»: 15 casos'}]};
+ r=C.main(mk({eta:.15,lo:.05,hi:.25,p:.003,pHolm:.012},{margins:part}),mc);verify(r);assert.match(r[0].text,/\(soporte limitado en los datos\)$/);assert.match(r[1].text,/manteniendo la distribución observada de «Sexo» entre los casos completos del modelo/);assert.match(r[1].text,/en promedio/);
+ // márgenes no calculados: se declara y las cifras se presentan como predicciones en las medias, no como márgenes
+ const nm={test:'Regresión logística binaria',n:900,p:.001,stats:[],editorial:{design:true,model:'logit',focal:'Edad',form:'lin',moderator:'',controls:['Sexo'],predictors:['Edad','Sexo'],contrasts:[{from:20,to:70,eta:.4,lo:.1,hi:.7}],margins:{estado:'noCalculado',motivo:'los percentiles 10 y 90 ponderados de «Edad» coinciden'}},editorialInference:{p:.001,n:900,controlled:false,design:true}};
+ r=C.main(nm,mc);verify(r);assert.match(r[1].text+r[2].text,/No se han calculado márgenes predictivos \(los percentiles 10 y 90/);assert.doesNotMatch(r[0].text,/márgenes/);}
+console.log('Matriz de aceptación (Holm, no estimables, entradas inválidas) y perfil de los márgenes comprobados en todos los textos.');

@@ -71,4 +71,23 @@ const XP = ccP.map(enc), yP = ccP.map(r => +r.dosprt), DP = { w: ccP.map(r => +r
   near(ST.holmAdjust([0.03, 0.2])[0], 0.06, 1e-12, 'Holm: 0,030 con 2 comparaciones');
   const h1 = ST.holmAdjust([0.5, 0.9, 0.8]); h1.forEach(v => assert(v <= 1, 'Holm acotado en 1'));
 }
+// ---- P0-3: estados honestos de la varianza (sin falsa precisión ni t = est / 0) ----
+{ const g = ML.glm(y, X, Object.assign({ family: 'binomial' }, D)), b = g.coef.map(c => c.b), base = Object.assign({ family: 'binomial', beta: b, Ainv: g.Ainv, V: g.V, X, y }, D);
+  // escenarios idénticos: la diferencia es 0 con varianza 0 → EE nulo declarado, sin t ni IC
+  const m = ML.margins(Object.assign({ spec: [{ cols: [3, 4], vals: [1, 0] }, { cols: [3, 4], vals: [1, 0] }] }, base)), c = ML.marginContrast(m, [-1, 1]);
+  assert.equal(c.est, 0); assert.equal(c.se, 0); assert.equal(c.seEstado, 'nula'); ok += 3;
+  // covarianza de β singular (todo ceros) y perfil completo: varianza 0 exacta, estado 'nula', no un EE positivo inventado
+  const Z = g.V.map(r => r.map(() => 0)), s0 = ML.margins(Object.assign({}, base, { V: Z, spec: [{ cols: [1, 2, 3, 4], vals: [1, 0, 0, 1] }] }));
+  assert.equal(ML.marginContrast(s0, [1]).seEstado, 'nula'); const d0 = ML.margins(Object.assign({}, base, { V: Z, diag: true, spec: [{ cols: [1, 2, 3, 4], vals: [1, 0, 0, 1] }] })); assert.equal(d0.se[0], 0); assert.equal(d0.seEstado[0], 'nula'); ok += 3;
+  // varianza materialmente negativa (matriz no semidefinida): EE no estimable (NaN), nunca truncado a 0
+  const Vneg = g.V.map((r, i) => r.map((v, j) => i === j ? -Math.abs(v) * 50 : 0)), n0 = ML.margins(Object.assign({}, base, { V: Vneg, spec: [{ cols: [1, 2, 3, 4], vals: [1, 0, 0, 1] }] }));
+  const cn = ML.marginContrast(n0, [1]); assert(Number.isNaN(cn.se) && cn.seEstado === 'negativa', 'varianza negativa → no estimable'); ok++;
+  const dn = ML.margins(Object.assign({}, base, { V: Vneg, diag: true, spec: [{ cols: [1, 2, 3, 4], vals: [1, 0, 0, 1] }] })); assert(Number.isNaN(dn.se[0]) && dn.seEstado[0] === 'negativa'); ok++;
+  // redondeo: una varianza de −2e−15 con escala 4e−4 se trunca a 0 (tolerancia documentada en Resultado.TOL_VAR)
+  const fake = { m: [0.5, 0.5], V: [[1e-4, 1e-4 + 1e-15], [1e-4 + 1e-15, 1e-4]], Vabs: [[1e-4, 1e-4], [1e-4, 1e-4]] }, cr = ML.marginContrast(fake, [-1, 1]);
+  assert.equal(cr.seEstado, 'nula'); assert.equal(cr.se, 0); ok += 2;
+  // separación logística: coeficiente enorme → márgenes en [0, 1] y EE finito no negativo o no estimable, nunca negativo
+  const bs = b.slice(); bs[1] = 40; const sp = ML.margins(Object.assign({}, base, { beta: bs, spec: [{ cols: [1], vals: [0] }, { cols: [1], vals: [1] }] }));
+  sp.m.forEach(v => assert(v >= 0 && v <= 1)); const cs = ML.marginContrast(sp, [-1, 1]); assert(Number.isNaN(cs.se) || cs.se >= 0); assert(['ok', 'nula', 'negativa', 'noEst'].includes(cs.seEstado)); ok += 3;
+}
 console.log('OK · ' + ok + ' comprobaciones de los márgenes predictivos superadas');
