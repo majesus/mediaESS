@@ -738,6 +738,7 @@
         ['Tamaño', 'V de Cramér ponderada = ' + f(r.v, 2) + ' (efecto ' + effD + ')' + (exc ? '. Mayor exceso sobre lo esperado: ' + exc : '') + '.'],
         ['Relevancia', relevance(r.p, effD, 'la segmentación por «' + cx.l + '»', true)]];
       o.post = o.post.replace('Residuos tipificados corregidos (mayores |z|)', 'Residuos tipificados corregidos de la muestra, sin ponderar (mayores |z|)');
+      o.post = '<b class="post-h">Distribución de respuestas por grupo · ponderada</b><div class="datawrap"><table><thead><tr><th>Grupo X</th><th>Respuesta Y</th><th>n válido</th><th>% total</th><th>% dentro de X</th></tr></thead><tbody>'+r.cells.map(function(q){return '<tr><td>'+esc(q.x)+'</td><td>'+esc(q.y)+'</td><td>'+f(q.n,0)+'</td><td>'+f(q.prop*100,1)+'</td><td>'+f(q.rowProp*100,1)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">Compare el % dentro de X para una misma respuesta. Los porcentajes usan los pesos ESS y los casos válidos en ambas variables; n es el recuento sin ponderar.</p>'+o.post;
       dsgDone(o, D, 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)));
       return dsgFinish(o, D, code, (cx.type === 'num' || cx.type === 'cat' ? rFactor(fx) + '\n' : '') + rFactor(fy) + '\n' + dsgSetup() + 'sc <- svychisq(~' + fname(fx) + ' + ' + fname(fy) + ', des, statistic = "F")   # F de Rao–Scott de segundo orden\nsvytable(~' + fname(fx) + ' + ' + fname(fy) + ', des)         # tabla ponderada');
     }
@@ -947,6 +948,7 @@
       o.editorialClassic = { kind: 'cor', x: cx.l, y: cy.l, r: q.r, ci: q.ci };
       o.raw = { r: q.r, se: q.se, p: q.p, df: q.df, lo: q.ci[0], hi: q.ci[1] };   // cifras sin formatear (verificación con R)
       o.stats = [['r ponderada', f(q.r, 3)], ['EE (Taylor)', f(q.se, 3)], ['r²', f(q.r * q.r * 100, 1) + ' %']];
+      if(Number.isFinite(q.kish))o.more=(o.more||[]).concat([['n efectivo Kish (solo pesos)',f(q.kish,0)]]);
       o.svg = chartScatter(xs, ys, { a: q.a, b: q.b }, cx.l, cy.l, 'recta de mínimos cuadrados ponderados (anweight)');
       o.verdict = vdD(q.p, cx, cy, dirCor(cx, cy, q.r));
       o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' (recta ponderada). «' + cx.l + '» explica el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').' + planning(effD, q.p, cx.l, cy.l, true);

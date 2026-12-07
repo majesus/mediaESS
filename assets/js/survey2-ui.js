@@ -3,14 +3,12 @@
   const A=window.__ess, M=window.Survey2, st=A.st, esc=A.esc, f=A.f, $=id=>document.getElementById(id);
   const ctl=$('sv2-controls'),out=$('sv2-result');
   let signature='',last=null;
-  const methods=[['cross','Asociación categórica · Rao–Scott'],['corr','Correlación ponderada'],['groups','Medias por grupos · Wald y pares'],['countries','Países · promedio y rangos'],['gap','Brecha bruta y estandarizada'],['adjusted','Medias ajustadas · interacción'],['ordinal','Regresión ordinal · diagnóstico'],['holdout','Predicción · validación por PSU'],['cluster','Estabilidad de segmentos · remuestreo'],['claim','Comprobar afirmación sobre una media']];
+  const methods=[['groups','Medias por grupos · intervalos simultáneos'],['countries','Países · promedio y rangos'],['gap','Brecha bruta y estandarizada'],['adjusted','Medias ajustadas · interacción'],['ordinal','Regresión ordinal · diagnóstico'],['holdout','Predicción · validación por PSU'],['cluster','Estabilidad de segmentos · remuestreo'],['claim','Comprobar afirmación sobre una media']];
   methods.push(['distribution','Distribución de opiniones · extremos y centro']);
   methods.push(['equivGap','Equivalencia práctica de una brecha · TOST']);
   methods.push(['decomposition','Brechas · descomposición Oaxaca–Blinder']);
   // Ejemplos pedagógicos predefinidos, independientes de los resultados observados.
   const examples={
-    cross:{x:'sexo',y:'fuma',q:'¿Es diferente el hábito de fumar según el sexo?',read:'En «Distribución de respuestas por grupo», compare el % dentro de X para la respuesta Sí. El contraste tiene en cuenta cómo se seleccionaron y ponderaron las entrevistas; es el mismo Rao–Scott que utiliza Chi-cuadrado con diseño ESS.'},
-    corr:{x:'edad',y:'ppltrst',q:'¿Se relaciona la edad con la confianza en otras personas?',read:'El signo de r indica la dirección lineal; examine su magnitud y su intervalo. Correlación no implica causalidad.'},
     groups:{x:'estudios',y:'stflife',q:'¿Varía la satisfacción vital según el nivel de estudios?',read:'Compare medias e intervalos. El contraste global no identifica los grupos que difieren; consulte los pares con Holm.'},
     countries:{y:'stflife',countries:['ES','PT','IT'],q:'¿Qué países presentan mayor satisfacción vital y con qué certeza?',read:'El punto es el puesto estimado; el intervalo muestra los puestos compatibles con las comparaciones simultáneas. No interprete un orden puntual como definitivo.'},
     gap:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',countries:['ES','PT'],q:'¿Cambia la brecha de satisfacción vital al dar el mismo peso a cada país?',read:'Compare la brecha bruta y la estandarizada. La segunda iguala el peso de los países; no controla todas las características ni establece causas.'},
@@ -23,7 +21,7 @@
     equivGap:{x:'sexo',y:'fuma',a:'Hombre',b:'Mujer',event:'Sí',eqmargin:'5',q:'¿Son prácticamente equivalentes los porcentajes de fumadores de hombres y mujeres con un margen de ±5 puntos?',read:'La equivalencia exige que todo el IC90 esté dentro de −5 y +5 puntos y que p TOST < 0,05. El margen es ilustrativo, no una recomendación universal; justifíquelo antes de analizar.'},
     decomposition:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',c1:'edad',c2:'estudios',c3:'',q:'¿Qué parte de la brecha de satisfacción vital se asocia con diferencias observadas de edad y estudios?',read:'La brecha total se descompone en dos componentes en unidades de la escala. El residual no mide discriminación ni causas; los componentes dependen del modelo.'}
   };
-  const purpose={cross:'Compara porcentajes de respuesta entre grupos.',corr:'Comprueba si dos medidas tienden a subir o bajar juntas.',groups:'Compara la satisfacción media entre varios grupos.',countries:'Compara países y muestra cuánta incertidumbre hay en sus puestos.',gap:'Compara dos grupos, distinguiendo la influencia del peso de cada país.',adjusted:'Compara dos grupos teniendo en cuenta sus diferencias de edad.',ordinal:'Estudia una respuesta con categorías ordenadas, de menor a mayor interés.',holdout:'Comprueba si un modelo predice mejor que una referencia sencilla en datos reservados.',cluster:'Comprueba si al repetir el análisis aparecen agrupaciones parecidas.',claim:'Contrasta la media observada con una cifra de referencia.',distribution:'Compara cuántas personas se sitúan en los extremos y en el centro.',equivGap:'Comprueba si la diferencia es suficientemente pequeña según un margen elegido previamente.',decomposition:'Separa una diferencia total en la parte asociada a características observadas y la parte residual.'};
+  const purpose={groups:'Compara medias entre grupos y muestra intervalos simultáneos para todas las diferencias.',countries:'Compara países y muestra cuánta incertidumbre hay en sus puestos.',gap:'Compara dos grupos, distinguiendo la influencia del peso de cada país.',adjusted:'Compara dos grupos teniendo en cuenta sus diferencias de edad.',ordinal:'Estudia una respuesta con categorías ordenadas, de menor a mayor interés.',holdout:'Comprueba si un modelo predice mejor que una referencia sencilla en datos reservados.',cluster:'Comprueba si al repetir el análisis aparecen agrupaciones parecidas.',claim:'Contrasta la media observada con una cifra de referencia.',distribution:'Compara cuántas personas se sitúan en los extremos y en el centro.',equivGap:'Comprueba si la diferencia es suficientemente pequeña según un margen elegido previamente.',decomposition:'Separa una diferencia total en la parte asociada a características observadas y la parte residual.'};
   let controlNumber=0;
   const controlLabel=(id,label)=>(id==='sv2-method'?'':'<em>'+String(++controlNumber).padStart(2,'0')+'</em>')+esc(label);
   const opt=(items,current)=>items.map(([v,l])=>'<option value="'+esc(String(v))+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(String(l))+'</option>').join('');
@@ -42,22 +40,22 @@
     controlNumber=0;
     const read=(id,fallback)=>preset&&Object.prototype.hasOwnProperty.call(preset,id.slice(4))?preset[id.slice(4)]:val(id,fallback);
     if(!st.ds||!A.hasDesign()){ctl.innerHTML='<p class="hint">Se necesitan país, anweight, stratum y psu válidos.</p>';out.textContent='';last=null;return;}
-    let m=read('sv2-method','cross'),x=read('sv2-x','sexo'),y=read('sv2-y','fuma'),a=read('sv2-a',''),b=read('sv2-b',''),z=read('sv2-z','edad');
+    let m=read('sv2-method','groups'),x=read('sv2-x','estudios'),y=read('sv2-y','stflife'),a=read('sv2-a',''),b=read('sv2-b',''),z=read('sv2-z','edad');
+    if(multiRound())m='trend';else if(!methods.some(([k])=>k===m))m='groups';
     let t=read('sv2-threshold','5'),margin=read('sv2-margin','0'),dir=read('sv2-dir','gt');
-    const continuous=['corr','ordinal','holdout','cluster'];
-    let X=continuous.includes(m)?numeric():categorical(),Y=m==='cross'?categorical():m==='ordinal'?st.ds.cols.filter(c=>!c.hidden&&!reserved(c)&&c.nuniq>=3&&c.nuniq<=11&&(c.type==='num'||c.measure==='ordinal'&&(c.numericCandidate||ordText(c)))):numeric();
+    const continuous=['ordinal','holdout','cluster'];
+    let X=continuous.includes(m)?numeric():categorical(),Y=m==='ordinal'?st.ds.cols.filter(c=>!c.hidden&&!reserved(c)&&c.nuniq>=3&&c.nuniq<=11&&(c.type==='num'||c.measure==='ordinal'&&(c.numericCandidate||ordText(c)))):numeric();
     if(m==='distribution'){X=X.concat(st.ctys.length>1?[st.ds.byK.cntry]:[]);Y=st.meta.ess?numeric().filter(c=>c.measure==='scale'&&c.nuniq<=21&&c.v.every(v=>v===null||Number.isInteger(v))):[];}
     if(m==='equivGap'){X=X.concat(st.ctys.length>1?[st.ds.byK.cntry]:[]);Y=st.meta.ess?numeric().filter(c=>['scale','quantitative'].includes(c.measure)).concat(categorical()):[];}
     if(m==='decomposition')Y=st.meta.ess?Y.filter(c=>['scale','quantitative'].includes(c.measure)):[];
     if(!X.some(c=>c.k===x))x=X[0]?.k||'';
-    if(!Y.some(c=>c.k===y)||(['cross',...continuous].includes(m)&&x===y))y=Y.find(c=>c.k!==x)?.k||'';
-    if(multiRound()){m='trend';Y=numeric();if(!Y.some(c=>c.k===y))y=Y[0]?.k||'';}
-    else if(m==='trend')m='cross';
+    if(!Y.some(c=>c.k===y)||(continuous.includes(m)&&x===y))y=Y.find(c=>c.k!==x)?.k||'';
+    if(m==='trend'){Y=numeric();if(!Y.some(c=>c.k===y))y=Y[0]?.k||'';}
     let h=sel('sv2-method','Método',multiRound()?[['trend','Evolución por país y ronda']]:methods,m);
     const ex=st.meta.ess&&examples[m];
     h+=(ex?'<div class="step sv2-example"><span class="overline">Pregunta de ejemplo</span><p class="sv2-question">'+esc(ex.q)+'</p><p class="hint">'+esc(purpose[m])+' Ejemplo: '+esc((ex.countries||['ES']).map(A.CNAME).join(', '))+'.</p><button type="button" class="btn red" id="sv2-example">Probar ejemplo</button><p class="hint">Carga la pregunta y calcula. Después puede cambiar los controles.</p></div>':m==='trend'?'<p class="hint">Compare una misma pregunta en rondas y países comunes. Verifique la comparabilidad antes de calcular.</p>':'')+'<div class="step"><span class="overline">Personalice el análisis</span><p class="hint">Modifique las variables o los grupos para responder a su propia pregunta.</p></div>';
     if(!['countries','claim','trend'].includes(m))h+=sel('sv2-x',continuous.includes(m)?'Variable X':'Grupo / variable X',vars(X),x);
-    h+=sel('sv2-y','Variable resultado Y',vars(Y.filter(c=>!['cross',...continuous].includes(m)||c.k!==x)),y);
+    h+=sel('sv2-y','Variable resultado Y',vars(Y.filter(c=>!continuous.includes(m)||c.k!==x)),y);
     if(m==='cluster')h+=sel('sv2-k','Grupos k (preespecificado)',[2,3,4,5,6].map(k=>[k,k]),read('sv2-k','3'));
     if(m==='gap'||m==='adjusted'||m==='distribution'||m==='equivGap'||m==='decomposition'){
       const levels=[...new Set((st.ds.byK[x]?.v||[]).filter(v=>v!=null))].sort().map(v=>[v,v]);
@@ -84,8 +82,6 @@
     let metric='',label='',extra='',entry=null,scale=1;
     const num=(v,d=2)=>Number.isFinite(v)?f(v,d):'No estimable';
     switch(method){
-      case 'cross':metric=num(r.v,3);label='Intensidad de asociación (0–1)';extra='En «Distribución de respuestas por grupo», compare la columna «% dentro de X» para una misma respuesta. El contraste Rao–Scott incorpora los pesos y el diseño de la encuesta; coincide con Chi-cuadrado cuando ese módulo aplica el diseño ESS.';break;
-      case 'corr':entry=r;label='Correlación (−1 a +1)';extra='El signo indica la dirección; valores cercanos a cero indican poca relación lineal.';break;
       case 'groups':{const ms=r.rows.filter(e=>Number.isFinite(e.m)).map(e=>e.m);metric=ms.length>1?num(Math.max(...ms)-Math.min(...ms)):'No estimable';label='Distancia entre las medias extremas (unidades)';extra='La comparación global no identifica qué pares difieren; consulte la tabla.';break;}
       case 'countries':entry=r.population;label='Media de personas ponderadas';extra='Media con igual peso por país: '+num(r.equal.m)+'. Consulte los intervalos de puesto.';break;
       case 'gap':entry=r.raw;label='Diferencia bruta A − B';extra='Con igual peso por país: '+num(r.equal.m)+'. No implica causalidad.';break;
@@ -105,7 +101,7 @@
     const ref=blocked?' (referencia)':'';
     if(entry&&method!=='equivGap'&&method!=='claim'&&Number.isFinite(entry.lo)&&Number.isFinite(entry.hi))chips.push('IC 95 %'+ref+': '+num(entry.lo*scale)+' a '+num(entry.hi*scale));
     if((method==='equivGap'||method==='claim')&&Number.isFinite(r.lo)&&Number.isFinite(r.hi))chips.push('IC '+(method==='equivGap'?90:r.level)+' %'+ref+': '+num(r.lo*scale)+' a '+num(r.hi*scale));
-    const p0=method==='groups'?r.test.p:['cross','corr'].includes(method)?r.p:['gap','adjusted'].includes(method)?entry?.p:method==='ordinal'?r.diagnostic.p:null;
+    const p0=method==='groups'?r.test.p:['gap','adjusted'].includes(method)?entry?.p:method==='ordinal'?r.diagnostic.p:null;
     if(Number.isFinite(p0))chips.push('p'+(method==='ordinal'?' del diagnóstico':'')+ref+' '+A.fp(p0));
     if(Number.isFinite(r.pTOST)&&(method==='equivGap'||method==='claim'))chips.push('p TOST'+ref+' '+A.fp(r.pTOST));
     if(context.fiabilidad)chips.push('Fiabilidad: '+context.fiabilidad.label.toLowerCase());
@@ -139,8 +135,6 @@
     const X='datos[['+A.rs(x)+']]',Y='datos[['+A.rs(y)+']]';
     header.splice(4,0,'# Si se importó otro CSV, sustituya la ruta anterior.');
     header.splice(header.length-1,0,'datos$Y <- '+Y,...(x?['datos$X <- '+X]:[]));
-    if(method==='cross')header.push('svychisq(~X+Y, des, statistic="F")');
-    if(method==='corr')header.push('des <- update(des, XX=X^2, YY=Y^2, XY=X*Y)','m <- svymean(~X+Y+XX+YY+XY, des, na.rm=TRUE)','svycontrast(m, quote((XY-X*Y)/sqrt((XX-X^2)*(YY-Y^2))))');
     if(method==='groups')header.push('des <- update(des, G=factor(X))','fit <- svyglm(Y~G, des)','regTermTest(fit, ~G, df=degf(des))','# Medias por dominio y covarianza:','by <- svyby(~Y, ~G, des, svymean, na.rm=TRUE, covmat=TRUE)','# Todos los pares: IC simultáneo Bonferroni y p ajustado de Holm (gl = degf(des)).','k <- length(coef(by)); pr <- combn(k, 2); m <- ncol(pr)','res <- t(apply(pr, 2, function(i) { cc <- rep(0, k); cc[i[1]] <- 1; cc[i[2]] <- -1; e <- svycontrast(by, cc); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); q <- qt(1-.05/(2*m), degf(des)); c(est=est, se=se, lo=est-q*se, hi=est+q*se, p=2*pt(-abs(est/se), degf(des))) }))','cbind(par=apply(pr, 2, paste, collapse="-"), round(res, 4), p_holm=round(p.adjust(res[, "p"], "holm"), 4))');
     if(method==='countries')header.push('by <- svyby(~Y, ~cntry, des, svymean, na.rm=TRUE, covmat=TRUE)','svycontrast(by, rep(1/length(coef(by)), length(coef(by))))','svymean(~Y, des, na.rm=TRUE)','# Rangos simultáneos de Bonferroni; gl = mínimo de los gl nacionales del par.','k <- length(coef(by)); m <- k*(k-1)/2','dfc <- sapply(as.character(by$cntry), function(cn) degf(subset(des, cntry == cn)))','sig <- matrix(0, k, k); if (k > 1) for (i in seq_len(k-1)) for (j in seq.int(i+1,k)) { cc <- rep(0, k); cc[i] <- 1; cc[j] <- -1; e <- svycontrast(by, cc); se <- as.numeric(SE(e)); df0 <- min(dfc[i],dfc[j]); if (!is.finite(se) || se <= 0 || df0 < 1) next; q <- qt(1-.05/(2*m), df0); lo <- coef(e)-q*se; hi <- coef(e)+q*se; if (lo > 0) sig[i,j] <- 1 else if (hi < 0) sig[j,i] <- 1 }','data.frame(cntry=by$cntry, puesto=rank(-coef(by), ties.method="min"), mejor=1+colSums(sig), peor=k-rowSums(sig))');
     if(method==='gap')header.push('des <- update(des, G=factor(X, levels=c('+A.rs(a)+','+A.rs(b)+')))','sub <- subset(des, !is.na(G))','by <- svyby(~Y, ~cntry+G, sub, svymean, na.rm=TRUE, covmat=TRUE)','# Brecha por país (A − B) y brecha estandarizada con países de igual peso:','K <- length(unique(by$cntry))','cc <- ifelse(as.character(by$G) == '+A.rs(a)+', 1, -1)','for (cn in unique(by$cntry)) print(svycontrast(by, ifelse(by$cntry == cn, cc, 0)))','svycontrast(by, cc / K)','# Brecha bruta poblacional:','raw <- svyby(~Y, ~G, sub, svymean, na.rm=TRUE, covmat=TRUE)','svycontrast(raw, ifelse(as.character(raw$G) == '+A.rs(a)+', 1, -1))');
@@ -160,12 +154,8 @@
       let method=val('sv2-method'),x=val('sv2-x',''),y=val('sv2-y'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','');
       const col=k=>st.ds.byK[k]?.v,d=method==='trend'?{n:st.ds.n}:M.design(col('anweight'),col('stratum'),col('psu'),col('cntry'));
       let r,h='';
-      if(method==='cross'){
-        r=M.cross(d,col(x),col(y));h='<h3>Contraste de asociación · Rao–Scott</h3><p>F = '+f(r.F,3)+' · gl = '+f(r.df1,2)+', '+f(r.df2,2)+' · p '+A.fp(r.p)+' · V de Cramér ponderada (descriptiva) = '+f(r.v,3)+'</p><p class="hint">Rao–Scott F de segundo orden ajusta el contraste de independencia a los pesos, estratos y conglomerados. El módulo 02 · Chi-cuadrado ya utiliza este mismo contraste cuando dispone de diseño ESS. Aquí se ofrece la lectura complementaria de las proporciones ponderadas; no es una segunda prueba ni una confirmación independiente.</p><h3>Distribución de respuestas por grupo</h3>'+table(['X','Y','n','% total','% dentro de X'],r.cells.map(c=>[c.x,c.y,c.n,f(c.prop*100,1),f(c.rowProp*100,1)]))+'<p class="hint">% dentro de X: porcentaje ponderado dentro de cada grupo, entre quienes tienen respuesta válida en ambas variables. % total: porcentaje ponderado de toda la base válida.</p>';
-      }else if(method==='corr'){
-        r=M.correlation(d,col(x),col(y));h='<h3>Correlación Pearson ponderada</h3>'+table(['r','EE','IC 95%','p','n Kish'],[[f(r.m,3),f(r.se,3),ci(r),A.fp(r.p),f(r.kish,0)]])+'<p class="hint">IC delta en escala Fisher; solo es interpretable si la aproximación métrica y la relación lineal son razonables.</p>';
-      }else if(method==='groups'){
-        r=M.groups(d,col(y),col(x));h='<h3>Medias y contrastes de diseño</h3><p>Wald F = '+f(r.test.stat,3)+' · p '+A.fp(r.test.p)+'</p>'+table(['Grupo','Media','EE','IC 95%','n'],r.rows.map(e=>[...eRow(e.label,e),e.n]))+table(['Diferencia A − B','Estimación','EE','IC simultáneo Bonferroni','p Holm'],r.pairs.map(e=>[...eRow(e.a+' − '+e.b,e),A.fp(e.pHolm)]));
+      if(method==='groups'){
+        r=M.groups(d,col(y),col(x));h='<h3>Medias y contrastes de diseño</h3><p>Wald F = '+f(r.test.stat,3)+' · p '+A.fp(r.test.p)+'</p><p class="hint">El contraste global coincide con ANOVA con diseño ESS. Esta vista añade intervalos de confianza simultáneos de las diferencias entre todos los pares.</p>'+table(['Grupo','Media','EE','IC 95%','n'],r.rows.map(e=>[...eRow(e.label,e),e.n]))+table(['Diferencia A − B','Estimación','EE','IC simultáneo Bonferroni','p Holm'],r.pairs.map(e=>[...eRow(e.a+' − '+e.b,e),A.fp(e.pHolm)]));
       }else if(method==='countries'){
         r=M.countries(d,col(y));h='<h3>Dos estimandos distintos</h3>'+table(['Estimando','Media','EE','IC 95%'],[eRow('Personas ponderadas',r.population),eRow('Países con peso igual',r.equal)])+rankChart(r)+table(['País','Media','EE','IC 95%','Puesto puntual','Posición posible (95% familiar)','n'],r.rows.map(e=>[...eRow(A.CNAME(e.label),e),r.ranking.k>1?e.rank+(e.tied?' (empate)':''):'—',r.ranking.k>1?e.best+'–'+e.worst:'—',e.n]))+'<p class="hint">Rangos conservadores de posiciones: se cuentan diferencias simultáneas en todos los pares (Bonferroni). No son un ranking exacto.'+(r.ranking.nonEstimablePairs?' '+r.ranking.nonEstimablePairs+' pares no estimables de '+r.ranking.pairs+'; no se establece su orden.':'')+'</p>';
       }else if(method==='gap'){
