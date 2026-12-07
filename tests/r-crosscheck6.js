@@ -7,6 +7,7 @@ const close=(a,b,tol,msg)=>assert(Number.isFinite(a)&&Number.isFinite(b)&&Math.a
 const cases=[
   {method:'cross',x:'sexo',y:'fuma',r:'ct <- svychisq(~X+Y, des, statistic="F")\nresult <- c(ct$statistic,ct$parameter,ct$p.value)',expected:r=>[r.F,r.df1,r.df2,r.p]},
   {method:'corr',x:'edad',y:'ppltrst',r:'e <- svycontrast(m, quote((XY-X*Y)/sqrt((XX-X^2)*(YY-Y^2))))\nresult <- c(coef(e),SE(e))',expected:r=>[r.m,r.se]},
+  {method:'groups',x:'estudios',y:'stflife',r:'result <- as.vector(t(cbind(sc,p_holm=p.adjust(sc[,"p"],"holm",n=m))))',expected:r=>r.pairs.flatMap(e=>[e.sensitivity.df,e.sensitivity.m,e.sensitivity.se,e.sensitivity.lo,e.sensitivity.hi,e.sensitivity.p,e.sensitivity.pHolm])},
   {method:'countries',y:'stflife',countries:['ES','PT','IT'],r:'result <- unlist(lapply(order(by$cntry),function(i) c(coef(by)[i],SE(by)[i],rank(-coef(by),ties.method="min")[i],1+colSums(sig)[i],k-rowSums(sig)[i])))',expected:r=>r.rows.slice().sort((a,b)=>a.label.localeCompare(b.label)).flatMap(e=>[e.m,e.se,e.rank,e.best,e.worst])},
   {method:'gap',x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',countries:['ES','PT'],r:'e <- svycontrast(raw, ifelse(as.character(raw$G)=="Mujer",1,-1)); eq <- svycontrast(by,cc/K)\nresult <- c(coef(e),SE(e),coef(eq),SE(eq))',expected:r=>[r.raw.m,r.raw.se,r.equal.m,r.equal.se]},
   {method:'ordinal',x:'edad',y:'polintr',r:'result <- c(coef(fit,intercepts=FALSE),sqrt(vcov(fit)[1,1]),slopes,Fw,q,gl,pdiag)',expected:r=>[r.m,r.se,...r.thresholdSlopes,r.diagnostic.stat,r.diagnostic.q,r.diagnostic.df,r.diagnostic.p],tol:1e-3},

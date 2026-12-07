@@ -113,6 +113,7 @@
   }
   function filasConsola(o){
     var d=o.dsg||{}, e=o.editorialClassic||{}, c=o.editorialCountry||{}, row=function(label,m,ci,se){return {label:label,m:m,lo:ci&&ci[0],hi:ci&&ci[1],se:se};};
+    if(o.coefs)return o.coefs.map(function(v){return row(v.name,v.b,[v.lo,v.hi],v.se);});
     if(d.rows&&d.rows.length)return d.rows.concat(Number.isFinite(d.diff)?[row('Brecha A − B',d.diff,d.ci,d.se)]:[]);
     if(d.cells&&d.cells.length)return d.cells.map(function(v){return {label:[v.x??v.a,v.y??v.b].join(' × '),m:v.m??v.prop,n:v.n,psu:v.psu,lo:v.lo,hi:v.hi};});
     if(Number.isFinite(d.est))return [row('Proporción',d.est,d.ci,d.se)];
