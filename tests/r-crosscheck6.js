@@ -6,7 +6,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mediaess-r6-'));
 const close=(a,b,tol,msg)=>assert(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol*Math.max(1,Math.abs(b)),msg+': JS '+a+' R '+b);
 const cases=[
   // Rao–Scott y Pearson permanecen cubiertos por r-crosscheck3.js en 02 y 07.
-  {method:'groups',x:'estudios',y:'stflife',r:'result <- as.vector(t(cbind(sc,p_holm=p.adjust(sc[,"p"],"holm",n=m))))',expected:r=>r.pairs.flatMap(e=>[e.sensitivity.df,e.sensitivity.m,e.sensitivity.se,e.sensitivity.lo,e.sensitivity.hi,e.sensitivity.p,e.sensitivity.pHolm])},
+  // ANOVA, IC simultáneos y sensibilidad: r-crosscheck2.js.
   {method:'countries',y:'stflife',countries:['ES','PT','IT'],r:'result <- unlist(lapply(order(by$cntry),function(i) c(coef(by)[i],SE(by)[i],rank(-coef(by),ties.method="min")[i],1+colSums(sig)[i],k-rowSums(sig)[i])))',expected:r=>r.rows.slice().sort((a,b)=>a.label.localeCompare(b.label)).flatMap(e=>[e.m,e.se,e.rank,e.best,e.worst])},
   {method:'gap',x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',countries:['ES','PT'],r:'e <- svycontrast(raw, ifelse(as.character(raw$G)=="Mujer",1,-1)); eq <- svycontrast(by,cc/K)\nresult <- c(coef(e),SE(e),coef(eq),SE(eq))',expected:r=>[r.raw.m,r.raw.se,r.equal.m,r.equal.se]},
   {method:'ordinal',x:'edad',y:'polintr',r:'result <- c(coef(fit,intercepts=FALSE),sqrt(vcov(fit)[1,1]),slopes,Fw,q,gl,pdiag)',expected:r=>[r.m,r.se,...r.thresholdSlopes,r.diagnostic.stat,r.diagnostic.q,r.diagnostic.df,r.diagnostic.p],tol:1e-3},

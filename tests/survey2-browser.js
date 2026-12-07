@@ -54,15 +54,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       if(method==='equivGap'){const [png]=await Promise.all([page.waitForEvent('download'),page.locator('#sv2-result .sv2-png').first().click()]);assert(fs.readFileSync(await png.path()).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));}
     }
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
-    assert.deepEqual(await page.$$eval('#sv2-method option',o=>o.map(x=>x.value)),['groups','countries','gap','adjusted','ordinal','holdout','cluster','claim','distribution','equivGap','decomposition']);
+    assert.deepEqual(await page.$$eval('#sv2-method option',o=>o.map(x=>x.value)),['countries','gap','adjusted','ordinal','holdout','cluster','claim','distribution','equivGap','decomposition']);
     const same=await page.evaluate(()=>{const A=window.__ess,B=A.st.ds.byK,v=k=>B[k].v,M=window.Survey2,d=M.design(v('anweight'),v('stratum'),v('psu'),v('cntry'));const r=M.cross(d,v('sexo'),v('fuma')),c=A.calc.chi({x:'sexo',y:'fuma',yates:true,gof:false});const p=M.correlation(d,v('edad'),v('ppltrst')),q=A.calc.cor({x:'edad',y:'ppltrst'});return c.dsg&&Math.abs(c.p-r.p)<1e-12&&Math.abs(c.dsg.F-r.F)<1e-12&&q.dsg&&Math.abs(q.dsg.r-p.m)<1e-12&&Math.abs(q.p-p.p)<1e-12;});assert(same,'Rao–Scott y Pearson siguen disponibles con diseño en 02 y 07');
-    await page.selectOption('#sv2-method','groups');
-    await page.selectOption('#sv2-x','estudios');
-    await page.selectOption('#sv2-y','stflife');
-    await page.click('#sv2-run');
-    await page.waitForFunction(()=>/Fiabilidad:/.test(document.querySelector('#sv2-result').textContent));
-    const av=await page.locator('#sv2-result').innerText();
-    assert(/Familia de \d+ comparaciones \(Holm\)/.test(av),'familia Holm en el módulo avanzado');
+    await page.locator('#mtabs button[data-i="4"]').click();
+    await page.evaluate(()=>{const A=window.__ess;Object.assign(A.st.sel,{y:'stflife',x:'estudios',z:''});A.renderAll();});
+    assert.match(await page.locator('#post').innerText(),/IC 95 % simultáneo \(Bonferroni\)/);
+    assert.equal(await page.locator('#chartsKey .subchart[data-kind="pairIntervals"] svg').count(),1);
+    const [pairExport]=await Promise.all([page.waitForEvent('download'),page.locator('#chartsKey .subchart[data-kind="pairIntervals"] button').first().click()]);assert.match(fs.readFileSync(await pairExport.path(),'utf8'),/Bonferroni/);
+    await page.locator('#mtabs button[data-i="10"]').click();
     await page.evaluate(()=>window.__ess.setCountries(['ES','PT','IT']));
     await page.selectOption('#sv2-method','countries');
     await page.selectOption('#sv2-y','stflife');
@@ -243,15 +242,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.locator('#mtabs button[data-i="10"]').click();
     assert(await page.locator('main.layout').isHidden());
     await page.waitForSelector('#sv2-run',{timeout:30000});
-    await page.selectOption('#sv2-method','groups');
-    await page.selectOption('#sv2-x','estudios');
+    await page.selectOption('#sv2-method','countries');
     await page.selectOption('#sv2-y','stflife');
     await page.click('#sv2-run');
     const resultText=await page.locator('#sv2-result').textContent();
-    assert(resultText.includes('IC simultáneo Bonferroni'), 'Resultado de medias por grupos: '+resultText);
+    assert(resultText.includes('Dos estimandos'), 'Resultado de países: '+resultText);
     assert(await page.locator('#sv2-export').isEnabled());
     await page.locator('#sv2-result .contarlo-btn').click();
-    assert.match(await page.locator('#bm-body').textContent(),/medias|grupos/i);
+    assert.match(await page.locator('#bm-body').textContent(),/país|media/i);
     await page.keyboard.press('Escape');
     await page.selectOption('#sv2-method','countries');
     await page.selectOption('#sv2-y','ppltrst');
