@@ -6,7 +6,7 @@ args <- commandArgs(trailingOnly=TRUE)
 j <- fromJSON(args[1], simplifyVector=FALSE)
 near <- function(x,y,tol=1e-7,what="") { x <- as.numeric(x); y <- as.numeric(y); if(length(x)!=1||length(y)!=1||is.na(x)||is.na(y)||!(abs(x-y)<tol*max(1,abs(y)))) stop(sprintf("%s: R %s != JS %s",what,format(x,digits=10),format(y,digits=10))) }
 d0 <- read.csv("data/ess11_europa.csv", na.strings=c("","NA"), encoding="UTF-8")
-for(nm in names(j)){
+for(nm in setdiff(names(j),"nested")){
   o <- j[[nm]]; d <- subset(d0, cntry %in% unlist(o$cs))
   des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=d); df <- degf(des)
   near(df,o$chi$df,what=paste(nm,"degf"))
@@ -74,5 +74,10 @@ for(nm in names(j)){
   near(2*pt(-abs((pe-.25)/sp),df),o$bin$p,what=paste(nm,"bin p"))
   ci <- svyciprop(~ind,d2,method="logit",na.rm=TRUE); cc <- as.numeric(confint(ci))
   near(cc[1],o$bin$ci[[1]],what=paste(nm,"bin lo")); near(cc[2],o$bin$ci[[2]],what=paste(nm,"bin hi"))
+}
+if(!is.null(j$nested)){
+  a <- do.call(rbind,lapply(j$nested$data,as.data.frame)); des <- svydesign(ids=~psu,strata=~interaction(cntry,stratum,drop=TRUE),weights=~w,nest=TRUE,data=a); fit <- svyglm(y~x,des)
+  near(fit$df.residual,j$nested$df,what="gl regresión estratos repetidos")
+  for(i in 1:2)for(k in 1:2)near(vcov(fit)[i,k],j$nested$V[[i]][[k]],what="covarianza regresión estratos repetidos")
 }
 cat("Referencia R survey: χ² de Rao–Scott, t, F de Wald (1 y 2 factores), bondad de ajuste, tercera variable, correlación y proporción con diseño coinciden.\n")

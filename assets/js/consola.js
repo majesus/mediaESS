@@ -601,7 +601,7 @@
     catch (e) { return { ok: false, why: e.message }; }
   }
   function lab(fa) { return fa.codes.map(function (c) { return c === null ? null : fa.levels[c]; }); }
-  function dsgSetup() { return 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n'; }
+  function dsgSetup() { return 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~interaction(cntry, stratum, drop=TRUE), weights = ~anweight, nest = TRUE, data = datos)\n'; }
   function dsgNote(r, classic) {
     return '<p class="design-note">Ponderación <code>anweight</code>, estratos y conglomerados (linealización de Taylor); ' + (Number.isFinite(r.df) ? f(r.df, 0) + ' gl de diseño' : 'gl de residuo del modelo con diseño') + '. Es la inferencia que se publica: sus estadísticos y valores p son los de las secciones anteriores.</p><p class="design-ref"><b>Contraste clásico sin diseño (solo referencia)</b> ' + classic + '. Supone muestreo aleatorio simple sin ponderar; no sustituye al contraste con diseño.</p>';
   }
@@ -612,8 +612,8 @@
     var rows = D.r.rows || D.r.cells || [], small = rows.filter(function (e) { return e.thin || (Number.isFinite(e.n) && e.n < window.Resultado.MIN_N); });
     if (small.length) o.thin = small.map(function (e) { return String(e.label !== undefined ? e.label : [e.a, e.b].filter(function (x) { return x !== undefined; }).join(' / ')) + ' (n = ' + e.n + (Number.isFinite(e.psu) ? ', PSU = ' + e.psu : '') + ')'; });
     o.noInfDomains = rows.filter(function (e) { return e.noInference; }).length;
-    var B = st.ds.byK, totalPSU = new Set(B.psu.v.map(function (p, i) { return JSON.stringify([B.cntry.v[i], B.stratum.v[i], p]); })).size;
-    o.domainAvisos = rows.filter(function (e) { return Number.isFinite(e.psu) && e.psu <= totalPSU / 2; }).map(function (e) { return '«' + (e.label !== undefined ? e.label : [e.a,e.b].join(' / ')) + '»: ' + e.psu + ' de ' + totalPSU + ' PSU con respuestas válidas; la concentración puede reducir la cobertura de los IC nominales. Alerta descriptiva (≤ mitad de las PSU), no prueba de cobertura.'; });
+    // La fracción de PSU contribuyentes no demuestra concentración problemática.
+    o.domainAvisos = rows.filter(function(e){return Number.isFinite(e.supportDf)&&e.supportDf<=0;}).map(function(e){return '«'+e.label+'»: sin grados de libertad de soporte para la sensibilidad conservadora.';});
   }
   function dsgFinish(o, D, code, rcode) {
     if (D && D.ok) { o.code = head() + rcode + '\n\n# --- Contraste clásico, sin diseño (solo orientativo) ---\n' + code.replace(head(), ''); return o; }
@@ -863,6 +863,7 @@
       o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sgD + ' de ' + mD + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
       o.post += '<b class="post-h">Diferencias entre todos los pares · IC simultáneos</b><div class="datawrap"><table><thead><tr><th>Grupo A − grupo B</th><th>Diferencia</th><th>EE (Taylor)</th><th>IC 95 % simultáneo (Bonferroni)</th><th>p Holm</th></tr></thead><tbody>'+r.pairs.map(function(q){return '<tr><td>'+esc(q.a)+' − '+esc(q.b)+'</td><td>'+f(q.m,3)+'</td><td>'+f(q.se,3)+'</td><td>'+(q.noInference?'No estimable':f(q.lo,3)+' a '+f(q.hi,3))+'</td><td>'+fp(q.pHolm)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">Se contrastan los '+mD+' pares. Holm ajusta los valores p; Bonferroni proporciona intervalos simultáneos con cobertura familiar nominal del 95 %. Un intervalo puede incluir cero aunque p Holm sea inferior a 0,05. Ninguno acredita equivalencia.</p>';
       dsgDone(o, D, 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)));
+      if(o.sensitivity.partial){o.verdict=window.Resultado.elige(r.p,'El contraste global detecta diferencias; consulte los pares robustos.','El contraste global no detecta diferencias.','Contraste global no estimable.');o.editorialClassic.pairs=o.editorialClassic.pairs.map(function(p){var q=r.pairs.find(function(t){return t.a===p.a&&t.b===p.b||t.a===p.b&&t.b===p.a;});return Object.assign({},p,{p:q&&Number.isFinite(q.sensitivity.pHolm)&&q.sensitivity.pHolm<.05?p.p:null});});if(o.charts2)o.charts2.forEach(function(c){c.note+=' IC de referencia; consulte la sensibilidad de cada par.';});}
       return dsgFinish(o, D, code, rFactor(fx) + '\n' + dsgSetup() + 'fit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fx) + ', des)\nregTermTest(fit, ~' + fname(fx) + ', df = degf(des))   # F de Wald con gl de diseño\nby <- svyby(~' + rn(cy.k) + ', ~' + fname(fx) + ', des, svymean, na.rm = TRUE, covmat = TRUE)\nby   # medias ponderadas por grupo\n# Todos los pares: IC simultáneos de Bonferroni, p ajustado de Holm\nk <- length(coef(by)); pr <- combn(k, 2); m <- ncol(pr)\ncontrast_pair <- function(i, df) { cc <- rep(0, k); cc[i[1]] <- 1; cc[i[2]] <- -1; e <- svycontrast(by, cc); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); if(df<=0 || !is.finite(se) || se<=0) return(c(df=df,est=est,se=se,lo=NA,hi=NA,p=NA)); q <- qt(1-.05/(2*m),df); c(df=df,est=est,se=se,lo=est-q*se,hi=est+q*se,p=2*pt(-abs(est/se),df)) }\nres <- t(apply(pr, 2, function(i) contrast_pair(i, degf(des))))\npares <- data.frame(par = apply(pr, 2, paste, collapse = "-"), res, p_holm = p.adjust(res[, "p"], "holm", n=m))\npares\n# Sensibilidad: gl mínimos de soporte de los dos dominios, misma varianza Taylor.\nvalid <- !is.na(datos$' + rn(cy.k) + ') & !is.na(' + rRef(fx) + ')\nsupport <- sapply(by[["' + fx.col.k + (fx.col.type==='num'?'_f':'') + '"]], function(g){ a <- datos[valid & as.character(' + rRef(fx) + ')==as.character(g),]; nrow(unique(a[,c("cntry","stratum","psu")]))-nrow(unique(a[,c("cntry","stratum")])) })\nsc <- t(apply(pr,2,function(i) contrast_pair(i,min(support[i],degf(des)))))\nprint(cbind(sc,p_holm=p.adjust(sc[,"p"],"holm",n=m)))');
     }
     if (D && !D.ok && labs.length > 12) D.why = 'el diseño admite entre 2 y 12 grupos';
@@ -1063,7 +1064,7 @@
     if (skipped.length) return err('Estimación no publicable en la selección completa: incertidumbre no estimable en ' + skipped.map(CNAME).join(', ') + '. Revise la selección.');
     if (!list.length) return err('No hay datos suficientes en la selección.');
     if (list.length === 1) {
-      var one = list[0], e = one.e, mul = cat ? 100 : 1, unit1 = cat ? (gap ? ' p.p.' : ' %') : '';
+      var one = list[0], e = one.e, mul = cat ? 100 : 1, unit1 = cat ? (gap ? ' pp' : ' %') : '';
       var fmt = function (v) { return f(v * mul, 2) + unit1; };
       var title = (gap ? 'Brecha ' + s.ga + ' − ' + s.gb + ' · ' : cat ? 'Proporción ' + s.lv + ' · ' : 'Media · ') + cy.l;
       var ci1 = fmt(e.ci[0]) + ' a ' + fmt(e.ci[1]);
@@ -1083,7 +1084,7 @@
     (function () { var oth = list.filter(function (q) { return q.c !== ref; }), adj = S.holmAdjust(oth.map(function (q) { return q.cmp.p; })); oth.forEach(function (q, i) { q.pb = adj[i]; q.sig = q.pb < .05; }); })();
     list.sort(function (a, b) { return b.e.m - a.e.m; });
     var rank = list.map(function (q) { return q.c; }).indexOf(ref) + 1, up = list.filter(function (q) { return q.sig && q.e.m > R0.e.m; }).length, dn = list.filter(function (q) { return q.sig && q.e.m < R0.e.m; }).length;
-    var pct = cat && !gap, kk = cat ? 100 : 1, unit = cat ? ' p.p.' : (cy.unit ? ' ' + cy.unit : ''), fm = function (v) { return f(v * kk, Math.abs(v * kk) >= 100 ? 0 : 2) + (pct ? ' %' : (cat ? ' p.p.' : '')); };
+    var pct = cat && !gap, kk = cat ? 100 : 1, unit = cat ? ' pp' : (cy.unit ? ' ' + cy.unit : ''), fm = function (v) { return f(v * kk, Math.abs(v * kk) >= 100 ? 0 : 2) + (pct ? ' %' : (cat ? ' pp' : '')); };
     var yl = cat ? '«' + cy.l + '» = ' + s.lv : cy.l, what = gap ? 'Brecha en ' + yl.toLowerCase() + ': ' + s.ga + ' − ' + s.gb : (cat ? '% ' + yl : yl);
     var deffs = list.map(function (q) { return q.e.deff; }).filter(isFinite).sort(function (a, b) { return a - b; }), dmed = deffs.length ? deffs[Math.floor(deffs.length / 2)] : NaN;
     var thinC = list.filter(function (q) { var nn = q.e.nA !== undefined ? Math.min(q.e.nA, q.e.nB) : q.e.n, pp = q.e.nA !== undefined ? Math.min(q.e.nPsuA, q.e.nPsuB) : q.e.nPsuValid; return nn < 30 || pp < 2; }).map(function (q) { var g = q.e.nA !== undefined; return CNAME(q.c) + ' (n = ' + (g ? Math.min(q.e.nA, q.e.nB) : q.e.n) + ', ' + (g ? Math.min(q.e.nPsuA, q.e.nPsuB) : q.e.nPsuValid) + ' PSU con datos)'; });
@@ -1399,7 +1400,7 @@
       if (c.type === 'num' && c.measure === 'ordinal') ord.push(c.l);
       if (c.universe) uni.push({ nombre: c.l, universo: c.universe.replace(/\s*\(.*$/, '') });
     });
-    var m = o.margenes, noInf = o.noInfDomains || 0, avisos = (o.margenesAvisos || []).concat(o.domainAvisos || [],o.sensitivity&&o.sensitivity.blocked?[o.sensitivity.notice]:[]);
+    var m = o.margenes, noInf = o.noInfDomains || 0, avisos = (o.margenesAvisos || []).concat(o.domainAvisos || [],o.sensitivity&&(o.sensitivity.blocked||o.sensitivity.partial)?[o.sensitivity.notice]:[]);
     if (m && m.estado === 'ok' && m.fiabilidad) noInf += (m.fiabilidad.margenesNoEstimables || 0) + (m.fiabilidad.contrastesNoEstimables || 0);
     return window.Resultado.fiabilidad({ thin: o.thin, n: o.n, exploratory: o.exploratory, noInference: o.noInference, noInf: noInf, noP: o.noP, p: o.p, ordinales: ord, universos: uni, avisos: avisos });
   }
@@ -1455,7 +1456,7 @@
       Object.keys(c.pairs).forEach(function (k) { var q = c.pairs[k], ij = k.split('_').map(Number); if (q.pb < .05) { var A0 = c.list[ij[0]], B0 = c.list[ij[1]], hi = q.diff >= 0 ? A0 : B0, lo = hi === A0 ? B0 : A0; rows.push({ a: CNAME(hi.c), b: CNAME(lo.c), d: Math.abs(q.diff) * kk, p: q.pb }); } });
     }
     rows.sort(function (x, y) { return y.d - x.d; });
-    var top = rows.slice(0, 6), unit = pct ? ' p.p.' : '';
+    var top = rows.slice(0, 6), unit = pct ? ' pp' : '';
     var h = '<p class="pairs-big"><b>' + sig + '</b> de ' + m + ' pares difieren de forma significativa <span>(p<sub>Holm</sub> &lt; 0,05)</span></p>';
     if (top.length) h += '<table class="res pairs-top"><thead><tr><th>Mayor − menor</th><th class="r">Δ</th><th class="r">p<sub>Holm</sub></th></tr></thead><tbody>' + top.map(function (r) { return '<tr><td>' + esc(r.a) + ' − ' + esc(r.b) + '</td><td class="r">' + f(r.d, 2) + unit + '</td><td class="r s">' + fp(r.p) + '</td></tr>'; }).join('') + '</tbody></table>' + (rows.length > top.length ? '<p class="hint">Se muestran los ' + top.length + ' pares significativos con mayor diferencia; la matriz contiene los ' + m + '.</p>' : '');
     else h += '<p class="hint">Ningún par supera la corrección de Holm: el contraste global no permite señalar qué grupos difieren.</p>';
@@ -1517,7 +1518,7 @@
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
     // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
     o.reliab = reliability(o); o.missing = missingInfo();
-    if(o.sensitivity&&o.sensitivity.rows.length){o.post=(o.post||'')+'<h3>Robustez frente a concentración de PSU</h3><p class="hint">'+esc(o.sensitivity.notice)+' Misma varianza Taylor; gl mínimos de soporte.</p><div class="datawrap"><table><thead><tr><th>Estimando / contraste</th><th>gl conservadores</th><th>IC / límites</th><th>p conservador</th></tr></thead><tbody>'+o.sensitivity.rows.map(e=>'<tr><td>'+esc(e.label)+'</td><td>'+f(e.df,0)+'</td><td>'+(Number.isFinite(e.lower)&&Number.isFinite(e.upper)?f(e.lower,3)+' a '+f(e.upper,3):'—')+'</td><td>'+(Number.isFinite(e.p)?fp(e.p):'—')+'</td></tr>').join('')+'</tbody></table></div>';if(o.sensitivity.blocked){o.verdict='Resultado de referencia no concluyente bajo la sensibilidad conservadora';if(o.head)o.head.body=o.verdict;}}
+    if(o.sensitivity&&o.sensitivity.rows.length){o.post=(o.post||'')+'<h3>Sensibilidad a los grados de libertad de soporte</h3><p class="hint">'+esc(o.sensitivity.notice)+' Misma varianza Taylor; gl mínimos de soporte.</p><div class="datawrap"><table><thead><tr><th>Estimando / contraste</th><th>gl conservadores</th><th>IC / límites</th><th>p referencia</th><th>p conservador</th><th>Estado</th></tr></thead><tbody>'+o.sensitivity.rows.map(e=>{var prop=o.editorialCountry&&o.editorialCountry.cat||o.dsg&&o.dsg.kind==='bin',mul=prop?100:1,unit=prop?(o.editorialCountry&&(o.editorialCountry.gap||e.multiple)?' pp':' %'):'',tag=e.multiple?' (Holm)':'';return '<tr><td>'+esc(e.label)+'</td><td>'+f(e.df,0)+'</td><td>'+(Number.isFinite(e.lower)&&Number.isFinite(e.upper)?f(e.lower*mul,3)+' a '+f(e.upper*mul,3)+unit:'—')+'</td><td>'+(Number.isFinite(e.referenceP)?fp(e.referenceP)+tag:'—')+'</td><td>'+(Number.isFinite(e.p)?fp(e.p)+tag:'—')+'</td><td>'+esc(({robusto:'Robusto',fragil:'Frágil',noEstimable:'No estimable',noConcluyente:'No concluyente',descriptivo:'Descriptivo'})[e.status]||'—')+'</td></tr>';}).join('')+'</tbody></table></div>';if(o.sensitivity.blocked){o.verdict='Resultado de referencia no concluyente bajo la sensibilidad conservadora';if(o.head)o.head.body=o.verdict;}}
     // Los valores agregados provienen del resultado ya calculado; no se recalculan a partir del titular o del gráfico.
     o.resultadoComun = window.Resultado.resumen({metodo:o.test,n:o.n,nSeleccion:st.ds.n,unidad:st.mode==='clu'&&st.sel.unit==='cty'?'países':'filas',p:o.p,descriptivo:!!o.noP,exploratorio:o.exploratory,fiabilidad:o.reliab,diseno:(o.dsg||st.mode==='cty'||o.editorialInference.design)?{peso:'anweight',estrato:'stratum',psu:'psu',gl:o.dsg&&o.dsg.df||o.margenes&&o.margenes.base&&o.margenes.base.diseno.gl||null,metodo:'Taylor',solitarias:'fail'}:null,filas:window.Resultado.filasConsola(o),pares:o.countryPairs||o.dsg&&o.dsg.pairs});
     o.resultadoComun.sensitivity=o.sensitivity||null;
@@ -1535,7 +1536,7 @@
       o.why='Archivo importado · diseño declarado, no acreditado';
       o.code=o.code.replace('# ESS11: selección nacional, estimación de diseño','# Archivo importado: estimación condicionada al diseño declarado');
     }
-    o.resultadoComun.publicationStatus=o.exploratory||o.sensitivity&&o.sensitivity.blocked?'noConfirmatorio':o.sensitivity&&o.sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
+    o.resultadoComun.publicationStatus=o.exploratory||o.sensitivity&&o.sensitivity.blocked?'noConfirmatorio':o.sensitivity&&o.sensitivity.partial?'parcialPorSensibilidad':o.sensitivity&&o.sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
     if(o.margenes)o.resultadoComun.predictiveMargins=o.margenes;
     if(o.clusterAggregates)o.resultadoComun.cluster=o.clusterAggregates;
     if(o.ctl)o.resultadoComun.control={variable:o.ctl.z,n:o.ctl.n,design:o.ctl.design,metric:o.ctl.effectMetric,before:{p:o.ctl.pB,effect:o.ctl.eB,decision:window.Resultado.decision(o.ctl.pB)},after:{p:o.ctl.pA,effect:o.ctl.eA,decision:window.Resultado.decision(o.ctl.pA)},interaction:{tested:o.ctl.interaction,p:o.ctl.pI,decision:o.ctl.interaction?window.Resultado.decision(o.ctl.pI):'noTest'}};
@@ -1553,7 +1554,7 @@
     // 03 cifras del contraste; 04 inferencia con diseño; 05 tablas de detalle; después, plegados.
     var post = o.post || '', pairsBtn = '', mb = post.match(/<button type="button" class="bbtn" id="[bc]btn">[\s\S]*?<\/button>/);
     if (mb) { pairsBtn = mb[0]; post = post.replace(mb[0], ''); }
-    $('pairs').innerHTML = pairsBtn ? (o.sensitivity&&o.sensitivity.blocked?'<p class="hint"><b>Solo referencia, no confirmatoria.</b> '+esc(o.sensitivity.notice)+'</p>':'')+pairsSummary(pairsBtn) : '';
+    $('pairs').innerHTML = pairsBtn ? (o.sensitivity&&(o.sensitivity.blocked||o.sensitivity.partial)?'<p class="hint"><b>Comparaciones de referencia.</b> '+esc(o.sensitivity.notice)+'</p>':'')+pairsSummary(pairsBtn) : '';
     $('secPairs').hidden = !pairsBtn;
     $('design').innerHTML = o.designNote || ''; $('secDesign').hidden = !o.designNote;
     $('post').innerHTML = post; $('secPost').hidden = !post.replace(/<[^>]+>/g, '').trim();
