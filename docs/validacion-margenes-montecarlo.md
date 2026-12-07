@@ -27,3 +27,14 @@ Las 8.000 réplicas fueron estimables; error Monte Carlo típico ~0,5 puntos por
 | 6 × 6; 4, heterogeneidad | 94,60 | 95,40 |
 
 La evidencia apoya estudiar gl conservadores por dominio. No autoriza extrapolar a todos los contrastes o declarar cobertura garantizada. En particular, gl de dominio cero requiere no ofrecer una afirmación inferencial sin una alternativa validada. Falta comparar potencia, diferencias y familias de contrastes, además de dominios que ocupen estratos de forma irregular. No se modifica la regla inferencial existente en este PR; se documenta la limitación y se mantiene la alerta de concentración.
+
+## Descomposición Oaxaca–Blinder: simulación inicial
+
+`node tests/sim_decomposition.js`: 4.000 réplicas (2.000 por diseño), población de dos grupos, diferencias de composición de una covariable binaria y pendientes específicas; pesos independientes, efectos de conglomerado. Brecha verdadera 1,03; componente de características 0,38; residual 0,65. No se trata de un modelo causal.
+
+| PSU por estrato | Brecha | Características | Residual |
+|---:|---:|---:|---:|
+| 4 | 95,00% | 95,40% | 94,60% |
+| 12 | 94,75% | 94,50% | 94,55% |
+
+Sin fallos de estimabilidad en estos escenarios. Error Monte Carlo ~0,5 puntos porcentuales. La validación no cubre todavía colinealidad severa, dominios concentrados, pesos complejos informativos, modelos mal especificados ni múltiples covariables; no certifica cobertura universal.

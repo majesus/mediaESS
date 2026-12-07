@@ -41,6 +41,8 @@ const UP=(()=>{const L=fs.readFileSync(path.join(ROOT,'data','ess11_europa.csv')
     // 2) perfil completo: predicción condicional, no margen poblacional; moderador numérico
     r=await run({name:'perfil completo',c:['FR'],sel:{focal:'edad',form:'poly2',mod:'ppltrst',xs:['sexo','edad','estudios','ppltrst'],prof:{sexo:'Mujer',estudios:'Medios'}}});
     M=r.json.predictiveMargins;assert.equal(M.tipo,'prediccion_condicional');assert.deepEqual(M.perfil.distribucionObservada,[]);assert.equal(M.perfil.moderador.niveles.length,3);
+    const mb=await page.evaluate(()=>{const st=window.__ess.st,b=st.ds.byK,ks=[st.sel.y,...st.sel.xs],v=[],w=[];for(let i=0;i<st.ds.n;i++)if(ks.every(k=>b[k].v[i]!==null)&&b.anweight.v[i]>0){v.push(b.ppltrst.v[i]);w.push(b.anweight.v[i]);}let sw=w.reduce((s,x)=>s+x,0),mu=v.reduce((s,x,i)=>s+w[i]*x,0)/sw,sd=Math.sqrt(v.reduce((s,x,i)=>s+w[i]*(x-mu)**2,0)/sw);return [mu-sd,mu,mu+sd];});
+    assert.match(M.perfil.moderador.convencion,/ponderadas/);M.perfil.moderador.niveles.forEach((v,i)=>assert(Math.abs(v.valor-mb[i])<1e-10,'media y DE ponderadas del moderador'));
     assert.match(r.text,/predicción condicional de ese perfil, no un efecto marginal poblacional/);assert.match(r.title,/\(predicción condicional\)/);assert.match(r.post,/predicción condicional de ese perfil/);assert.match(r.chart,/Predicción condicional del perfil fijado/);
     decisionesCoherentes(r,'perfil completo');n++;
     // 3) dentro del rango marginal pero con soporte escaso por grupo del focal: soporte limitado (no extrapolación)
@@ -65,6 +67,8 @@ const UP=(()=>{const L=fs.readFileSync(path.join(ROOT,'data','ess11_europa.csv')
     assert.equal(r.json.predictiveMargins.estado,'noCalculado');assert.match(r.json.predictiveMargins.motivo,/percentiles 10 y 90 ponderados .* coinciden/);
     assert.match(r.text,/No se han calculado márgenes predictivos/);assert.doesNotMatch(r.title,/márgen/i);assert.match(r.chart,/No se han calculado márgenes predictivos/);
     assert(r.json.reliability.why.some(t=>/no se han calculado márgenes predictivos/.test(t)));n++;
+    r=await run({name:'moderador asimétrico y acotado',sel:{model:'logit',y:'fuma',lv:'Sí',xs:['sexo','casi'],focal:'sexo',mod:'casi'}});
+    M=r.json.predictiveMargins;assert(M.perfil.moderador.niveles[0].valor<5);assert(M.avisos.some(a=>a.variable==='casi'&&a.tipo==='extrapolacion'));assert.match(r.text,/extrapolación/);assert.equal(r.json.reliability.state,'warn');n++;
     assert.deepEqual(errors,[]);
     console.log('Márgenes en la interfaz: '+n+' configuraciones con perfil, soporte, percentiles ponderados, decisión única y exportación coherentes.');
   }finally{await b.close();}

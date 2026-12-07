@@ -285,20 +285,21 @@
     return {verdict:direction==='gt'?(lo>edge?'Respaldada':hi<edge?'Contradicha':'No concluyente'):(hi<edge?'Respaldada':lo>edge?'Contradicha':'No concluyente'),lo,hi,level:95};
   }
   // Distribución ordinal/discreta en dos dominios; cortes sustantivos explícitos, no índice de polarización.
-  function distribution(d,y,g,a,b,low,high,levels){
+  function distribution(d,y,g,a,b,low,high,levels,countryComparison=false){
     if(!valid(a)||!valid(b)||a===b||!num(low)||!num(high)||low>=high)fail('Seleccione dos grupos y cortes inferior y superior distintos, fijados antes de mirar los resultados.');
     if(!Array.isArray(levels)||levels.length<2||levels.length>21||levels.some(v=>!num(v))||!levels.includes(low)||!levels.includes(high)||new Set(levels).size!==levels.length||y.some(v=>num(v)&&!levels.includes(v)))fail('Se requiere una escala discreta con cortes en categorías de respuesta.');
     levels=levels.slice().sort((x,z)=>x-z);
     const groups=[a,b],bands=[v=>v<=low,v=>v>low&&v<high,v=>v>=high],names=['inferior','central','superior'];
     const dom=groups.flatMap(k=>bands.map(()=>g.map(v=>v===k))), values=groups.flatMap(()=>bands.map(fn=>y.map(v=>num(v)?Number(fn(v)):null))), r=means(d,values,dom);
+    const dfs=groups.map(label=>countryComparison?sum([...d.groups.entries()].filter(([id])=>JSON.parse(id)[0]===label).map(([,u])=>u.size-1)):d.df);r.df=Math.min(...dfs);
     const rows=groups.map((label,j)=>{
       const ix=g.map((v,i)=>v===label?i:-1).filter(i=>i>=0),ok=ix.filter(i=>num(y[i])),W=sum(ix.map(i=>d.w[i])),Wv=sum(ok.map(i=>d.w[i]));
       const masses=new Map(levels.map(v=>[v,0])),ns=new Map(levels.map(v=>[v,0]));ok.forEach(i=>{masses.set(y[i],masses.get(y[i])+d.w[i]);ns.set(y[i],ns.get(y[i])+1);});
-      const parts=names.map((band,k)=>{const i=3*j+k,m=r.m[i],se=Math.sqrt(r.V[i][i]);if(!(m>0&&m<1&&se>0))return {band,m,se:null,lo:null,hi:null,noInference:true};const q=S.qt(.975,d.df),l=Math.log(m/(1-m)),s=q*se/(m*(1-m)),inv=x=>1/(1+Math.exp(-x));return {band,m,se,lo:inv(l-s),hi:inv(l+s)};});
+      const parts=names.map((band,k)=>{const i=3*j+k,m=r.m[i],se=Math.sqrt(r.V[i][i]);if(!(m>0&&m<1&&se>0&&dfs[j]>0))return {band,m,se:null,lo:null,hi:null,noInference:true};const q=S.qt(.975,dfs[j]),l=Math.log(m/(1-m)),s=q*se/(m*(1-m)),inv=x=>1/(1+Math.exp(-x));return {band,m,se,df:dfs[j],lo:inv(l-s),hi:inv(l+s)};});
       return {label,n:ok.length,nSelected:ix.length,coverage:Wv/W,psu:r.psu[3*j],thin:r.thin[3*j],distribution:levels.map(v=>({value:v,n:ns.get(v),prop:masses.get(v)/Wv})),parts};
     });
-    const pairs=names.map((band,k)=>{const L=Array(6).fill(0);L[k]=1;L[k+3]=-1;let e=rows.some(row=>row.parts[k].noInference)?{m:r.m[k]-r.m[k+3],se:NaN,lo:NaN,hi:NaN,p:NaN,noInference:true}:safe(()=>contrast(r,L,.05/3),r.m[k]-r.m[k+3],d.df);return {...e,band,a,b};});
-    holmFinite(pairs);return {rows,pairs,low,high,levels,n:sum(rows.map(r=>r.n)),df:d.df,orientation:'A − B',family:'tres bandas; Holm / IC simultáneos de Bonferroni'};
+    const pairs=names.map((band,k)=>{const L=Array(6).fill(0);L[k]=1;L[k+3]=-1;let e=rows.some(row=>row.parts[k].noInference)?{m:r.m[k]-r.m[k+3],se:NaN,lo:NaN,hi:NaN,p:NaN,noInference:true}:safe(()=>contrast(r,L,.05/3),r.m[k]-r.m[k+3],r.df);return {...e,band,a,b};});
+    holmFinite(pairs);return {rows,pairs,low,high,levels,n:sum(rows.map(r=>r.n)),df:r.df,orientation:'A − B',family:'tres bandas; Holm / IC simultáneos de Bonferroni'};
   }
   function gapEquivalence(d,y,g,a,b,margin,proportion=false,countryComparison=false){
     if(!valid(a)||!valid(b)||a===b||!num(margin)||margin<=0||proportion&&margin>=1)fail('Seleccione dos grupos distintos y un margen sustantivo positivo (menor de 100 pp para proporciones).');
