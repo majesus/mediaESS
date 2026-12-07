@@ -21,10 +21,19 @@
     margins: ['Gráfico de márgenes predictivos (predicción media con IC 95 % de diseño)', 'Para cada valor del predictor focal, la curva o el punto es la predicción media del modelo sobre toda la muestra, con ese valor fijado para todas las personas y el resto de covariables en sus valores observados (o en el perfil elegido); la banda o el segmento es el IC 95 % con errores de diseño muestral. Los puntos grises son casos observados y los círculos, medias observadas por tramos; con interacción hay una curva por grupo del moderador.', 'La distancia vertical entre dos valores del eje horizontal es la diferencia ajustada por composición (en una logística, en puntos porcentuales). Antes de afirmarla, compruebe su IC y su p de Holm en la tabla «Márgenes predictivos».', 'Describe asociaciones ajustadas, no efectos causales: fijar un valor es una estandarización estadística, no una intervención. Fuera del rango observado, la curva es una extrapolación del modelo. En una logística, el margen no equivale a la probabilidad de la «persona media».'],
     effect: ['Gráfico de efectos (valores previstos con banda de IC 95 %)', 'La curva es el valor previsto de Y según el predictor focal, con el resto de predictores en su media; la banda es el IC 95 % por el método delta. Los puntos grises son casos observados y los círculos, medias observadas por tramos; con interacción hay una curva por grupo del moderador.', 'La forma de la curva muestra si la relación es lineal o curva, y una banda estrecha indica precisión. Con moderador, curvas distintas indican interacción.', 'Es una predicción condicionada a que el resto de predictores esté en su media; la banda no es un intervalo de predicción individual y, fuera del rango observado, no es fiable.']
   };
+  // Con un solo predictor (sin efectos fijos) no hay «resto» de predictores ni de covariables: se ajusta la redacción genérica.
+  function soloPred(t) {
+    var e = curO && curO.editorial;
+    if (!(e && e.nPred === 1 && !e.fe)) return t;
+    return String(t).replace('las asociaciones están condicionadas al resto de predictores: no son causales', 'la asociación es simple (sin otros predictores en el modelo) y no es causal')
+      .replace('y el resto de covariables en sus valores observados (o en el perfil elegido)', 'sin otras covariables en el modelo')
+      .replace('con el resto de predictores en su media', 'sin otros predictores en el modelo')
+      .replace('condicionada a que el resto de predictores esté en su media', 'condicionada a la ausencia de otros predictores en el modelo');
+  }
   function info(kind) {
     var k = KIND[kind]; if (!k) return '';
     return '<div class="zoom-info"><p class="zoom-type"><span>Tipo de gráfico</span><b>' + esc(k[0]) + '</b></p>' +
-      [['Qué muestra', k[1]], ['Cómo leerlo', k[2]], ['Cautelas', k[3]]].map(function (r) { return '<section><h4>' + r[0] + '</h4><p>' + esc(r[1]) + '</p></section>'; }).join('') + '</div>';
+      [['Qué muestra', k[1]], ['Cómo leerlo', k[2]], ['Cautelas', k[3]]].map(function (r) { return '<section><h4>' + r[0] + '</h4><p>' + esc(soloPred(r[1])) + '</p></section>'; }).join('') + '</div>';
   }
   function zoom(kind, svgHTML, vb, caption) {
     var k = KIND[kind];

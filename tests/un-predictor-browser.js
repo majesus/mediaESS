@@ -27,6 +27,10 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       // 1 predictor con focal explícito: tampoco hay controles
       r=await run({model,y,xs:['edad'],focal:'edad',fe:false,...extra});assert(!r.err,model+' focal: '+r.err);
       for(const [campo,t] of Object.entries({head:r.head,read:r.read,three:r.three,title:r.title,rows:r.rows,ficha:r.ficha}))assert(!OTROS.test(t||''),model+' k=1 focal · '+campo+': «'+(t||'').match(OTROS)+'» en «'+String(t).slice(0,200)+'»');
+      // ayuda del gráfico ampliado: sin «resto de predictores/covariables» con un solo predictor
+      if(model==='lm'){const zoom=async sel=>{await run(sel);await page.click('#svg');await page.waitForSelector('.zoom-info');const t=await page.innerText('.zoom-info');await page.keyboard.press('Escape');return t;};
+        const z1=await zoom({model,y,xs:['edad'],focal:'edad',fe:false});assert(!/resto de (predictores|covariables)|condicionadas al resto/.test(z1),'ayuda k=1: '+z1.slice(0,300));
+        const z3=await zoom({model,y,xs:['sexo','edad','estudios'],focal:'edad',fe:false});assert(/resto de (predictores|covariables)/.test(z3),'ayuda k=3 conserva el resto');}
       // 1 predictor + efectos fijos de país (muestra con varios países): el único ajuste es por país
       r=await run({model,y,xs:['edad'],focal:'*',fe:true,cs:['ES','FR'],...extra});assert(!r.err,model+' k=1+FE: '+r.err);
       assert.match(r.cap,/ 1 predictor$/);assert.match(r.body,/tras ajustar por país \(efectos fijos\)/);assert.doesNotMatch(r.body,/los demás/);assert.doesNotMatch(r.title+r.rows,/los demás|las demás/);assert.match(r.title+r.rows,/país \(efectos fijos\)/);
