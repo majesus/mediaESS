@@ -29,6 +29,15 @@ for(i in seq_along(j$gr$rows)){
 fit <- svyglm(y~xf,des)
 test <- regTermTest(fit,~xf,df=degf(des))
 near(as.numeric(test$Ftest),j$gr$test$stat)
+# Dominio concentrado: la varianza se estima sobre el diseño original; el
+# número de PSU/estratos contribuyentes se cuenta independientemente en R.
+dsparse <- update(des, yy=ifelse(p<x+2,y,NA_real_))
+bs <- svyby(~yy,~xf,dsparse,svymean,na.rm=TRUE,covmat=TRUE)
+df_support <- function(mask) with(d[mask,],nrow(unique(data.frame(h,p)))-length(unique(h)))
+dfs <- sapply(0:2,function(a) df_support(d$x==a & d$p<d$x+2)); pp <- numeric(3)
+for(i in 1:3){e <- j$sparse$rows[[i]];near(dfs[i],e$sensitivity$df);near(SE(bs)[i],e$sensitivity$se);near(coef(bs)[i]-qt(.975,dfs[i])*SE(bs)[i],e$sensitivity$lo)}
+for(i in 1:3){e <- j$sparse$pairs[[i]];a <- as.integer(e$a)+1;b <- as.integer(e$b)+1;L <- rep(0,3);L[a]<-1;L[b]<- -1;z <- svycontrast(bs,L);df0 <- min(dfs[a],dfs[b]);near(SE(z)[1],e$sensitivity$se);near(df0,e$sensitivity$df);pp[i] <- 2*pt(-abs(coef(z)/SE(z)),df0);near(pp[i],e$sensitivity$p);near(coef(z)-qt(1-.05/6,df0)*SE(z),e$sensitivity$lo)}
+for(i in 1:3)near(p.adjust(pp,"holm")[i],j$sparse$pairs[[i]]$sensitivity$pHolm)
 byc <- svyby(~y,~c,des,svymean,covmat=TRUE)
 eq <- svycontrast(byc,rep(1/length(coef(byc)),length(coef(byc))))
 near(as.numeric(coef(eq)),j$c$equal$m)

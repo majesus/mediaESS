@@ -30,7 +30,7 @@ jobs:
         with:
           use-public-rspm: true
       - name: Simulación de cobertura de márgenes predictivos
-        run: node tests/sim_margins.js && node tests/sim_domains.js && node tests/sim_decomposition.js
+        run: node tests/sim_margins.js && node tests/sim_domains.js && node tests/sim_decomposition.js && node tests/sim_domain_pairs.js
       - name: Instalar implementación estadística de referencia
         run: Rscript -e 'install.packages(c("survey","jsonlite"), repos="https://cloud.r-project.org")'
       - name: Contraste numérico independiente en R survey

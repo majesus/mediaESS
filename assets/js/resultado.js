@@ -83,6 +83,48 @@
       pruebaGlobal:{p:i.descriptivo||i.exploratorio?null:n(i.p),decision:i.descriptivo?'noTest':i.exploratorio?'noTest':decision(i.p)},fiabilidad:i.fiabilidad||null,estimandos:rows,
       contrastes:pairs.map(function(r){var d=contraste({estimacion:r.m,inferior:r.lo,superior:r.hi,p:r.p,pAjustado:r.pHolm,ajuste:holm?'Holm':'ninguno',m:pairs.length});return {a:r.a===undefined?null:r.a,b:r.b===undefined?null:r.b,estimacion:n(r.m),ee:n(r.se),gl:n(r.df),ic:{nivel:.95,tipo:holm?'simultaneo Bonferroni':'individual',inferior:n(r.lo),superior:n(r.hi)},p:n(r.p),pAjustado:n(r.pHolm),decision:d.decision,motivo:d.motivo};}),familia:fam};
   }
+  // Sensibilidad editorial: se exige concordancia de la referencia y la alternativa
+  // conservadora para afirmar diferencia o equivalencia. Nunca se cambia el EE.
+  function sensibilidadPublicacion(r) {
+    var lines=[], changes=0, unavailable=0;
+    function add(label,e,multiple,compare){if(!e||!e.sensitivity)return;var s=e.sensitivity, p=multiple?e.pHolm:e.p, q=multiple?s.pHolm:s.p, a=decision(p),b=decision(q);if(s.noInference)unavailable++;else if(compare&&a==='sig'&&b!=='sig')changes++;lines.push({label:label,referenceDf:e.df??null,df:s.df??null,estimate:e.m??null,se:s.se??null,lower:s.lo??null,upper:s.hi??null,p:compare&&pValido(q)?q:null,decision:compare?b:'noTest',multiple:!!multiple,noInference:!!s.noInference});}
+    (r.rows||[]).forEach(function(e){add(e.label||e.country||'Dominio',e,false,Number.isFinite(e.nA));if(e.conservativeBest!==undefined&&(e.conservativeBest!==e.best||e.conservativeWorst!==e.worst))changes++;});
+    (r.pairs||[]).forEach(function(e){add(e.band||[e.a,e.b].join(' − '),e,e.pHolm!==undefined,true);});
+    ['raw','equal','estimate','population'].forEach(function(k){add(k,r[k],false,k==='raw'||k==='estimate'&&!r.conservativeEquivalence||k==='equal'&&!!r.raw);});
+    if(r.conservativeTest){var t=r.conservativeTest;if(t.noInference)unavailable++;else if(decision(r.test&&r.test.p)==='sig'&&decision(t.p)!=='sig')changes++;lines.push({label:'Contraste conjunto',df:t.df??null,p:pValido(t.p)?t.p:null,decision:decision(t.p),noInference:!!t.noInference});}
+    if(r.conservativeEquivalence&&r.conservativeEquivalence.verdict!==r.verdict)changes++;
+    var blocked=unavailable>0||changes>0;return {method:'gl mínimos de dominios contribuyentes; varianza Taylor sin cambios',rows:lines,blocked:blocked,changes:changes,unavailable:unavailable,equivalence:r.conservativeEquivalence||null,notice:blocked?'La sensibilidad conservadora no respalda toda la inferencia de referencia; no publicar afirmaciones concluyentes de diferencia, equivalencia u orden en este análisis.':'Sin discrepancia detectada en los contrastes evaluados; no garantiza cobertura nominal.'};
+  }
+  // Adaptadores explícitos: los valores se toman del motor, no de textos formateados.
+  function filasAvanzadas(method,r){
+    var row=function(label,e){return Object.assign({},e,{label:label});}, rows=(r.rows||[]).filter(function(e){return Number.isFinite(e.m);});
+    if(method==='distribution')return r.rows.flatMap(function(e){return e.parts.map(function(v){return row(e.label+' · '+v.band,Object.assign({n:e.n,psu:e.psu},v));});});
+    if(method==='decomposition')return r.components.map(function(e){return row(e.component,e);});
+    if(method==='cross')return r.cells.map(function(e){return {label:e.x+' × '+e.y,m:e.prop,n:e.n,measure:'proporción conjunta'};});
+    if(method==='countries')return rows.concat([row('Media poblacional',r.population),row('Media con peso igual por país',r.equal)]);
+    if(method==='gap')return rows.concat([row('Brecha bruta',r.raw),row('Brecha estandarizada',r.equal)]);
+    if(method==='adjusted')return [row('A ajustada',r.A),row('B ajustada',r.B),row('Brecha ajustada',r.gap)];
+    if(method==='claim'||method==='equivGap')return rows.concat([row('Estimación del contraste',r.estimate)]);
+    if(method==='corr'||method==='ordinal')return [row(method==='corr'?'r ponderada':'Coeficiente ordinal',r)];
+    if(method==='holdout')return ['rmse','baselineRMSE','relativeRMSE'].map(function(k){return {label:k,m:r[k]};});
+    if(method==='cluster')return ['median','min','max'].map(function(k){return {label:'ARI '+k,m:r[k]};});
+    return rows;
+  }
+  function filasConsola(o){
+    var d=o.dsg||{}, e=o.editorialClassic||{}, c=o.editorialCountry||{}, row=function(label,m,ci,se){return {label:label,m:m,lo:ci&&ci[0],hi:ci&&ci[1],se:se};};
+    if(d.rows&&d.rows.length)return d.rows.concat(Number.isFinite(d.diff)?[row('Brecha A − B',d.diff,d.ci,d.se)]:[]);
+    if(d.cells&&d.cells.length)return d.cells.map(function(v){return {label:[v.x??v.a,v.y??v.b].join(' × '),m:v.m??v.prop,n:v.n,psu:v.psu,lo:v.lo,hi:v.hi};});
+    if(Number.isFinite(d.est))return [row('Proporción',d.est,d.ci,d.se)];
+    if(Number.isFinite(d.r))return [row('Correlación ponderada',d.r,d.ci,d.se)];
+    if(d.props)return d.props.map(function(v,i){return row(d.levels[i],v,null,d.se&&d.se[i]);});
+    if(o.countryRows)return o.countryRows;
+    if(c.groups)return c.groups.map(function(v){return row(v.label,v.mean);});
+    if(Number.isFinite(c.estimate))return [row('Estimación nacional',c.estimate)];
+    if(e.groups)return e.groups.map(function(v){return row(v.label,v.mean);}).concat(Number.isFinite(e.diff)?[row('Brecha',e.diff,e.ci)]:[]);
+    if(Number.isFinite(e.estimate))return [row('Proporción',e.estimate,e.ci)];
+    if(Number.isFinite(e.r))return [row('Correlación',e.r,e.ci)];
+    return [];
+  }
   return { ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, TOL_VAR: TOL_VAR, pValido: pValido, alfaValido: alfaValido, decision: decision, elige: elige, familia: familia,
-    seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad, resumen:resumen };
+    seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad, resumen:resumen, sensibilidadPublicacion:sensibilidadPublicacion, filasAvanzadas:filasAvanzadas,filasConsola:filasConsola };
 });

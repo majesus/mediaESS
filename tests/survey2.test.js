@@ -10,6 +10,9 @@ for(let c=0;c<2;c++)for(let h=0;h<3;h++)for(let p=0;p<8;p++)for(let i=0;i<4;i++)
 const v=k=>rows.map(r=>r[k]), d=M.design(v('w'),v('h'),v('p'),v('c'));
 assert.equal(d.df,42);
 const cor=M.correlation(d,v('x'),v('y')), cross=M.cross(d,v('x'),v('g')), gr=M.groups(d,v('y'),v('x')), c=M.countries(d,v('y')), g=M.standardizedGap(d,v('y'),v('g'),'A','B'), dist=M.distribution(d,v('x'),v('g'),'A','B',0,2,[0,1,2]);
+const sparse=M.groups(d,rows.map(r=>r.p<r.x+2?r.y:null),v('x'));
+assert(sparse.rows.every(e=>e.sensitivity.df<e.df));assert(sparse.pairs.every(e=>e.sensitivity.pHolm>=e.pHolm&&e.sensitivity.se===e.se));
+const zero=M.groups(d,rows.map(r=>r.p===0?r.y:null),v('x'));assert(zero.rows.every(e=>e.supportDf===0&&e.sensitivity.noInference));assert(zero.pairs.every(e=>e.sensitivity.noInference));assert(zero.conservativeTest.noInference);
 assert(cor.m>0&&cor.lo<cor.m&&cor.hi>cor.m);
 assert(cross.p>=0&&cross.p<=1&&cross.cells.length===6);
 assert.equal(gr.pairs.length,3); assert(gr.pairs.every(p=>p.pHolm>=p.p));
@@ -61,6 +64,6 @@ assert(ordinal.n>1000&&ordinal.se>0&&ordinal.diagnostic.p>=0&&ordinal.diagnostic
 if(process.argv[2]==='--dump') {
   const text=['c,h,p,x,g,y,w',...rows.map(r=>[r.c,r.h,r.p,r.x,r.g,r.y,r.w].join(','))].join('\n');
   fs.writeFileSync(process.argv[3],text);
-  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal,dist,eq,ep,ob}));
+  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal,dist,eq,ep,ob,sparse}));
 }
 console.log('Inferencia avanzada: comprobaciones superadas');

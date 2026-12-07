@@ -30,7 +30,7 @@
       row.sw=w; row.sd=Math.sqrt(sum(ix.map(i=>c.w[i]*(c.y[i]-row.m)**2))/w*ix.length/Math.max(1,ix.length-1));
       ssb+=w*(row.m-gm)**2;
     });
-    return {kind:'groups',rows:r.rows,pairs:r.pairs,F:r.test.stat,q:r.test.q,p:r.test.p,n:r.n,df:r.df,gm,eta2:sst>0?ssb/sst:NaN};
+    return {kind:'groups',rows:r.rows,pairs:r.pairs,test:r.test,conservativeTest:r.conservativeTest,F:r.test.stat,q:r.test.q,p:r.test.p,n:r.n,df:r.df,gm,eta2:sst>0?ssb/sst:NaN};
   }
 
   /* Dos grupos a y b: diferencia a − b con IC 95 %, F de Wald (= t²) y d de Cohen ponderada (descriptiva). */
@@ -42,7 +42,7 @@
     const pr=r.pairs[0], s=pr.a===c.a?1:-1;
     const diff=s*pr.m, ci=s>0?[pr.lo,pr.hi]:[-pr.hi,-pr.lo];
     const sp=Math.sqrt(((A.n-1)*A.sd**2+(B.n-1)*B.sd**2)/(A.n+B.n-2));
-    return {kind:'two',rows:[A,B],diff,se:pr.se,ci,F:r.F,p:r.p,df:r.df,n:r.n,d:sp>0?diff/sp:NaN,sd:sp};
+    return {kind:'two',rows:[A,B],pairs:r.pairs,test:r.test,conservativeTest:r.conservativeTest,diff,se:pr.se,ci,F:r.F,p:r.p,df:r.df,n:r.n,d:sp>0?diff/sp:NaN,sd:sp};
   }
 
   /* Correlación de Pearson ponderada: IC delta en escala de Fisher (svycontrast sobre momentos). */
