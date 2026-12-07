@@ -35,6 +35,17 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       await page.locator('#sv2-method + details.ssel .ms-list label',{hasText:v[1]}).click();
       await page.waitForFunction(m=>document.querySelector('#sv2-method')?.value===m&&document.querySelector('#sv2-method + details.ssel > summary')?.textContent===document.querySelector('#sv2-method').selectedOptions[0].textContent,v[0]);
     }
+    // Los ejemplos predefinidos ejecutan el motor real y no exigen configuración manual.
+    for(const method of await page.$$eval('#sv2-method option',o=>o.map(x=>x.value))){
+      await page.selectOption('#sv2-method',method);
+      await page.click('#sv2-example');
+      assert.equal(await page.locator('#sv2-result .err').count(),0,method+': '+await page.locator('#sv2-result').innerText());
+      assert(await page.locator('#sv2-export').isEnabled(),method);
+      assert.match(await page.locator('#sv2-result').innerText(),/Cómo interpretar este ejemplo/i);
+      if(method==='equivGap')assert.equal(await page.locator('#sv2-eqmargin').inputValue(),'5');
+      if(method==='countries')assert.equal(await page.locator('.rank-chart svg').count(),3);
+    }
+    await page.evaluate(()=>window.__ess.setCountries(['ES']));
     await page.selectOption('#sv2-method','groups');
     await page.selectOption('#sv2-x','estudios');
     await page.selectOption('#sv2-y','stflife');
