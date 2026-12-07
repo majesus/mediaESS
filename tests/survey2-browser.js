@@ -48,6 +48,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       assert(await page.evaluate(()=>{const e=document.querySelector('#survey2');return e.scrollWidth<=e.clientWidth+1;}),method+' desbordamiento móvil');
       if(method==='equivGap')assert.equal(await page.locator('#sv2-eqmargin').inputValue(),'5');
       if(method==='countries')assert.equal(await page.locator('.rank-chart svg').count(),3);
+      if(method==='cross'){
+        assert.match(await page.locator('#sv2-result').innerText(),/Distribución de respuestas por grupo/);
+        assert.match(await page.locator('#sv2-result').innerText(),/no es una segunda prueba ni una confirmación independiente/);
+        const same=await page.evaluate(()=>{const A=window.__ess,B=A.st.ds.byK,v=k=>B[k].v;const r=window.Survey2.cross(window.Survey2.design(v('anweight'),v('stratum'),v('psu'),v('cntry')),v('sexo'),v('fuma'));const c=A.calc.chi({x:'sexo',y:'fuma',yates:true,gof:false});return c.dsg&&Math.abs(c.p-r.p)<1e-12&&Math.abs(c.dsg.F-r.F)<1e-12;});assert(same,'Rao–Scott coincide en ambos módulos');
+      }
     }
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
     await page.selectOption('#sv2-method','groups');
