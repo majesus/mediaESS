@@ -170,6 +170,11 @@
     chips.unshift('n = ' + f(o.n, 0));
     if (o.reliab) { chips.push('Fiabilidad: ' + o.reliab.label.toLowerCase()); if (o.reliab.why.length) fine = (fine ? fine + ' ' : '') + 'Cautela: ' + o.reliab.why.join('; ') + '.'; }
     if (tested) chips.push((o.pLabel || 'Valor p') + ' ' + A.fp(o.p));
+    if(o.sensitivity&&(o.sensitivity.blocked||o.sensitivity.partial)){
+      chips=chips.map(function(t){return /^(IC 95|Valor p|p\b)/i.test(t)?t+' (referencia)':t;});
+      if(o.sensitivity.blocked){if(big&&big!=='No concluyente')chips.unshift(small+': '+big+' (referencia)');big='No concluyente';small='Decisión de publicación';body=o.sensitivity.notice;}
+      else {body=o.sensitivity.notice;fine='Consulte la tabla de sensibilidad para identificar los resultados respaldados por ambas especificaciones. '+fine;}
+    }
     var title = A.editorialTitle(o);
     h.className = 'headline';
     h.innerHTML = '<div class="kick">' + esc(kick) + '</div><div class="big' + (ns || o.exploratory ? ' caution' : '') + '">' + esc(big) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div>' + (title ? '<p class="lead">' + esc(title) + '</p>' : '') + (body ? '<p>' + esc(body) + '</p>' : '') + (hd && hd.items && hd.items.length ? '<ul class="hl-items">' + hd.items.map(function (it) { return '<li class="' + (it.sig ? 'sig' : 'ns') + '"><b>' + esc(it.name) + '</b><span class="v">' + esc(it.est) + '</span><small>IC 95 % ' + esc(it.ci) + ' · ' + esc(it.p) + ' · ' + (it.sig ? (it.multi ? 'asociación clara' : it.dir > 0 ? 'asociación positiva' : 'asociación negativa') : 'sin asociación clara') + '</small></li>'; }).join('') + (hd.more ? '<li class="more">+ ' + hd.more + ' predictores más en la tabla de coeficientes</li>' : '') + '</ul>' : '') + (o.ctl ? '<p class="ctl-line"><b>Tercera variable · ' + esc(o.ctl.z) + '</b> ' + esc(o.ctl.plain) + '</p>' : '') + (fine ? '<p class="fine">' + esc(fine) + '</p>' : '') + '<div class="chips">' + chips.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div><p class="universe"><strong>Universo:</strong> ' + esc(universeFor(o)) + '</p>';

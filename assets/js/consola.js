@@ -1533,10 +1533,12 @@
     // Los resultados secundarios siguen disponibles, pero el lector debe distinguir
     // sus contrastes de referencia de la decisión de publicación.
     if(o.sensitivity&&o.sensitivity.blocked){
+      o.verdict='No concluyente bajo la sensibilidad conservadora';
       o.three=[['Decisión de publicación',o.sensitivity.notice]].concat(o.three.map(q=>['Referencia · '+q[0],q[1]]));
       o.read='<p><b>Solo referencia, no confirmatoria.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.read||'');
       o.post='<p class="hint"><b>Contrastes de referencia, no confirmatorios.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.post||'');
     }
+    if(o.sensitivity&&o.sensitivity.partial)o.post='<p class="hint"><b>Resultados de referencia.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.post||'');
     if(o.sensitivity&&o.sensitivity.rows.length)o.code+=o.dsg&&o.dsg.kind==='groups'?'\n# Los pares de referencia y su sensibilidad conservadora están en pares y sc; consulte también la advertencia global en la consola y en el JSON.':o.rSensitivity?'\n# Se incluye la sensibilidad conservadora para el contraste indicado. Consulte también la ficha JSON.':'\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
     if(!st.meta.ess&&st.mode==='cty'){
       o.three=o.three.map(q=>q[0].endsWith('Alcance')?['Alcance','Archivo importado: población y procedencia por verificar. No extrapolar.']:q);
