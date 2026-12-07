@@ -49,6 +49,10 @@ write.csv(rbind(cbind(t="bGivenA", w(rtB)), cbind(t="aGivenB", w(rtA)), cbind(t=
       const code=ficha.referenceR.replace('data/ess11_europa.csv',csv.replace(/\\/g,'/'));
       assert(/\nprint\(res\)/.test(code),'el R de tendencia imprime res');
       runR(code+`\nwrite.csv(res, file.path(Sys.getenv("OUT"), "trend.csv"), row.names=FALSE)\nwrite.csv(data.frame(cntry=by$cntry, round=by$essround, m=as.numeric(coef(by)), se=as.numeric(SE(by))), file.path(Sys.getenv("OUT"), "dom.csv"), row.names=FALSE)\n`,dir);
+      runR(code+`\nwrite.csv(cbind(res[,c("cntry","desde","hasta")],sc,pHolm=p.adjust(sc[,"p"],"holm",n=m)),file.path(Sys.getenv("OUT"),"trend_sc.csv"),row.names=FALSE)\nwrite.csv(cbind(data.frame(cntry=by$cntry,round=by$essround),sc_domain),file.path(Sys.getenv("OUT"),"trend_domain_sc.csv"),row.names=FALSE)\n`,dir);
+      const sc=rd(dir,'trend_sc.csv'),scDom=rd(dir,'trend_domain_sc.csv');
+      r.pairs.forEach(q=>{const x=sc.find(t=>t.cntry===q.country&&+t.desde===+q.from&&+t.hasta===+q.to);assert(x);for(const [a,b] of [['df','df'],['lo','lo'],['hi','hi'],['p','p'],['pHolm','pHolm']]){close(q.sensitivity[a],+x[b],1e-6,'sensibilidad tendencia '+a);checked++;}});
+      r.rows.forEach(q=>{const x=scDom.find(t=>t.cntry===q.country&&+t.round===+q.round);assert(x);for(const a of ['df','lo','hi']){close(q.sensitivity[a],+x[a],1e-6,'sensibilidad dominio '+a);checked++;}});
       const res=rd(dir,'trend.csv'),dom=rd(dir,'dom.csv');
       assert.equal(r.pairs.length,3,'tres países en la tendencia');assert.equal(res.length,r.pairs.length,'número de cambios');
       r.rows.forEach(row=>{const d=dom.find(x=>x.cntry===row.country&&+x.round===+row.round);assert(d,'dominio '+row.country+row.round);close(row.m,+d.m,1e-8,'tendencia media '+row.country+row.round);close(row.se,+d.se,1e-8,'tendencia EE '+row.country+row.round);checked+=2;});
