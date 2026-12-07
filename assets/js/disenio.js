@@ -15,7 +15,7 @@
   /* Tabla de contingencia: F de Rao–Scott de segundo orden (svychisq(statistic = "F")). */
   function chi(c){
     const d=des(c), r=M.cross(d,c.x,c.y);
-    return {kind:'chi',F:r.F,df1:r.df1,df2:r.df2,p:r.p,v:r.v,n:r.n,df:d.df,cells:r.cells,N:d.n};
+    return {kind:'chi',F:r.F,df1:r.df1,df2:r.df2,p:r.p,conservativeTest:r.conservativeTest,v:r.v,n:r.n,df:d.df,cells:r.cells,N:d.n};
   }
 
   /* Dos o más grupos: F de Wald del contraste conjunto (regTermTest con df = degf), medias de dominio y
@@ -53,7 +53,7 @@
     mx/=sw;my/=sw;let sxy=0,sxx=0;
     for(let i=0;i<d.n;i++) if(num(c.x[i])&&num(c.y[i])){sxy+=c.w[i]*(c.x[i]-mx)*(c.y[i]-my);sxx+=c.w[i]*(c.x[i]-mx)**2;}
     const b=sxy/sxx;
-    return {kind:'cor',r:r.m,se:r.se,ci:[r.lo,r.hi],p:r.p,n:r.n,kish:r.kish,df:d.df,b,a:my-b*mx,mx,my};
+    return {kind:'cor',r:r.m,m:r.m,se:r.se,ci:[r.lo,r.hi],p:r.p,sensitivity:r.sensitivity,n:r.n,kish:r.kish,df:d.df,b,a:my-b*mx,mx,my};
   }
 
   /* Proporción frente a p0: estimación ponderada con IC logit (svyciprop) y t de Wald con gl de diseño. */
@@ -65,7 +65,8 @@
     let pv=S.pT2(t,d.df);
     if(c.alt==='greater') pv=t>0?pv/2:1-pv/2; else if(c.alt==='less') pv=t<0?pv/2:1-pv/2;
     const inv=z=>1/(1+Math.exp(-z));
-    return {kind:'bin',est:p,se,ci:[inv(l-dl),inv(l+dl)],t,p:pv,df:d.df,n:m.n[0],kish:m.kish[0],h:2*Math.asin(Math.sqrt(p))-2*Math.asin(Math.sqrt(c.p0))};
+    const df=Math.min(d.df,m.supportDf[0]),q2=df>0?S.qt(.975,df):NaN,s2=q2*se/(p*(1-p));let p2=df>0?S.pT2(t,df):NaN;if(c.alt==='greater')p2=t>0?p2/2:1-p2/2;else if(c.alt==='less')p2=t<0?p2/2:1-p2/2;
+    return {kind:'bin',est:p,m:p,se,ci:[inv(l-dl),inv(l+dl)],t,p:pv,sensitivity:{m:p,se,df,lo:inv(l-s2),hi:inv(l+s2),p:p2,noInference:df<=0},df:d.df,n:m.n[0],kish:m.kish[0],h:2*Math.asin(Math.sqrt(p))-2*Math.asin(Math.sqrt(c.p0))};
   }
 
   /* Dos factores categóricos con diseño: svyglm(Y ~ A + B [+ A:B]) y F de Wald por término (regTermTest, gl de

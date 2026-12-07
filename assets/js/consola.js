@@ -1517,6 +1517,7 @@
     // Los valores agregados provienen del resultado ya calculado; no se recalculan a partir del titular o del gráfico.
     o.resultadoComun = window.Resultado.resumen({metodo:o.test,n:o.n,nSeleccion:st.ds.n,unidad:st.mode==='clu'&&st.sel.unit==='cty'?'países':'filas',p:o.p,descriptivo:!!o.noP,exploratorio:o.exploratory,fiabilidad:o.reliab,diseno:(o.dsg||st.mode==='cty'||o.editorialInference.design)?{peso:'anweight',estrato:'stratum',psu:'psu',gl:o.dsg&&o.dsg.df||o.margenes&&o.margenes.base&&o.margenes.base.diseno.gl||null,metodo:'Taylor',solitarias:'fail'}:null,filas:window.Resultado.filasConsola(o),pares:o.countryPairs||o.dsg&&o.dsg.pairs});
     o.resultadoComun.sensitivity=o.sensitivity||null;
+    o.resultadoComun.publicationStatus=o.exploratory||o.sensitivity&&o.sensitivity.blocked?'noConfirmatorio':o.sensitivity&&o.sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
     if(o.margenes)o.resultadoComun.predictiveMargins=o.margenes;
     o.bigIdx = bigIdx(o); o.leadKey = st.mode !== 'reg' && o.three.some(function (q) { return q[0] === 'Tamaño'; }) ? 'Tamaño' : null;
     $('test').textContent = o.test; $('why').textContent = o.why;

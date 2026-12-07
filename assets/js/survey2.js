@@ -75,7 +75,8 @@
     let rho=c/Math.sqrt(a*b);if(Math.abs(rho)>=1-1e-12)fail('Correlación perfecta: intervalo no estimable.');
     const grad=[-rho/(2*a),-rho/(2*b),1/Math.sqrt(a*b)], v=sum(grad.map((g,i)=>g*sum(grad.map((h,j)=>h*m.V[i][j])))), se=Math.sqrt(v);
     const e=estimate(rho,se,d.df),z=Math.atanh(rho), q=S.qt(.975,d.df)*se/(1-rho*rho);
-    return {...e,lo:Math.tanh(z-q),hi:Math.tanh(z+q),n:m.n[0],kish:m.kish[0]};
+    const df=Math.min(d.df,...m.supportDf),sc=safe(()=>estimate(rho,se,df),rho,df);if(!sc.noInference){const qs=S.qt(.975,df)*se/(1-rho*rho);sc.lo=Math.tanh(z-qs);sc.hi=Math.tanh(z+qs);}
+    return {...e,lo:Math.tanh(z-q),hi:Math.tanh(z+q),sensitivity:sc,n:m.n[0],kish:m.kish[0]};
   }
   // Holm único del proyecto (S.holmAdjust): m = familia planificada; p no estimable → NaN.
   const holm=p=>S.holmAdjust(p);
@@ -115,7 +116,8 @@
     let delta=Di.map(row=>U[0].map((_,j)=>sum(row.map((v,i)=>v*U[i][j])))), tr=sum(delta.map((row,i)=>row[i])),tr2=sum(delta.map((row,i)=>sum(row.map((v,j)=>v*delta[j][i]))));
     if(!(tr>0&&tr2>0))fail('Corrección Rao–Scott no estimable.');
     let df1=tr*tr/tr2,df2=df1*d.df,F=chisq/tr;
-    return {F,df1,df2,p:S.pF(F,df1,df2),n,df:d.df,v:Math.sqrt(chisq/(n*Math.min(nr-1,nc-1))),cells:labels.map((l,i)=>({x:l[0],y:l[1],n:observed[i],prop:p[i],rowProp:p[i]/rm[Math.floor(i/nc)]}))};
+    const supportDf=Math.min(d.df,...r.supportDf),df2s=df1*supportDf;
+    return {F,df1,df2,p:S.pF(F,df1,df2),conservativeTest:{stat:F,df:supportDf,df1,df2:df2s,p:supportDf>0?S.pF(F,df1,df2s):NaN,noInference:supportDf<=0},n,df:d.df,v:Math.sqrt(chisq/(n*Math.min(nr-1,nc-1))),cells:labels.map((l,i)=>({x:l[0],y:l[1],n:observed[i],prop:p[i],rowProp:p[i]/rm[Math.floor(i/nc)]}))};
   }
   function countries(d,y){
     const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;

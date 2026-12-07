@@ -78,7 +78,7 @@
   // Contrato común mínimo, solo agregados. No reconstruye estadísticas ni infiere un estimando a partir de texto formateado.
   function resumen(i) {
     var n=function(v){return Number.isFinite(v)?v:null;}, pairs=i.pares||[], holm=pairs.some(function(p){return p.pHolm!==undefined;}), fam=holm?familia(pairs.map(function(p){return p.pHolm;})):null;
-    var rows=(i.filas||[]).map(function(r){return {etiqueta:r.label===undefined?null:r.label,n:n(r.n),psu:n(r.psu),estimacion:n(r.m),ee:n(r.se),ic:{nivel:.95,tipo:'individual',inferior:n(r.lo),superior:n(r.hi)},noEstimable:!!r.noInference};});
+    var rows=(i.filas||[]).map(function(r){return {etiqueta:r.label===undefined?(r.country===undefined?null:r.country+' · '+r.round):r.label,n:n(r.n),psu:n(r.psu),estratos:n(r.strata),gl:n(r.df),glSoporte:n(r.supportDf),estimacion:n(r.m),ee:n(r.se),ic:{nivel:.95,tipo:'individual',inferior:n(r.lo),superior:n(r.hi)},estadoIncertidumbre:r.noInference?'noEst':Number.isFinite(r.lo)&&Number.isFinite(r.hi)?'ok':'noDisponible',noEstimable:!!r.noInference};});
     return {version:1,metodo:i.metodo||null,base:{nSeleccion:n(i.nSeleccion),nAnalitico:n(i.n),unidad:i.unidad||null},diseno:i.diseno||null,exploratorio:!!i.exploratorio,
       pruebaGlobal:{p:i.descriptivo||i.exploratorio?null:n(i.p),decision:i.descriptivo?'noTest':i.exploratorio?'noTest':decision(i.p)},fiabilidad:i.fiabilidad||null,estimandos:rows,
       contrastes:pairs.map(function(r){var d=contraste({estimacion:r.m,inferior:r.lo,superior:r.hi,p:r.p,pAjustado:r.pHolm,ajuste:holm?'Holm':'ninguno',m:pairs.length});return {a:r.a===undefined?null:r.a,b:r.b===undefined?null:r.b,estimacion:n(r.m),ee:n(r.se),gl:n(r.df),ic:{nivel:.95,tipo:holm?'simultaneo Bonferroni':'individual',inferior:n(r.lo),superior:n(r.hi)},p:n(r.p),pAjustado:n(r.pHolm),decision:d.decision,motivo:d.motivo};}),familia:fam};
@@ -91,7 +91,8 @@
     (r.rows||[]).forEach(function(e){add(e.label||e.country||'Dominio',e,false,Number.isFinite(e.nA));if(e.conservativeBest!==undefined&&(e.conservativeBest!==e.best||e.conservativeWorst!==e.worst))changes++;});
     (r.pairs||[]).forEach(function(e){add(e.band||[e.a,e.b].join(' − '),e,e.pHolm!==undefined,true);});
     ['raw','equal','estimate','population'].forEach(function(k){add(k,r[k],false,k==='raw'||k==='estimate'&&!r.conservativeEquivalence||k==='equal'&&!!r.raw);});
-    if(r.conservativeTest){var t=r.conservativeTest;if(t.noInference)unavailable++;else if(decision(r.test&&r.test.p)==='sig'&&decision(t.p)!=='sig')changes++;lines.push({label:'Contraste conjunto',df:t.df??null,p:pValido(t.p)?t.p:null,decision:decision(t.p),noInference:!!t.noInference});}
+    if(r.sensitivity)add('Estimación / contraste',r,false,true);
+    if(r.conservativeTest){var t=r.conservativeTest;if(t.noInference)unavailable++;else if(decision(r.test?r.test.p:r.p)==='sig'&&decision(t.p)!=='sig')changes++;lines.push({label:'Contraste conjunto',df:t.df??null,p:pValido(t.p)?t.p:null,decision:decision(t.p),noInference:!!t.noInference});}
     if(r.conservativeEquivalence&&r.conservativeEquivalence.verdict!==r.verdict)changes++;
     var blocked=unavailable>0||changes>0;return {method:'gl mínimos de dominios contribuyentes; varianza Taylor sin cambios',rows:lines,blocked:blocked,changes:changes,unavailable:unavailable,equivalence:r.conservativeEquivalence||null,notice:blocked?'La sensibilidad conservadora no respalda toda la inferencia de referencia; no publicar afirmaciones concluyentes de diferencia, equivalencia u orden en este análisis.':'Sin discrepancia detectada en los contrastes evaluados; no garantiza cobertura nominal.'};
   }
