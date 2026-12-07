@@ -49,6 +49,8 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForSelector('.rank-chart');
     assert.equal(await page.locator('.rank-chart svg').count(),3);
     assert.match(await page.locator('#sv2-result').innerText(),/Puesto puntual/i);
+    assert.match(await page.locator('#sv2-result').innerText(),/Puesto posible conservador/i);
+    assert.equal(await page.evaluate(()=>window.__ess.f(null,0)),'—');
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
     await page.locator('#mtabs button[data-i="0"]').click();
     await page.waitForFunction(()=>document.querySelector('#headline:not([hidden])'));

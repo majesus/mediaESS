@@ -1,6 +1,12 @@
 const assert = require('node:assert/strict');
 const S = require('../assets/js/stats.js');
 const ML = require('../assets/js/ml.js');
+// Los identificadores locales pueden repetirse entre países: sus estratos son independientes.
+{
+  const y=[1,2,10,20], w=[1,1,1,1], h=['1','1','1','1'], p=['1','2','1','2'], c=['A','A','B','B'];
+  const M=require('../assets/js/survey2.js'), a=S.svyMean(y,w,S.countryStrata(h,c),p), b=M.means(M.design(w,h,p,c),[y]);
+  assert.equal(a.df,2); assert(Math.abs(a.se-Math.sqrt(b.V[0][0]))<1e-12);
+}
 assert.throws(()=>S.svyMean([1, 9], [1, 1], [1, 1], [1, 1]),/una sola PSU/);
 const rare = S.svyProp([1, 0, 0, 0], [1, 1, 1, 1], [1, 1, 1, 1], [1, 2, 3, 4]);
 assert.equal(rare.m, .25);

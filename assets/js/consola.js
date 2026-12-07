@@ -24,8 +24,8 @@
   var CNAME = (function () { try { var dn = new Intl.DisplayNames(['es'], { type: 'region' }); return function (c) { try { return dn.of(c) || c; } catch (e) { return c; } }; } catch (e) { return function (c) { return c; }; } })();
 
   // ------------------------------------------------------------------ formato
-  function f(v, d) { return isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'; }
-  function fp(p) { return !isFinite(p) ? '—' : p < 0.001 ? '< 0,001' : f(p, 3); }
+  function f(v, d) { return v !== null && v !== undefined && isFinite(v) ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'; }
+  function fp(p) { return p === null || p === undefined || !isFinite(p) ? '—' : p < 0.001 ? '< 0,001' : f(p, 3); }
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function rn(n) { return /^[A-Za-z.][A-Za-z0-9._]*$/.test(n) ? n : '`' + n + '`'; }
   function rs(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
@@ -1046,7 +1046,7 @@
     var gap = !!(s.gx && F.byK[s.gx]), gcol = gap ? F.byK[s.gx] : null;
     if (gap) { var gl = levelsOf(gcol); if (gl.indexOf(s.ga) < 0) s.ga = gl[0]; if (gl.indexOf(s.gb) < 0 || s.gb === s.ga) s.gb = gl[gl[0] === s.ga ? 1 : 0]; if (s.ga === s.gb) return err('Elija dos grupos distintos.'); }
     var g = gap ? gcol.v.map(function (x) { return x === s.ga ? 0 : x === s.gb ? 1 : null; }) : null;
-    var w = F.byK.anweight.v, hs = F.byK.stratum.v, cs = F.byK.psu.v, IXall = ctyIndex(), IX = {}, list = [], skipped = [];
+    var w = F.byK.anweight.v, hs = S.countryStrata(F.byK.stratum.v,F.byK.cntry.v), cs = F.byK.psu.v, IXall = ctyIndex(), IX = {}, list = [], skipped = [];
     var subset = !ctyIsAll(), eix = null;
     Object.keys(IXall).forEach(function (c) { if (!subset || st.ctys.indexOf(c) >= 0) IX[c] = IXall[c]; });
     if (subset) { eix = []; Object.keys(IX).forEach(function (c) { eix = eix.concat(IX[c]); }); }
@@ -1068,7 +1068,7 @@
         'library(survey)\noptions(survey.lonely.psu = "fail")\ndatos <- read.csv(' + rs(st.meta.csv) + ', na.strings=c("", "NA"))\n' +
         'datos <- subset(datos, cntry == ' + rs(one.c) + ')\ndatos$y <- ' + (cat ? 'as.numeric(datos$' + rn(cy.k) + ' == ' + rs(s.lv) + ')' : 'datos$' + rn(cy.k)) + '\n' +
         (gap ? 'datos$g <- factor(datos$' + rn(gcol.k) + ', levels=' + rv([s.ga,s.gb]) + ')\n' : '') +
-        'des <- svydesign(ids=~psu, strata=~stratum, weights=~anweight, nest=TRUE, data=datos)\n' +
+        'datos$h <- interaction(datos$cntry, datos$stratum, drop=TRUE)\ndes <- svydesign(ids=~psu, strata=~h, weights=~anweight, nest=TRUE, data=datos)\n' +
         (gap ? 'b <- svyby(~y, ~g, subset(des, !is.na(g)), svymean, na.rm=TRUE, covmat=TRUE)\ne <- svycontrast(b, c(1,-1))\n' : cat ? 'e <- svyciprop(~I(y==1), des, method="logit", na.rm=TRUE)\n' : 'e <- svymean(~y, des, na.rm=TRUE)\n') +
         'print(e)\nprint(confint(e, df=degf(des)))\n';
       return finish({ countryRows:[{label:CNAME(one.c),m:e.m,se:e.se,lo:e.ci[0],hi:e.ci[1],df:e.df,n:e.n,psu:e.nPsuValid,sensitivity:e.sensitivity}], sensitivity:window.Resultado.sensibilidadPublicacion({rows:[{...e,label:CNAME(one.c)}]}), editorialCountry:{estimate:e.m,cat:cat,gap:gap,a:s.ga,b:s.gb,x:gcol?gcol.l:'',level:s.lv,country:CNAME(one.c)}, tree:null, n:e.n, noP:!gap, p:e.p, cap:title + ' · ' + CNAME(one.c), test:'Estimación nacional · diseño muestral', why:'anweight · Taylor · ESS11', verdict:title1, read: 'Estimación entre respuestas válidas; no implica causalidad.', stats:[['Estimación',fmt(e.m)],['IC 95 %',ci1],['n válido',f(e.n,0)]], more:[['EE de diseño',Number.isFinite(e.se)?f(e.se*mul,cat?2:3)+unit1:''],['gl de diseño',Number.isFinite(e.df)?f(e.df,0):''],['Efecto de diseño (deff)',Number.isFinite(e.deff)?f(e.deff,2):''],['n efectivo de diseño (n / deff)',Number.isFinite(e.deff)&&e.deff>0?f(e.n/e.deff,0):'']], three:[['Precisión',ci1],['Muestra','n válido = ' + e.n + ' de ' + IX[one.c].length],['Alcance','Personas de 15+ años en hogares privados del país seleccionado; no se generaliza a otros países.']], svg:!cat&&!gap?chartNationalBox(S.weightedSummary(IX[one.c].map(function(i){return y[i];}),IX[one.c].map(function(i){return w[i];})),e):chartCountries(list,one.c,e,{pct:cat&&!gap,gap:gap,bn:CNAME(one.c)}), ficha:[['Grados de libertad',String(e.df)],['IC 95 %',ci1]], head:{big:fmt(e.m),small:gap?'Brecha ponderada':cat?'Proporción ponderada':'Media ponderada',body:gap?(window.Resultado.elige(e.p,'Hay evidencia de diferencia entre grupos.','Evidencia insuficiente de diferencia entre grupos.','Contraste no estimable: no puede concluirse sobre diferencias entre grupos.')):'Estimación descriptiva, no un contraste de hipótesis.',fine:gap?'Una diferencia no significativa no demuestra equivalencia.':(!cat?'La media no informa por sí sola de la proporción de respuestas positivas. La caja muestra la dispersión individual.':'El porcentaje se refiere a respuestas válidas, no a todas las personas entrevistadas.'),chips:['IC 95 % ' + ci1,'Cobertura: '+f(e.n/IX[one.c].length*100,1)+' %']} },code1);
@@ -1135,7 +1135,7 @@
     var code = 'library(survey)\noptions(survey.lonely.psu = "fail")\ndatos <- read.csv(' + rs(st.meta.csv) + ', stringsAsFactors = FALSE, na.strings = c("", "NA"))\n' + (subset ? 'datos <- subset(datos, cntry %in% ' + rv(Object.keys(IX).sort()) + ')   # países elegidos\n' : '');
     code += 'datos$y <- ' + yR + (cat ? '   # 1 = «' + s.lv + '», 0 = otra categoría' : '') + '\n';
     if (gap) code += 'datos$g <- factor(datos$' + rn(gcol.k) + ', levels = ' + rv([s.ga, s.gb]) + ')   # brecha = A − B\n';
-    code += 'des <- svydesign(ids = ~psu, strata = ~stratum, weights = ~anweight, nest = TRUE, data = datos)\n';
+    code += 'datos$h <- interaction(datos$cntry, datos$stratum, drop=TRUE)\ndes <- svydesign(ids = ~psu, strata = ~h, weights = ~anweight, nest = TRUE, data = datos)\n';
     if (gap) code += 'est <- function(d) {\n  b <- svyby(~y, ~g, subset(d, !is.na(g)), svymean, na.rm = TRUE, covmat = TRUE)\n  k <- svycontrast(b, c(1, -1))\n  c(est = unname(coef(k)), ee = unname(SE(k)), gl = degf(d))\n}\n';
     else code += 'est <- function(d) {\n  e <- svymean(~y, d, na.rm = TRUE, deff = "replace")\n  c(est = unname(coef(e)), ee = unname(SE(e)), deff = unname(deff(e)), gl = degf(d))\n}\n';
     code += 'est(des)                                   # ' + bn + '\ntab <- t(sapply(sort(unique(datos$cntry)), function(p) est(subset(des, cntry == p))))\n';
@@ -1517,6 +1517,14 @@
     // Los valores agregados provienen del resultado ya calculado; no se recalculan a partir del titular o del gráfico.
     o.resultadoComun = window.Resultado.resumen({metodo:o.test,n:o.n,nSeleccion:st.ds.n,unidad:st.mode==='clu'&&st.sel.unit==='cty'?'países':'filas',p:o.p,descriptivo:!!o.noP,exploratorio:o.exploratory,fiabilidad:o.reliab,diseno:(o.dsg||st.mode==='cty'||o.editorialInference.design)?{peso:'anweight',estrato:'stratum',psu:'psu',gl:o.dsg&&o.dsg.df||o.margenes&&o.margenes.base&&o.margenes.base.diseno.gl||null,metodo:'Taylor',solitarias:'fail'}:null,filas:window.Resultado.filasConsola(o),pares:o.countryPairs||o.dsg&&o.dsg.pairs});
     o.resultadoComun.sensitivity=o.sensitivity||null;
+    // Los resultados secundarios siguen disponibles, pero el lector debe distinguir
+    // sus contrastes de referencia de la decisión de publicación.
+    if(o.sensitivity&&o.sensitivity.blocked){
+      o.three=[['Decisión de publicación',o.sensitivity.notice]].concat(o.three.map(q=>['Referencia · '+q[0],q[1]]));
+      o.read='<p><b>Solo referencia, no confirmatoria.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.read||'');
+      o.post='<p class="hint"><b>Contrastes de referencia, no confirmatorios.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.post||'');
+    }
+    if(o.sensitivity&&o.sensitivity.rows.length)o.code+='\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
     o.resultadoComun.publicationStatus=o.exploratory||o.sensitivity&&o.sensitivity.blocked?'noConfirmatorio':o.sensitivity&&o.sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
     if(o.margenes)o.resultadoComun.predictiveMargins=o.margenes;
     if(o.clusterAggregates)o.resultadoComun.cluster=o.clusterAggregates;
@@ -1535,7 +1543,7 @@
     // 03 cifras del contraste; 04 inferencia con diseño; 05 tablas de detalle; después, plegados.
     var post = o.post || '', pairsBtn = '', mb = post.match(/<button type="button" class="bbtn" id="[bc]btn">[\s\S]*?<\/button>/);
     if (mb) { pairsBtn = mb[0]; post = post.replace(mb[0], ''); }
-    $('pairs').innerHTML = pairsBtn ? pairsSummary(pairsBtn) : '';
+    $('pairs').innerHTML = pairsBtn ? (o.sensitivity&&o.sensitivity.blocked?'<p class="hint"><b>Solo referencia, no confirmatoria.</b> '+esc(o.sensitivity.notice)+'</p>':'')+pairsSummary(pairsBtn) : '';
     $('secPairs').hidden = !pairsBtn;
     $('design').innerHTML = o.designNote || ''; $('secDesign').hidden = !o.designNote;
     $('post').innerHTML = post; $('secPost').hidden = !post.replace(/<[^>]+>/g, '').trim();

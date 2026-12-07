@@ -517,7 +517,9 @@
     return { d: d, se: se, z: z, df: df, p: df >= 1 && isFinite(df) ? pT2(z, df) : 2 * (1 - pnormLower(Math.abs(z))) };
   }
 
+  function countryStrata(h,c) { return h.map(function(v,i){return JSON.stringify([c[i],v]);}); }
   return {
+    countryStrata: countryStrata,
     svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, weightedSummary: weightedSummary, measurementType:measurementType, ordinalSummary:ordinalSummary, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, wquantile: wquantile, summary: summary, groupStats: groupStats,
