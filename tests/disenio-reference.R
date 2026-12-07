@@ -16,7 +16,7 @@ for(nm in setdiff(names(j),"nested")){
     ct <- svychisq(as.formula(paste0("~",k[2],"+",k[3])),des,statistic="F")
     near(as.numeric(ct$statistic),o[[k[1]]]$F,what=paste(nm,k[1],"F")); near(ct$p.value,o[[k[1]]]$p,what=paste(nm,k[1],"p"))
     near(as.numeric(ct$parameter[1]),o[[k[1]]]$df1,what=paste(nm,k[1],"df1")); near(as.numeric(ct$parameter[2]),o[[k[1]]]$df2,what=paste(nm,k[1],"df2"))
-    dfs<-support(!is.na(d[[k[2]]])&!is.na(d[[k[3]])); near(pf(as.numeric(ct$statistic),as.numeric(ct$parameter[1]),as.numeric(ct$parameter[1])*dfs,lower.tail=FALSE),o[[k[1]]]$conservativeTest$p,what=paste(nm,k[1],"p sensibilidad"))
+    dfs<-support(!is.na(d[[k[2]]])&!is.na(d[[k[3]]])); near(pf(as.numeric(ct$statistic),as.numeric(ct$parameter[1]),as.numeric(ct$parameter[1])*dfs,lower.tail=FALSE),o[[k[1]]]$conservativeTest$p,what=paste(nm,k[1],"p sensibilidad"))
   }
   # Bondad de ajuste a proporciones iguales: F de Wald de H0: p_j = 1/k, gl = degf(des)
   m <- svymean(~factor(estudios), des, na.rm=TRUE); k <- length(coef(m)); b <- (coef(m)-1/k)[-k]; W <- as.numeric(t(b) %*% solve(vcov(m)[-k,-k]) %*% b)
