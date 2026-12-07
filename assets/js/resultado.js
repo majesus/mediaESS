@@ -90,7 +90,7 @@
     function add(label,e,multiple,compare){if(!e||!e.sensitivity)return;var s=e.sensitivity, p=multiple?e.pHolm:e.p, q=multiple?s.pHolm:s.p, a=decision(p),b=decision(q);if(s.noInference)unavailable++;else if(compare&&a==='sig'&&b!=='sig')changes++;lines.push({label:label,referenceDf:e.df??null,df:s.df??null,estimate:e.m??null,se:s.se??null,lower:s.lo??null,upper:s.hi??null,p:compare&&pValido(q)?q:null,decision:compare?b:'noTest',multiple:!!multiple,noInference:!!s.noInference});}
     (r.rows||[]).forEach(function(e){add(e.label||e.country||'Dominio',e,false,Number.isFinite(e.nA));if(e.conservativeBest!==undefined&&(e.conservativeBest!==e.best||e.conservativeWorst!==e.worst))changes++;});
     (r.pairs||[]).forEach(function(e){add(e.band||[e.a,e.b].join(' − '),e,e.pHolm!==undefined,true);});
-    ['raw','equal','estimate','population'].forEach(function(k){add(k,r[k],false,k==='raw'||k==='estimate'&&!r.conservativeEquivalence||k==='equal'&&!!r.raw);});
+    ['raw','equal','estimate','population'].forEach(function(k){add(k,r[k],false,k==='raw'||k==='estimate'&&(!r.conservativeEquivalence||r.proportion!==undefined)||k==='equal'&&!!r.raw);});
     if(r.sensitivity)add('Estimación / contraste',r,false,true);
     if(r.conservativeTest){var t=r.conservativeTest;if(t.noInference)unavailable++;else if(decision(r.test?r.test.p:r.p)==='sig'&&decision(t.p)!=='sig')changes++;lines.push({label:'Contraste conjunto',df:t.df??null,p:pValido(t.p)?t.p:null,decision:decision(t.p),noInference:!!t.noInference});}
     if(r.conservativeEquivalence&&r.conservativeEquivalence.verdict!==r.verdict)changes++;
