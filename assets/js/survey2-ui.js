@@ -7,6 +7,22 @@
   methods.push(['distribution','Distribución de opiniones · extremos y centro']);
   methods.push(['equivGap','Equivalencia práctica de una brecha · TOST']);
   methods.push(['decomposition','Brechas · descomposición Oaxaca–Blinder']);
+  // Ejemplos pedagógicos predefinidos, independientes de los resultados observados.
+  const examples={
+    cross:{x:'sexo',y:'fuma',q:'¿Es diferente el hábito de fumar según el sexo?',read:'Compare los porcentajes dentro de cada grupo. El contraste Rao–Scott evalúa la asociación, no su causa; V resume su magnitud.'},
+    corr:{x:'edad',y:'ppltrst',q:'¿Se relaciona la edad con la confianza en otras personas?',read:'El signo de r indica la dirección lineal; examine su magnitud y su intervalo. Correlación no implica causalidad.'},
+    groups:{x:'estudios',y:'stflife',q:'¿Varía la satisfacción vital según el nivel de estudios?',read:'Compare medias e intervalos. El contraste global no identifica los grupos que difieren; consulte los pares con Holm.'},
+    countries:{y:'stflife',countries:['ES','PT','IT'],q:'¿Qué países presentan mayor satisfacción vital y con qué certeza?',read:'El punto es el puesto estimado; el intervalo muestra los puestos compatibles con las comparaciones simultáneas. No interprete un orden puntual como definitivo.'},
+    gap:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',countries:['ES','PT'],q:'¿Cambia la brecha de satisfacción vital al dar el mismo peso a cada país?',read:'Compare la brecha bruta y la estandarizada. La segunda iguala el peso de los países; no controla todas las características ni establece causas.'},
+    adjusted:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',z:'edad',q:'¿Qué diferencia de satisfacción vital se observa al comparar ambos grupos con la misma distribución de edad?',read:'Compare las medias ajustadas y el intervalo de su diferencia. Dependen del modelo y de la población de referencia; no son efectos causales.'},
+    ordinal:{x:'edad',y:'polintr',q:'¿Se relaciona la edad con el interés por la política?',read:'Revise primero el diagnóstico de pendientes iguales. Si se rechaza, no interprete la razón de odds común; consulte las pendientes por umbral.'},
+    holdout:{x:'edad',y:'stflife',q:'¿Ayuda la edad a predecir la satisfacción vital fuera de la muestra de entrenamiento?',read:'Un RMSE relativo inferior a 1 mejora la referencia en la partición de prueba. No prueba capacidad predictiva externa.'},
+    cluster:{x:'ppltrst',y:'stflife',k:'3',q:'¿Son estables tres segmentos basados en confianza y satisfacción vital?',read:'El ARI cercano a 1 indica mayor coincidencia entre particiones; cercano a 0, coincidencia similar al azar. No demuestra que existan tres tipos sociales.'},
+    claim:{y:'stflife',dir:'gt',threshold:'5',margin:'0',q:'¿Supera la satisfacción vital media el punto medio de la escala (5)?',read:'Compruebe si todo el IC95 queda por encima del umbral. Si lo cruza, la afirmación no queda respaldada; no significa que la media sea exactamente 5.'},
+    distribution:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',low:'2',high:'8',q:'¿Cómo se distribuye la satisfacción vital entre hombres y mujeres, más allá de la media?',read:'Compare la distribución completa y las bandas 0–2, 3–7 y 8–10 (cortes ilustrativos). Las diferencias entre bandas se contrastan con Holm; no constituyen un índice de polarización.'},
+    equivGap:{x:'sexo',y:'fuma',a:'Hombre',b:'Mujer',event:'Sí',eqmargin:'5',q:'¿Son prácticamente equivalentes los porcentajes de fumadores de hombres y mujeres con un margen de ±5 puntos?',read:'La equivalencia exige que todo el IC90 esté dentro de −5 y +5 puntos y que p TOST < 0,05. El margen es ilustrativo, no una recomendación universal; justifíquelo antes de analizar.'},
+    decomposition:{x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',c1:'edad',c2:'estudios',c3:'',q:'¿Qué parte de la brecha de satisfacción vital se asocia con diferencias observadas de edad y estudios?',read:'La brecha total se descompone en dos componentes en unidades de la escala. El residual no mide discriminación ni causas; los componentes dependen del modelo.'}
+  };
   const opt=(items,current)=>items.map(([v,l])=>'<option value="'+esc(String(v))+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(String(l))+'</option>').join('');
   const sel=(id,label,items,current)=>'<div class="ctl"><span>'+esc(label)+'</span><select id="'+id+'">'+opt(items,current)+'</select></div>';
   const inp=(id,label,v)=>'<div class="ctl"><span>'+esc(label)+'</span><input id="'+id+'" type="number" step="any" value="'+v+'"></div>';
@@ -19,10 +35,11 @@
   const ordText=c=>{if(c.measure!=='ordinal'||c.numericCandidate||!c.dicLevels)return null;const present=new Set(c.v.filter(v=>v!==null)),lv=c.dicLevels.filter(l=>present.has(l));return lv.length>=3&&lv.length<=11&&lv.length===present.size?lv:null;};
   const ordCodes=c=>{const lv=ordText(c);return lv?c.v.map(v=>v===null?null:lv.indexOf(v)+1):c.v.map(v=>v===null?null:Number(v));};
   const vars=cs=>cs.map(c=>[c.k,c.l||c.k]);
-  function draw(){
+  function draw(preset){
+    const read=(id,fallback)=>preset&&Object.prototype.hasOwnProperty.call(preset,id.slice(4))?preset[id.slice(4)]:val(id,fallback);
     if(!st.ds||!A.hasDesign()){ctl.innerHTML='<p class="hint">Se necesitan país, anweight, stratum y psu válidos.</p>';out.textContent='';last=null;return;}
-    let m=val('sv2-method','cross'),x=val('sv2-x','sexo'),y=val('sv2-y','fuma'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','edad');
-    let t=val('sv2-threshold','5'),margin=val('sv2-margin','0'),dir=val('sv2-dir','gt');
+    let m=read('sv2-method','cross'),x=read('sv2-x','sexo'),y=read('sv2-y','fuma'),a=read('sv2-a',''),b=read('sv2-b',''),z=read('sv2-z','edad');
+    let t=read('sv2-threshold','5'),margin=read('sv2-margin','0'),dir=read('sv2-dir','gt');
     const continuous=['corr','ordinal','holdout','cluster'];
     let X=continuous.includes(m)?numeric():categorical(),Y=m==='cross'?categorical():m==='ordinal'?st.ds.cols.filter(c=>!c.hidden&&!reserved(c)&&c.nuniq>=3&&c.nuniq<=11&&(c.type==='num'||c.measure==='ordinal'&&(c.numericCandidate||ordText(c)))):numeric();
     if(m==='distribution'){X=X.concat(st.ctys.length>1?[st.ds.byK.cntry]:[]);Y=st.meta.ess?numeric().filter(c=>c.measure==='scale'&&c.nuniq<=21&&c.v.every(v=>v===null||Number.isInteger(v))):[];}
@@ -35,7 +52,7 @@
     let h=sel('sv2-method','Método',multiRound()?[['trend','Evolución por país y ronda']]:methods,m);
     if(!['countries','claim','trend'].includes(m))h+=sel('sv2-x',continuous.includes(m)?'Variable X':'Grupo / variable X',vars(X),x);
     h+=sel('sv2-y','Variable resultado Y',vars(Y.filter(c=>!['cross',...continuous].includes(m)||c.k!==x)),y);
-    if(m==='cluster')h+=sel('sv2-k','Grupos k (preespecificado)',[2,3,4,5,6].map(k=>[k,k]),val('sv2-k','3'));
+    if(m==='cluster')h+=sel('sv2-k','Grupos k (preespecificado)',[2,3,4,5,6].map(k=>[k,k]),read('sv2-k','3'));
     if(m==='gap'||m==='adjusted'||m==='distribution'||m==='equivGap'||m==='decomposition'){
       const levels=[...new Set((st.ds.byK[x]?.v||[]).filter(v=>v!=null))].sort().map(v=>[v,v]);
       if(!levels.some(l=>l[0]===a))a=levels[0]?.[0]||'';
@@ -45,14 +62,15 @@
     if(m==='adjusted'){const Z=numeric().filter(c=>c.k!==y);if(!Z.some(c=>c.k===z))z=Z[0]?.k||'';h+=sel('sv2-z','Covariable numérica',vars(Z),z);}
     if(m==='decomposition'){
       const Z=numeric().filter(c=>['scale','quantitative'].includes(c.measure)).concat(categorical()).filter(c=>c.k!==x&&c.k!==y),choices=[['','Sin covariable']].concat(vars(Z));
-      for(let j=1;j<=3;j++)h+=sel('sv2-c'+j,'Característica '+j,choices,val('sv2-c'+j,''));
+      for(let j=1;j<=3;j++)h+=sel('sv2-c'+j,'Característica '+j,choices,read('sv2-c'+j,''));
       h+='<p class="hint">Selecciona de una a tres características antes de explorar. El análisis es asociativo, no causal.</p>';
     }
     if(m==='claim')h+=sel('sv2-dir','Afirmación', [['gt','Media mayor que umbral + margen'],['lt','Media menor que umbral − margen'],['equiv','Equivalencia con margen (TOST)']],dir)+inp('sv2-threshold','Umbral',Number(t)||0)+inp('sv2-margin','Margen sustantivo',Number(margin)||0);
-    if(m==='distribution'){const choices=[['','Seleccione un corte']].concat([...new Set((st.full.byK[y]?.v||[]).filter(Number.isFinite))].sort((a,b)=>a-b).map(v=>[v,v]));h+=sel('sv2-low','Extremo inferior (≤)',choices,val('sv2-low',''))+sel('sv2-high','Extremo superior (≥)',choices,val('sv2-high',''))+'<p class="hint">Fija los cortes según el significado de la pregunta antes de explorar. No se calcula un índice de polarización.</p>';}
-    if(m==='equivGap'){const cat=st.ds.byK[y]?.type==='cat';if(cat){const lv=[...new Set(st.ds.byK[y].v.filter(v=>v!=null))].sort().map(v=>[v,v]);h+=sel('sv2-event','Respuesta que se compara',lv,val('sv2-event',''));}h+=inp('sv2-eqmargin','Margen ±Δ ('+(cat?'puntos porcentuales':'unidades de Y')+')',Number(val('sv2-eqmargin','0'))||0)+'<p class="hint">Justifica y fija el margen antes de explorar. No demostrar diferencia no demuestra equivalencia.</p>';}
+    if(m==='distribution'){const choices=[['','Seleccione un corte']].concat([...new Set((st.full.byK[y]?.v||[]).filter(Number.isFinite))].sort((a,b)=>a-b).map(v=>[v,v]));h+=sel('sv2-low','Extremo inferior (≤)',choices,read('sv2-low',''))+sel('sv2-high','Extremo superior (≥)',choices,read('sv2-high',''))+'<p class="hint">Fija los cortes según el significado de la pregunta antes de explorar. No se calcula un índice de polarización.</p>';}
+    if(m==='equivGap'){const cat=st.ds.byK[y]?.type==='cat';if(cat){const lv=[...new Set(st.ds.byK[y].v.filter(v=>v!=null))].sort().map(v=>[v,v]);h+=sel('sv2-event','Respuesta que se compara',lv,read('sv2-event',''));}h+=inp('sv2-eqmargin','Margen ±Δ ('+(cat?'puntos porcentuales':'unidades de Y')+')',Number(read('sv2-eqmargin','0'))||0)+'<p class="hint">Justifica y fija el margen antes de explorar. No demostrar diferencia no demuestra equivalencia.</p>';}
     if(m==='trend')h+='<label><input id="sv2-comparable" type="checkbox"> He verificado comparabilidad de pregunta, escala, universo, fechas y modo con los codebooks.</label>';
-    ctl.innerHTML=h+'<button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button>';
+    const ex=st.meta.ess&&examples[m];
+    ctl.innerHTML=h+'<button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button>'+(ex?'<div style="flex:1 0 100%;min-width:0;border-top:1px solid var(--border);padding-top:10px"><div class="overline">Ejemplo guiado · '+esc((ex.countries||['ES']).map(A.CNAME).join(', '))+'</div><p style="margin:4px 0 8px;font-weight:600">'+esc(ex.q)+'</p><button type="button" class="btn" id="sv2-example">Probar ejemplo</button><p class="hint" style="margin-top:6px">Carga los países y las variables del ejemplo y calcula automáticamente.</p></div>':m==='trend'?'<p class="hint">Ejemplo de uso: compare una misma pregunta en dos rondas y países comunes. Verifique la comparabilidad antes de calcular; nunca se confirma automáticamente.</p>':'');
   }
   const table=(headers,rows)=>'<div class="datawrap"><table class="res"><thead><tr>'+headers.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   const ci=r=>isFinite(r.lo)&&isFinite(r.hi)?f(r.lo,3)+' a '+f(r.hi,3):'—',eRow=(name,e)=>[name+(e.thin?' ⚠':''),f(e.m,3),f(e.se,3),e.noInference?'no estimable':ci(e)];
@@ -190,6 +208,11 @@
   ctl.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
     last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();});
   ctl.addEventListener('click',e=>{
+    if(e.target.id==='sv2-example'){
+      const method=val('sv2-method'),ex=examples[method];if(!st.meta.ess||!ex)return;
+      A.setCountries(ex.countries||['ES']);draw({...ex,method});calculate();
+      if(last)out.insertAdjacentHTML('afterbegin','<div style="border-left:3px solid var(--accent);padding:8px 10px;margin:10px 0"><div class="overline">Cómo interpretar este ejemplo</div><p style="margin:4px 0">'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
+    }
     if(e.target.id==='sv2-run')calculate();
     if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   });
