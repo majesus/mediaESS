@@ -122,3 +122,22 @@ console.log('Márgenes predictivos: puntos porcentuales, sin exp(), y una sola d
  r=C.main(nm,mc);verify(r);assert.match(r[1].text+r[2].text,/No se han calculado márgenes predictivos \(los percentiles 10 y 90/);assert.doesNotMatch(r[0].text,/márgenes/);}
 console.log('Matriz de aceptación (Holm, no estimables, entradas inválidas) y perfil de los márgenes comprobados en todos los textos.');
 {const e={m:0,lo:NaN,hi:NaN,p:NaN,noInference:true},ctx={y:'Satisfacción',x:'Sexo',a:'Mujer',b:'Hombre',ess:true,countries:'España',scope:'España',source:'ESS11',fiabilidad:{state:'warn',label:'Interpretar con cautela',why:['dominio concentrado']}},t=C.advanced('gap',{raw:e,equal:e,n:100},ctx);assert.match(t[0].text,/no es estimable/i);assert.match(t[1].text,/incertidumbre.*no es estimable/i);assert.doesNotMatch(t[2].text,/intervalo excluye cero/);assert.match(t[2].text,/dominio concentrado/);}
+
+// Un predictor frente a varios: sin «los demás» cuando no hay otros factores (lineal, logística, Poisson y ordinal).
+{const mk=(model,items,extra)=>({test:'Regresión',n:1500,p:.001,stats:[['R² ajustado','0,008']],editorialInference:{p:.001,n:1500,design:true},editorial:{design:true,model,focal:'',form:'lin',moderator:'',controls:[],predictors:items.map(v=>v.label),nPred:items.length,fe:false,contrasts:[],items,...extra}});
+ const it=(label,sig)=>({label,name:label+' (+1 DE)',est:'−0,21',ci:'−0,32 a −0,10',p:'p < 0,001',sig,dir:-1});
+ const rc={...c,mode:'reg',y:'La inmigración mejora el país'}, JUNTO=/los demás|las demás|resto de (los )?(predictores|covariables)|1 de 1|1 predictores/i;
+ for(const model of ['lm','logit','pois','ord']){
+  const un=C.main(mk(model,[it('Edad (años)',true)]),rc), tx=un.map(r=>r.text).join('\n');
+  assert.doesNotMatch(tx,JUNTO,model+' k=1: '+(tx.match(JUNTO)||''));assert.match(un[0].text,/se asocia con «Edad \(años\)»/);assert.doesNotMatch(un[0].text,/tras tener en cuenta/);
+  assert.match(un[1].text,/Sin otros predictores en el modelo/);assert.match(un[3].text,/asociación es simple/);assert.match(un[3].text,/explica poca variabilidad/);
+  const ns=C.main(mk(model,[it('Edad (años)',false)]),rc);assert.match(ns[0].text,/el predictor no muestra una asociación estadística clara/);assert.doesNotMatch(ns.map(r=>r.text).join('\n'),JUNTO);
+  const va=C.main(mk(model,[it('Edad (años)',true),it('Sexo',false),it('Estudios',true)]),rc);
+  assert.match(va[0].text,/tras tener en cuenta los demás factores/);assert.match(va[1].text,/Tras tener en cuenta las demás/);assert.match(va[3].text,/condicionadas al resto/);}
+ // un predictor con efectos fijos de país: el único ajuste es por país
+ const fe=C.main(mk('lm',[it('Edad (años)',true)],{fe:true,predictors:['Edad (años)','País (efectos fijos)'],controls:['País (efectos fijos)']}),{...rc,countries:'varios países'});
+ assert.match(fe[0].text,/se asocia con «Edad \(años\)» tras tener en cuenta el país \(efectos fijos\)/);assert.doesNotMatch(fe.map(r=>r.text).join('\n'),/los demás|las demás/);
+ // focal explícito: sin controles no hay «tras tener en cuenta»; con controles se conserva
+ const ct=[{from:-1,to:1,eta:-.2,lo:-.3,hi:-.1,p:.001,group:''}];
+ const f1=C.main(mk('lm',[it('Edad (años)',true)],{focal:'Edad (años)',contrasts:ct,focalTest:{p:.001}}),rc);assert.doesNotMatch(f1.map(r=>r.text).join('\n'),JUNTO);assert.match(f1[1].text,/Sin otros predictores en el modelo/);
+ const fk=C.main(mk('lm',[it('Edad (años)',true),it('Sexo',true)],{focal:'Edad (años)',contrasts:ct,controls:['Sexo'],predictors:['Edad (años)','Sexo'],focalTest:{p:.001}}),rc);assert.match(fk[0].text,/tras tener en cuenta los demás factores/);assert.match(fk[1].text,/Sexo/);}

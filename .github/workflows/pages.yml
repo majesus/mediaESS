@@ -56,6 +56,7 @@ jobs:
           node tests/survey2-browser.js
           node tests/perdidos-browser.js
           node tests/margenes-browser.js
+          node tests/un-predictor-browser.js
 
   r-exportado:
     runs-on: ubuntu-24.04
