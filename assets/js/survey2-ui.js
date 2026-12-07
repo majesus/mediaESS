@@ -9,7 +9,7 @@
   methods.push(['decomposition','Brechas · descomposición Oaxaca–Blinder']);
   // Ejemplos pedagógicos predefinidos, independientes de los resultados observados.
   const examples={
-    cross:{x:'sexo',y:'fuma',q:'¿Es diferente el hábito de fumar según el sexo?',read:'Compare los porcentajes dentro de cada grupo. El contraste Rao–Scott evalúa la asociación, no su causa; V resume su magnitud.'},
+    cross:{x:'sexo',y:'fuma',q:'¿Es diferente el hábito de fumar según el sexo?',read:'En «Distribución de respuestas por grupo», compare el % dentro de X para la respuesta Sí. El contraste tiene en cuenta cómo se seleccionaron y ponderaron las entrevistas; es el mismo Rao–Scott que utiliza Chi-cuadrado con diseño ESS.'},
     corr:{x:'edad',y:'ppltrst',q:'¿Se relaciona la edad con la confianza en otras personas?',read:'El signo de r indica la dirección lineal; examine su magnitud y su intervalo. Correlación no implica causalidad.'},
     groups:{x:'estudios',y:'stflife',q:'¿Varía la satisfacción vital según el nivel de estudios?',read:'Compare medias e intervalos. El contraste global no identifica los grupos que difieren; consulte los pares con Holm.'},
     countries:{y:'stflife',countries:['ES','PT','IT'],q:'¿Qué países presentan mayor satisfacción vital y con qué certeza?',read:'El punto es el puesto estimado; el intervalo muestra los puestos compatibles con las comparaciones simultáneas. No interprete un orden puntual como definitivo.'},
@@ -84,7 +84,7 @@
     let metric='',label='',extra='',entry=null,scale=1;
     const num=(v,d=2)=>Number.isFinite(v)?f(v,d):'No estimable';
     switch(method){
-      case 'cross':metric=num(r.v,3);label='Intensidad de asociación (0–1)';extra='Compare los porcentajes de respuesta de cada grupo en la tabla.';break;
+      case 'cross':metric=num(r.v,3);label='Intensidad de asociación (0–1)';extra='En «Distribución de respuestas por grupo», compare la columna «% dentro de X» para una misma respuesta. El contraste Rao–Scott incorpora los pesos y el diseño de la encuesta; coincide con Chi-cuadrado cuando ese módulo aplica el diseño ESS.';break;
       case 'corr':entry=r;label='Correlación (−1 a +1)';extra='El signo indica la dirección; valores cercanos a cero indican poca relación lineal.';break;
       case 'groups':{const ms=r.rows.filter(e=>Number.isFinite(e.m)).map(e=>e.m);metric=ms.length>1?num(Math.max(...ms)-Math.min(...ms)):'No estimable';label='Distancia entre las medias extremas (unidades)';extra='La comparación global no identifica qué pares difieren; consulte la tabla.';break;}
       case 'countries':entry=r.population;label='Media de personas ponderadas';extra='Media con igual peso por país: '+num(r.equal.m)+'. Consulte los intervalos de puesto.';break;
@@ -161,7 +161,7 @@
       const col=k=>st.ds.byK[k]?.v,d=method==='trend'?{n:st.ds.n}:M.design(col('anweight'),col('stratum'),col('psu'),col('cntry'));
       let r,h='';
       if(method==='cross'){
-        r=M.cross(d,col(x),col(y));h='<h3>Rao–Scott F de segundo orden</h3><p>F = '+f(r.F,3)+' · gl = '+f(r.df1,2)+', '+f(r.df2,2)+' · p '+A.fp(r.p)+' · V de Cramér ponderada (descriptiva) = '+f(r.v,3)+'</p>'+table(['X','Y','n','% total','% dentro de X'],r.cells.map(c=>[c.x,c.y,c.n,f(c.prop*100,1),f(c.rowProp*100,1)]));
+        r=M.cross(d,col(x),col(y));h='<h3>Contraste de asociación · Rao–Scott</h3><p>F = '+f(r.F,3)+' · gl = '+f(r.df1,2)+', '+f(r.df2,2)+' · p '+A.fp(r.p)+' · V de Cramér ponderada (descriptiva) = '+f(r.v,3)+'</p><p class="hint">Rao–Scott F de segundo orden ajusta el contraste de independencia a los pesos, estratos y conglomerados. El módulo 02 · Chi-cuadrado ya utiliza este mismo contraste cuando dispone de diseño ESS. Aquí se ofrece la lectura complementaria de las proporciones ponderadas; no es una segunda prueba ni una confirmación independiente.</p><h3>Distribución de respuestas por grupo</h3>'+table(['X','Y','n','% total','% dentro de X'],r.cells.map(c=>[c.x,c.y,c.n,f(c.prop*100,1),f(c.rowProp*100,1)]))+'<p class="hint">% dentro de X: porcentaje ponderado dentro de cada grupo, entre quienes tienen respuesta válida en ambas variables. % total: porcentaje ponderado de toda la base válida.</p>';
       }else if(method==='corr'){
         r=M.correlation(d,col(x),col(y));h='<h3>Correlación Pearson ponderada</h3>'+table(['r','EE','IC 95%','p','n Kish'],[[f(r.m,3),f(r.se,3),ci(r),A.fp(r.p),f(r.kish,0)]])+'<p class="hint">IC delta en escala Fisher; solo es interpretable si la aproximación métrica y la relación lineal son razonables.</p>';
       }else if(method==='groups'){
