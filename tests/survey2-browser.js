@@ -50,7 +50,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       if(method==='countries')assert.equal(await page.locator('.rank-chart svg').count(),1);
       assert(await page.locator('#sv2-result .sv2-chart svg').count()>=1,method+' visualización');
       const svg=await page.locator('#sv2-result .sv2-chart svg').first().evaluate(e=>e.outerHTML);assert(!/="(?:NaN|Infinity|-Infinity)"/.test(svg),method+' coordenadas finitas');
-      const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#sv2-result .sv2-svg').first().click()]);const exported=fs.readFileSync(await download.path(),'utf8');assert(exported.includes('MEDIAESS')&&exported.includes('DOI 10.21338/ess11e04_2')&&exported.includes('Universo:'),method+' ficha editorial');
+      let download;for(let attempt=0;attempt<3&&!download;attempt++){try{[download]=await Promise.all([page.waitForEvent('download',{timeout:12000}),page.locator('#sv2-result .sv2-svg').first().click()]);}catch(e){if(e.name!=='TimeoutError'||attempt===2)throw new Error(method+' · descarga SVG: '+e.message);assert.match(await page.locator('#sv2-result .sv2-chart-status').first().textContent(),/SVG descargado/,'el exportador completó la operación');}}const exported=fs.readFileSync(await download.path(),'utf8');assert(exported.includes('MEDIAESS')&&exported.includes('DOI 10.21338/ess11e04_2')&&exported.includes('Universo:'),method+' ficha editorial');
       if(method==='equivGap'){const [png]=await Promise.all([page.waitForEvent('download'),page.locator('#sv2-result .sv2-png').first().click()]);assert(fs.readFileSync(await png.path()).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));}
     }
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
