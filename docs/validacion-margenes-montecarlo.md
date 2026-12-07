@@ -13,7 +13,18 @@ Resultados locales (cobertura %, orden A=0 / A=1 / diferencia):
 
 Las 8.000 réplicas fueron estimables; error Monte Carlo típico ~0,5 puntos porcentuales. No se justifica cambiar el método principal por estos escenarios solos. No se ha certificado cobertura universal: quedan diseños informativos, dominios concentrados, no respuesta, especificación incorrecta y otros tamaños. Los resultados de `sim_gl.js` para dominios concentrados siguen siendo una limitación; se añaden alertas de concentración, sin modificar silenciosamente los gl de diseño ni los IC. La mitad de PSU es una alerta editorial transparente, no una frontera de validez inferencial.
 
-## Dominios: 18.000 réplicas adicionales
+Se añadieron 8.000 réplicas donde se omite una interacción presente en el proceso generador. La independencia de A y X y las ecuaciones de calibración del modelo con indicador de grupo permiten conocer la verdad marginal del modelo proyectado; no se exige que el modelo recupere las probabilidades condicionales verdaderas. Todas las réplicas fueron estimables. Cobertura actual / conjunta (%):
+
+| Familia | PSU/estrato | Actual | Conjunta |
+|---|---:|---|---|
+| Gaussiana | 4 | 94,40 / 94,30 / 93,95 | 94,50 / 94,40 / 93,95 |
+| Gaussiana | 12 | 94,85 / 94,90 / 95,50 | 94,90 / 94,90 / 95,50 |
+| Binomial | 4 | 94,50 / 95,45 / 94,65 | 94,35 / 95,35 / 94,65 |
+| Binomial | 12 | 95,40 / 95,70 / 95,10 | 95,25 / 95,80 / 95,10 |
+
+Este caso de especificación incorrecta es limitado (no prueba robustez ante confusión, omisión arbitraria de covariables o soporte deficiente).
+
+## Dominios: 24.000 réplicas adicionales
 
 `node tests/sim_domains.js` compara el IC de Taylor con los gl del diseño y con los gl de PSU contribuyentes menos estratos contribuyentes. Se conserva exactamente la misma varianza. 3.000 réplicas por escenario, semilla 76261207, 12 personas por PSU. Los pesos informativos en el quinto escenario dependen de una covariable binaria; su media ponderada poblacional es conocida (0,75 en vez de 0,50).
 
@@ -25,8 +36,10 @@ Las 8.000 réplicas fueron estimables; error Monte Carlo típico ~0,5 puntos por
 | 6 × 6; 1 | 87,73 | No estimable (gl=0) |
 | 6 × 6; 3, pesos informativos | 93,50 | 95,03 |
 | 6 × 6; 4, heterogeneidad | 94,60 | 95,40 |
+| 6 × 6; 3 PSU en mitad de estratos, ninguna en el resto | 91,03 | 95,17 |
+| 6 × 6; alternando 1 y 3 PSU | 91,30 | 95,70 |
 
-La evidencia apoya estudiar gl conservadores por dominio. No autoriza extrapolar a todos los contrastes o declarar cobertura garantizada. En particular, gl de dominio cero requiere no ofrecer una afirmación inferencial sin una alternativa validada. Falta comparar potencia, diferencias y familias de contrastes, además de dominios que ocupen estratos de forma irregular. No se modifica la regla inferencial existente en este PR; se documenta la limitación y se mantiene la alerta de concentración.
+La evidencia apoya estudiar gl conservadores por dominio. No autoriza extrapolar a todos los contrastes o declarar cobertura garantizada. En particular, gl de dominio cero requiere no ofrecer una afirmación inferencial sin una alternativa validada. La prueba bilateral de la media bajo la nula tiene error tipo I igual a uno menos la cobertura. La potencia para un desplazamiento de 0,3 unidades disminuye, por ejemplo, de 16,83% a 7,80% con 2 de 5 PSU por estrato: menor error tipo I tiene un coste. Falta comparar diferencias entre estimandos y familias de contrastes. No se modifica la regla inferencial existente en este PR; se documenta la limitación y se mantiene la alerta de concentración.
 
 ## Descomposición Oaxaca–Blinder: simulación inicial
 
