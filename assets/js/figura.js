@@ -119,7 +119,7 @@
   function T(x, y, s, o) { o = o || {}; return '<text x="' + x + '" y="' + y + '" font-family="' + (o.d ? FONTD : FONT) + '" font-size="' + (o.s || 16) + '" font-weight="' + (o.w || 500) + '" fill="' + (o.c || DARK) + '"' + (o.ls ? ' letter-spacing="' + o.ls + '"' : '') + (o.a ? ' text-anchor="' + o.a + '"' : '') + (o.op ? ' fill-opacity="' + o.op + '"' : '') + '>' + esc(s) + '</text>'; }
   // Composición editorial: gráfico a todo el ancho, sin comprimir la ficha completa en una imagen.
   function figureSVG(fig) {
-    var W=1600, pad=64, width=W-2*pad, vb=$('svg').getAttribute('viewBox').split(/\s+/).map(Number), ratio=vb[3]/vb[2], gh=Math.round(width*ratio), y=68, s='';
+    var W=1600, pad=64, width=W-2*pad, vb=(fig.viewBox||$('svg').getAttribute('viewBox')).split(/\s+/).map(Number), ratio=vb[3]/vb[2], gh=Math.round(width*ratio), y=68, s='';
     function lines(t,size,weight,color){wrap(t,width,size,weight>=700).forEach(function(l){s+=T(pad,y,l,{s:size,w:weight,c:color});y+=Math.round(size*1.24);});}
     lines('MEDIAESS · '+fig.kicker.toUpperCase(),22,800,RED); y+=12;
     lines(fig.title,44,800,DARK); y+=10;
@@ -130,16 +130,24 @@
     if(fig.results.length){lines('LECTURA DEL RESULTADO',20,800,RED); y+=4; fig.results.slice(0,3).forEach(function(t){lines(t,25,600,DARK);y+=5;});}
     // D5: el aviso de fiabilidad y el universo viajan con la imagen, no solo con la consola.
     if(fig.o.reliab&&fig.o.reliab.state!=='ok'){y+=4;lines('FIABILIDAD: '+fig.o.reliab.label.toUpperCase()+(fig.o.reliab.why.length?' · '+fig.o.reliab.why.join('; '):''),21,700,RED);}
-    var un=universeNotes(); if(un.length) lines('Universo: '+un.join(' '),20,600,DARK);
+    var un=fig.universe||universeNotes(); if(un.length) lines('Universo: '+un.join(' '),20,600,DARK);
     y+=12;
     s+='<line x1="'+pad+'" y1="'+y+'" x2="'+(W-pad)+'" y2="'+y+'" stroke="'+DARK+'" stroke-width="2"/>';y+=32;
-    lines(st.meta.ess?'Fuente: ESS11, ed. 4.2 · DOI 10.21338/ess11e04_2 · CC BY-NC-SA 4.0 · datos adaptados.':'Fuente: '+dataText(),22,600,DARK);
+    lines(fig.sourceLine||(st.meta.ess?'Fuente: ESS11, ed. 4.2 · DOI 10.21338/ess11e04_2 · CC BY-NC-SA 4.0 · datos adaptados.':'Fuente: '+dataText()),22,600,DARK);
     lines('No implica causalidad. Ficha técnica y condiciones de uso: majesus.github.io/mediaESS',21,600,DARK);
     var H=Math.max(900,y+24);
     return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="100%" height="100%" fill="'+CREAM+'"/><rect width="100%" height="12" fill="'+RED+'"/>'+s+'</svg>';
   }
   function slug() { var t = (cur ? cur.kicker : 'analisis').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40); return 'mediaESS_' + t + '_' + new Date().toISOString().slice(0, 10); }
   function download(blob, name) { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+  // La misma composición editorial y el mismo rasterizado para los gráficos avanzados.
+  function exportFigure(fig,format,name,status){
+    var svg=figureSVG(fig);
+    if(format==='svg'){download(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),name+'.svg');status('SVG descargado.');return;}
+    var img=new Image(),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    img.onload=function(){var c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;URL.revokeObjectURL(u);try{c.getContext('2d').drawImage(img,0,0);c.toBlob(function(b){if(b){download(b,name+'.png');status('PNG descargado.');}else status('No se pudo generar PNG; utilice SVG.');},'image/png');}catch(e){status('No se pudo generar PNG; utilice SVG.');}};
+    img.onerror=function(){URL.revokeObjectURL(u);status('No se pudo generar PNG; utilice SVG.');};img.src=u;
+  }
   $('dlrecipe').addEventListener('click', function () {
     if (!cur) return;
     var mi = cur.o.missing || null;
@@ -159,5 +167,5 @@
     function ok() { b.textContent = 'Copiado (' + t.length + ' caracteres)'; setTimeout(function () { b.textContent = 'Copiar texto para X'; }, 2200); }
     if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () {}); else { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (x) {} document.body.removeChild(ta); }
   });
-  window.__essFigura = { svg: function () { return cur ? figureSVG(cur) : ''; }, current: function () { return cur; } };
+  window.__essFigura = { svg: function () { return cur ? figureSVG(cur) : ''; }, current: function () { return cur; }, compose:figureSVG, exportFigure:exportFigure };
 })();

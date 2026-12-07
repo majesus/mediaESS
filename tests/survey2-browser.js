@@ -47,7 +47,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       assert(await page.locator('#sv2-result .sv2-details .rsec').count()>=2,method);
       assert(await page.evaluate(()=>{const e=document.querySelector('#survey2');return e.scrollWidth<=e.clientWidth+1;}),method+' desbordamiento móvil');
       if(method==='equivGap')assert.equal(await page.locator('#sv2-eqmargin').inputValue(),'5');
-      if(method==='countries')assert.equal(await page.locator('.rank-chart svg').count(),3);
+      if(method==='countries')assert.equal(await page.locator('.rank-chart svg').count(),1);
+      assert(await page.locator('#sv2-result .sv2-chart svg').count()>=1,method+' visualización');
+      const svg=await page.locator('#sv2-result .sv2-chart svg').first().evaluate(e=>e.outerHTML);assert(!/="(?:NaN|Infinity|-Infinity)"/.test(svg),method+' coordenadas finitas');
+      const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#sv2-result .sv2-svg').first().click()]);const exported=fs.readFileSync(await download.path(),'utf8');assert(exported.includes('MEDIAESS')&&exported.includes('DOI 10.21338/ess11e04_2')&&exported.includes('Universo:'),method+' ficha editorial');
+      if(method==='equivGap'){const [png]=await Promise.all([page.waitForEvent('download'),page.locator('#sv2-result .sv2-png').first().click()]);assert(fs.readFileSync(await png.path()).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));}
     }
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
     assert.deepEqual(await page.$$eval('#sv2-method option',o=>o.map(x=>x.value)),['groups','countries','gap','adjusted','ordinal','holdout','cluster','claim','distribution','equivGap','decomposition']);
@@ -64,7 +68,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.selectOption('#sv2-y','stflife');
     await page.click('#sv2-run');
     await page.waitForSelector('.rank-chart');
-    assert.equal(await page.locator('.rank-chart svg').count(),3);
+    assert.equal(await page.locator('.rank-chart svg').count(),1);
     assert.match(await page.locator('#sv2-result').innerText(),/Puesto puntual/i);
     assert.match(await page.locator('#sv2-result').innerText(),/Puesto posible conservador/i);
     assert.equal(await page.evaluate(()=>window.__ess.f(null,0)),'—');
