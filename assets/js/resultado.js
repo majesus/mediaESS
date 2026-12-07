@@ -22,13 +22,13 @@
     var m = adjP.length, est = adjP.filter(pValido), sig = est.filter(function (p) { return p < ALPHA; }).length;
     return { metodo: metodo || 'Holm', m: m, estimables: est.length, significativos: sig, noEstimables: m - est.length };
   }
-  /** Error típico a partir de una varianza calculada. {se, estado}: 'ok' (v > TOL_VAR · escala); 'nula' (|v| ≤ TOL_VAR · escala:
+  /** Error típico a partir de una varianza calculada. {se, estado}: 'ok' (v > 0); 'nula' (v = 0 o −TOL_VAR · escala ≤ v < 0:
    * indistinguible de 0 por redondeo, se trunca a 0 y no admite t ni IC); 'negativa' (materialmente negativa) y 'noEst' (no
    * finita): se = NaN. Sin escala, solo v = 0 exacto es 'nula'. */
   function seDesdeVarianza(v, escala) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return { se: NaN, estado: 'noEst' };
     var e = typeof escala === 'number' && Number.isFinite(escala) && escala > 0 ? escala : 0;
-    if (v === 0 || Math.abs(v) <= TOL_VAR * e) return { se: 0, estado: 'nula' };
+    if (v === 0 || (v < 0 && -v <= TOL_VAR * e)) return { se: 0, estado: 'nula' };
     return v > 0 ? { se: Math.sqrt(v), estado: 'ok' } : { se: NaN, estado: 'negativa' };
   }
   /** Estado inferencial de un contraste (P0-1). Entrada: { estimacion, inferior, superior (IC individual), nulo (0 por defecto),
@@ -75,6 +75,14 @@
     if (i.noInference || (!i.noP && i.p !== undefined && !Number.isFinite(i.p))) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
     return why.length ? { state: 'warn', label: 'Interpretar con cautela', why: why } : { state: 'ok', label: 'Estimable', why: [] };
   }
+  // Contrato común mínimo, solo agregados. No reconstruye estadísticas ni infiere un estimando a partir de texto formateado.
+  function resumen(i) {
+    var n=function(v){return Number.isFinite(v)?v:null;}, pairs=i.pares||[], holm=pairs.some(function(p){return p.pHolm!==undefined;}), fam=holm?familia(pairs.map(function(p){return p.pHolm;})):null;
+    var rows=(i.filas||[]).map(function(r){return {etiqueta:r.label===undefined?null:r.label,n:n(r.n),psu:n(r.psu),estimacion:n(r.m),ee:n(r.se),ic:{nivel:.95,tipo:'individual',inferior:n(r.lo),superior:n(r.hi)},noEstimable:!!r.noInference};});
+    return {version:1,metodo:i.metodo||null,base:{nSeleccion:n(i.nSeleccion),nAnalitico:n(i.n),unidad:i.unidad||null},diseno:i.diseno||null,exploratorio:!!i.exploratorio,
+      pruebaGlobal:{p:i.descriptivo||i.exploratorio?null:n(i.p),decision:i.descriptivo?'noTest':i.exploratorio?'noTest':decision(i.p)},fiabilidad:i.fiabilidad||null,estimandos:rows,
+      contrastes:pairs.map(function(r){var d=contraste({estimacion:r.m,inferior:r.lo,superior:r.hi,p:r.p,pAjustado:r.pHolm,ajuste:holm?'Holm':'ninguno',m:pairs.length});return {a:r.a===undefined?null:r.a,b:r.b===undefined?null:r.b,estimacion:n(r.m),ee:n(r.se),gl:n(r.df),ic:{nivel:.95,tipo:holm?'simultaneo Bonferroni':'individual',inferior:n(r.lo),superior:n(r.hi)},p:n(r.p),pAjustado:n(r.pHolm),decision:d.decision,motivo:d.motivo};}),familia:fam};
+  }
   return { ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, TOL_VAR: TOL_VAR, pValido: pValido, alfaValido: alfaValido, decision: decision, elige: elige, familia: familia,
-    seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad };
+    seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad, resumen:resumen };
 });

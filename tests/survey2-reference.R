@@ -40,6 +40,17 @@ byg <- svyby(~y,~c+g,des,svymean,covmat=TRUE)
 eqgap <- svycontrast(byg,ifelse(byg$g=="A",.5,-.5))
 near(as.numeric(coef(eqgap)),j$g$equal$m)
 near(as.numeric(SE(eqgap)),j$g$equal$se)
+rawgap <- svyby(~y,~g,des,svymean,covmat=TRUE)
+rawcontrast <- svycontrast(rawgap,ifelse(rawgap$g=="A",1,-1))
+near(as.numeric(coef(rawcontrast)),j$g$raw$m)
+near(as.numeric(SE(rawcontrast)),j$g$raw$se)
+for (row in j$g$rows) {
+  cg <- svycontrast(byg,ifelse(byg$c==row$label,ifelse(byg$g=="A",1,-1),0))
+  near(as.numeric(coef(cg)),row$m)
+  near(as.numeric(SE(cg)),row$se)
+  q <- qt(.975,degf(des)); near(as.numeric(coef(cg)-q*SE(cg)),row$lo); near(as.numeric(coef(cg)+q*SE(cg)),row$hi)
+  near(2*pt(-abs(as.numeric(coef(cg)/SE(cg))),degf(des)),row$p)
+}
 adj <- svyglm(y~g*x+factor(c),des)
 newA <- d;newA$g <- factor(rep("A",nrow(d)),levels=c("A","B"));newB <- d;newB$g <- factor(rep("B",nrow(d)),levels=c("A","B"))
 Xa <- model.matrix(delete.response(terms(adj)),newA)
@@ -58,3 +69,34 @@ ord <- svyolr(yo~xz,ds)
 near(as.numeric(coef(ord,intercepts=FALSE)),j$ordinal$m,1e-4)
 near(sqrt(vcov(ord)[1,1]),j$ordinal$se,1e-3)
 cat("Referencia R survey: coincidencia en correlación, Rao-Scott, Wald, medias y brechas.\n")
+des <- update(des, inferior=as.numeric(x==0), central=as.numeric(x==1), superior=as.numeric(x==2))
+ps <- numeric(3)
+for (i in seq_along(ps)) {
+  k <- c("inferior","central","superior")[i]; b <- svyby(reformulate(k),~g,des,svymean,covmat=TRUE)
+  e <- svycontrast(b,c(1,-1)); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); q <- qt(1-.05/6,degf(des)); p <- 2*pt(-abs(est/se),degf(des)); ps[i] <- p
+  for (j0 in 1:2) { near(coef(b)[j0],j$dist$rows[[j0]]$parts[[i]]$m); near(SE(b)[j0],j$dist$rows[[j0]]$parts[[i]]$se) }
+  row <- j$dist$pairs[[i]]; near(est,row$m); near(se,row$se); near(est-q*se,row$lo); near(est+q*se,row$hi); near(p,row$p)
+}
+for (i in 1:3) near(p.adjust(ps,"holm")[i],j$dist$pairs[[i]]$pHolm)
+des <- update(des, indicator=as.numeric(x==0))
+for (type in c("eq","ep")) {
+  z <- if(type=="eq") "y" else "indicator"; b <- svyby(reformulate(z),~g,des,svymean,covmat=TRUE); e <- svycontrast(b,c(1,-1)); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); df0 <- degf(des); o <- j[[type]]; delta <- o$margin
+  near(est,o$estimate$m); near(se,o$estimate$se); near(df0,o$df); near(est-qt(.95,df0)*se,o$lo); near(est+qt(.95,df0)*se,o$hi)
+  pl <- pt((est+delta)/se,df0,lower.tail=FALSE); pu <- pt((est-delta)/se,df0); near(pl,o$pL); near(pu,o$pU); near(max(pl,pu),o$pTOST)
+}
+# Oaxaca–Blinder: cálculo independiente sin tipificar x (invarianza de la descomposición agregada).
+fa <- svyglm(y~x, subset(des,g=="A")); fb <- svyglm(y~x, subset(des,g=="B")); fp <- svyglm(y~x+I(g=="A"), des)
+ma <- coef(svymean(~y+x,subset(des,g=="A"))); mb <- coef(svymean(~y+x,subset(des,g=="B")))
+delta <- unname(ma["y"]-mb["y"]); C <- unname((ma["x"]-mb["x"])*coef(fp)["x"]); R <- delta-C
+for (i in 1:3) near(c(delta,C,R)[i],j$ob$components[[i]]$m)
+X <- model.matrix(fp); w <- weights(des); bread <- solve(crossprod(X,w*X)); A <- d$g=="A"; W <- ifelse(A,sum(w[A]),sum(w[!A])); sg <- ifelse(A,1,-1)
+IFd <- sg*(d$y-ifelse(A,ma["y"],mb["y"]))/W
+IFx <- sg*(d$x-ifelse(A,ma["x"],mb["x"]))/W
+IFb <- (X%*%bread)[,2]*residuals(fp,type="response")
+IFc <- coef(fp)["x"]*IFx+(ma["x"]-mb["x"])*IFb
+dd <- update(des, iD=IFd, iC=IFc, iR=IFd-IFc)
+VV <- vcov(svytotal(~iD+iC+iR,dd))
+for (i in 1:3) for (k in 1:3) near(VV[i,k],j$ob$V[[i]][[k]])
+df0 <- min(degf(subset(des,g=="A"))-length(coef(fa))+1,degf(subset(des,g=="B"))-length(coef(fb))+1,degf(des)-length(coef(fp))+1)
+near(df0,j$ob$df)
+for (i in 1:3) {se <- sqrt(VV[i,i]); est <- c(delta,C,R)[i]; q <- qt(.975,df0); near(se,j$ob$components[[i]]$se); near(est-q*se,j$ob$components[[i]]$lo); near(est+q*se,j$ob$components[[i]]$hi)}

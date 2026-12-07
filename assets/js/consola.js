@@ -608,6 +608,11 @@
   function dsgDone(o, D, classicNote) {
     o.dsg = D.r; o.exploratory = false; o.pLabel = 'Valor p (diseño)';
     o.designNote = dsgNote(D.r, classicNote);
+    var rows = D.r.rows || D.r.cells || [], small = rows.filter(function (e) { return e.thin || (Number.isFinite(e.n) && e.n < window.Resultado.MIN_N); });
+    if (small.length) o.thin = small.map(function (e) { return String(e.label !== undefined ? e.label : [e.a, e.b].filter(function (x) { return x !== undefined; }).join(' / ')) + ' (n = ' + e.n + (Number.isFinite(e.psu) ? ', PSU = ' + e.psu : '') + ')'; });
+    o.noInfDomains = rows.filter(function (e) { return e.noInference; }).length;
+    var B = st.ds.byK, totalPSU = new Set(B.psu.v.map(function (p, i) { return JSON.stringify([B.cntry.v[i], B.stratum.v[i], p]); })).size;
+    o.domainAvisos = rows.filter(function (e) { return Number.isFinite(e.psu) && e.psu <= totalPSU / 2; }).map(function (e) { return '«' + (e.label !== undefined ? e.label : [e.a,e.b].join(' / ')) + '»: ' + e.psu + ' de ' + totalPSU + ' PSU con respuestas válidas; la concentración puede reducir la cobertura de los IC nominales. Alerta descriptiva (≤ mitad de las PSU), no prueba de cobertura.'; });
   }
   function dsgFinish(o, D, code, rcode) {
     if (D && D.ok) { o.code = head() + rcode + '\n\n# --- Contraste clásico, sin diseño (solo orientativo) ---\n' + code.replace(head(), ''); return o; }
@@ -1386,7 +1391,9 @@
       if (c.type === 'num' && c.measure === 'ordinal') ord.push(c.l);
       if (c.universe) uni.push({ nombre: c.l, universo: c.universe.replace(/\s*\(.*$/, '') });
     });
-    return window.Resultado.fiabilidad({ thin: o.thin, n: o.n, exploratory: o.exploratory, noInference: o.noInference, noP: o.noP, p: o.p, ordinales: ord, universos: uni, avisos: o.margenesAvisos });
+    var m = o.margenes, noInf = o.noInfDomains || 0, avisos = (o.margenesAvisos || []).concat(o.domainAvisos || []);
+    if (m && m.estado === 'ok' && m.fiabilidad) noInf += (m.fiabilidad.margenesNoEstimables || 0) + (m.fiabilidad.contrastesNoEstimables || 0);
+    return window.Resultado.fiabilidad({ thin: o.thin, n: o.n, exploratory: o.exploratory, noInference: o.noInference, noInf: noInf, noP: o.noP, p: o.p, ordinales: ord, universos: uni, avisos: avisos });
   }
   function descriptivePost(o) {
     var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];
@@ -1502,6 +1509,8 @@
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
     // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
     o.reliab = reliability(o); o.missing = missingInfo();
+    // Los valores agregados provienen del resultado ya calculado; no se recalculan a partir del titular o del gráfico.
+    o.resultadoComun = window.Resultado.resumen({metodo:o.test,n:o.n,nSeleccion:st.ds.n,unidad:st.mode==='clu'&&st.sel.unit==='cty'?'países':'filas',p:o.p,descriptivo:!!o.noP,exploratorio:o.exploratory,fiabilidad:o.reliab,diseno:(o.dsg||st.mode==='cty'||o.editorialInference.design)?{peso:'anweight',estrato:'stratum',psu:'psu',gl:o.dsg&&o.dsg.df||o.margenes&&o.margenes.base&&o.margenes.base.diseno.gl||null,metodo:'Taylor',solitarias:'fail'}:null,filas:o.dsg&&o.dsg.rows,pares:o.dsg&&o.dsg.pairs});
     o.bigIdx = bigIdx(o); o.leadKey = st.mode !== 'reg' && o.three.some(function (q) { return q[0] === 'Tamaño'; }) ? 'Tamaño' : null;
     $('test').textContent = o.test; $('why').textContent = o.why;
     var cells = complementCells(o);

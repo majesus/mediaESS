@@ -96,9 +96,9 @@
     const ok=cells.filter(q=>q.dom.filter(Boolean).length>=2);
     if(ok.length){
       const r=M.means(d,ok.map(()=>c.y),ok.map(q=>q.dom));
-      ok.forEach((q,j)=>{const e=M.estimate(r.m[j],Math.sqrt(r.V[j][j]),d.df);q.n=r.n[j];q.m=e.m;q.lo=e.lo;q.hi=e.hi;});
+      ok.forEach((q,j)=>{const e=M.estimate(r.m[j],Math.sqrt(r.V[j][j]),d.df);q.n=r.n[j];q.psu=r.psu[j];q.thin=r.thin[j];q.m=e.m;q.lo=e.lo;q.hi=e.hi;});
     }
-    out.cells=cells.map(q=>({a:q.a,b:q.b,n:q.n||0,m:q.m,lo:q.lo,hi:q.hi}));
+    out.cells=cells.map(q=>({a:q.a,b:q.b,n:q.n??q.dom.filter(Boolean).length,psu:q.psu,thin:q.thin,m:q.m,lo:q.lo,hi:q.hi}));
     return out;
   }
 

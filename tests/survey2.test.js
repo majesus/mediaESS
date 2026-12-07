@@ -9,13 +9,19 @@ for(let c=0;c<2;c++)for(let h=0;h<3;h++)for(let p=0;p<8;p++)for(let i=0;i<4;i++)
 }
 const v=k=>rows.map(r=>r[k]), d=M.design(v('w'),v('h'),v('p'),v('c'));
 assert.equal(d.df,42);
-const cor=M.correlation(d,v('x'),v('y')), cross=M.cross(d,v('x'),v('g')), gr=M.groups(d,v('y'),v('x')), c=M.countries(d,v('y')), g=M.standardizedGap(d,v('y'),v('g'),'A','B');
+const cor=M.correlation(d,v('x'),v('y')), cross=M.cross(d,v('x'),v('g')), gr=M.groups(d,v('y'),v('x')), c=M.countries(d,v('y')), g=M.standardizedGap(d,v('y'),v('g'),'A','B'), dist=M.distribution(d,v('x'),v('g'),'A','B',0,2,[0,1,2]);
 assert(cor.m>0&&cor.lo<cor.m&&cor.hi>cor.m);
 assert(cross.p>=0&&cross.p<=1&&cross.cells.length===6);
 assert.equal(gr.pairs.length,3); assert(gr.pairs.every(p=>p.pHolm>=p.p));
 near(c.equal.m,c.rows.reduce((s,r)=>s+r.m,0)/2);
 near(g.equal.m,g.rows.reduce((s,r)=>s+r.m,0)/2);
 assert(c.rows.every(r=>r.best>=1&&r.worst<=2&&r.best<=r.worst));
+assert(c.rows.every(r=>r.best<=r.rank&&r.rank<=r.worst));
+const ties=M.countries(d,rows.map(()=>0));
+assert(ties.rows.every(r=>r.rank===1&&r.tied&&r.best===1&&r.worst===2));
+assert.equal(ties.ranking.nonEstimablePairs,1);
+const single=M.countries(M.design(v('w'),v('h'),v('p'),rows.map(()=> 'C')),v('y'));
+assert.equal(single.ranking.k,1);assert.equal(single.ranking.pairs,0);
 assert.deepEqual(M.holm([.01,.04,.03]),[.03,.06,.06]);
 const d2=M.design(v('w').map(w=>10*w),v('h'),v('p'),v('c'));
 near(M.cross(d2,v('x'),v('g')).F,cross.F);near(M.correlation(d2,v('x'),v('y')).se,cor.se);
@@ -23,11 +29,23 @@ assert.throws(()=>M.design([1,1],[1,1],[1,1],['A','A']),/única PSU/);
 assert.throws(()=>M.cross(d,v('g'),v('g')),/celdas/);
 assert(M.claim({m:0,se:.1,df:40,lo:-.2,hi:.2},0,.3,'equiv').verdict.includes('respaldada'));
 assert(M.claim({m:0,se:.1,df:40,lo:-.2,hi:.2},0,.05,'equiv').verdict.includes('no demostrada'));
+{const yy=rows.map((r,i)=>r.g==='A'?5:(i%4===1?0:10)),e=M.distribution(d,yy,v('g'),'A','B',0,10,[0,5,10]);
+ near(e.rows[0].parts[1].m,1);near(e.rows[1].parts[1].m,0);assert(e.rows.every(r=>Math.abs(r.distribution.reduce((s,v)=>s+v.prop,0)-1)<1e-12));
+ assert(e.pairs.every(p=>p.noInference));assert.throws(()=>M.distribution(d,yy,v('g'),'A','B',10,0,[0,5,10]));}
+{const e=M.distribution(d,v('x'),v('g'),'A','B',0,2,[0,1,2]),rev=M.distribution(d,v('x'),v('g'),'B','A',0,2,[0,1,2]);e.pairs.forEach((p,i)=>{near(p.m,-rev.pairs[i].m);if(!p.noInference){near(p.se,rev.pairs[i].se);near(p.pHolm,rev.pairs[i].pHolm);}});}
+assert.equal(M.claim({m:0,se:0,df:40},0,.3,'equiv').noInference,true);
+const exact=S.qt(.95,40)*.1;assert.equal(M.claim({m:0,se:.1,df:40},0,exact,'equiv').verdict,'Equivalencia no demostrada');
+const eq=M.gapEquivalence(d,v('y'),v('g'),'A','B',.8),er=M.gapEquivalence(d,v('y'),v('g'),'B','A',.8);near(eq.estimate.m,-er.estimate.m);near(eq.pTOST,er.pTOST);near(eq.pL,er.pU);assert(eq.pTOST>=0&&eq.pTOST<=1);
+const ep=M.gapEquivalence(d,v('x').map(x=>Number(x===0)),v('g'),'A','B',.1,true);assert(ep.proportion);assert.equal(M.gapEquivalence(d,rows.map(()=>1),v('g'),'A','B',.1,true).noInference,true);
 const tr=M.trend(v('w').concat(v('w')),v('h').concat(v('h')),v('p').concat(v('p')),v('c').concat(v('c')),rows.map(()=>10).concat(rows.map(()=>11)),v('y').concat(v('y').map(x=>x+1)));
 assert.equal(tr.df,84);assert.equal(tr.pairs.length,2);tr.pairs.forEach(e=>near(e.m,1));
 const adj=M.adjustedMeans(v('w'),v('h'),v('p'),v('c'),v('y'),v('g'),'A','B',v('x'));
 near(adj.gap.m,adj.A.m-adj.B.m);
 assert(adj.gap.se>0&&adj.n===rows.length);
+const ob=M.decomposition(d,v('y'),v('g'),'A','B',[{name:'x',v:v('x')}]);
+near(ob.components[0].m,ob.components[1].m+ob.components[2].m);near(ob.V[0][0],ob.V[1][1]+ob.V[2][2]+2*ob.V[1][2]);
+const rev=M.decomposition(d,v('y'),v('g'),'B','A',[{name:'x',v:v('x')}]);ob.components.forEach((e,i)=>{near(e.m,-rev.components[i].m);near(e.se,rev.components[i].se);});
+assert.throws(()=>M.decomposition(d,v('y'),v('g'),'A','B',[{name:'duplicado',v:v('g'),categorical:true}]));
 const pred=M.holdout(d,v('y'),v('x'));assert(pred.rmse<pred.baselineRMSE&&pred.test>30);
 const cluster=M.clusterStability(d,v('x'),v('y'),3);assert(cluster.replicates===12&&cluster.median<=1&&cluster.median>=-1);
 // Verify real ESS using a small independent fixture in addition to deterministic synthetic cases.
@@ -43,6 +61,6 @@ assert(ordinal.n>1000&&ordinal.se>0&&ordinal.diagnostic.p>=0&&ordinal.diagnostic
 if(process.argv[2]==='--dump') {
   const text=['c,h,p,x,g,y,w',...rows.map(r=>[r.c,r.h,r.p,r.x,r.g,r.y,r.w].join(','))].join('\n');
   fs.writeFileSync(process.argv[3],text);
-  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal}));
+  fs.writeFileSync(process.argv[4],JSON.stringify({cor,cross,gr,c,g,adj,ordinal,dist,eq,ep,ob}));
 }
 console.log('Inferencia avanzada: comprobaciones superadas');

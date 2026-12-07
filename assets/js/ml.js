@@ -385,6 +385,9 @@
       }
       G.push(gi);
     }
+    // Si todas las predicciones son idénticas, la media es exactamente ese valor:
+    // evita una varianza de composición artificial por redondeo de la suma ponderada.
+    for (k = 0; k < K; k++) if (G.every(function (r) { return r[k] === G[0][k]; })) m[k] = G[0][k];
     // influencia de β (sándwich de glm): IFβ_i = A⁻¹ u_i; su varianza de diseño es V
     var Zb = [], Zf = [], zsqF = new Array(K).fill(0);
     if (o.diag) {

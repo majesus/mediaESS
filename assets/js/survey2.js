@@ -113,14 +113,15 @@
     const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;
     const dfs=labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
     const rows=labels.map((label,i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),r.m[i],dfs[i]),label,n:r.n[i],psu:r.psu[i],thin:r.thin[i],best:1,worst:k}));
-    const m=k*(k-1)/2;
+    const m=k*(k-1)/2;let nonEstimablePairs=0;
     for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
       let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=safe(()=>contrast({...r,df:Math.min(dfs[i],dfs[j])},a,.05/m),0,0);
-      if(e.noInference)continue;
+      if(e.noInference){nonEstimablePairs++;continue;}
       if(e.lo>0){rows[i].worst--;rows[j].best++;}else if(e.hi<0){rows[j].worst--;rows[i].best++;}
     }
     const pop=means(d,[y]);
-    return {rows:rows.sort((a,b)=>b.m-a.m),equal:safe(()=>contrast(r,Array(k).fill(1/k)),sum(r.m)/k,d.df),population:safe(()=>contrast(pop,[1]),pop.m[0],d.df),n:sum(r.n),df:d.df};
+    rows.forEach(e=>{e.rank=1+rows.filter(v=>v.m>e.m).length;e.tied=rows.some(v=>v!==e&&v.m===e.m);});
+    return {rows:rows.sort((a,b)=>b.m-a.m),ranking:{k,pairs:m,nonEstimablePairs,level:.95,method:'Bonferroni',orientation:'descending',ties:'competition'},equal:safe(()=>contrast(r,Array(k).fill(1/k)),sum(r.m)/k,d.df),population:safe(()=>contrast(pop,[1]),pop.m[0],d.df),n:sum(r.n),df:d.df};
   }
   function standardizedGap(d,y,g,a,b){
     if(a===b||!valid(a)||!valid(b))fail('Seleccione dos grupos distintos.');
@@ -149,6 +150,33 @@
     const r={m:fit.coef.map(q=>q.b),V:fit.V,df:fit.df},u=average(a),v=average(b);
     const A=contrast(r,u),B=contrast(r,v),gap=contrast(r,u.map((q,j)=>q-v[j]));
     return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,conditionalReference:true};
+  }
+  // Oaxaca–Blinder agregado; referencia WLS conjunta con indicador de grupo.
+  // D = media(A) − media(B) por las ecuaciones normales con intercepto.
+  // C = (xA − xB)' beta*, R = D − C. La influencia conjunta conserva la covarianza.
+  function decomposition(d,y,g,a,b,covariates){
+    if(!valid(a)||!valid(b)||a===b||!Array.isArray(covariates)||!covariates.length||covariates.length>3)fail('Seleccione dos grupos distintos y entre una y tres covariables.');
+    const ix=y.map((v,i)=>num(v)&&(g[i]===a||g[i]===b)&&covariates.every(c=>c.categorical?valid(c.v[i]):num(c.v[i]))?i:-1).filter(i=>i>=0),groups=[a,b], ii=groups.map(k=>ix.filter(i=>g[i]===k));
+    if(ii.some(r=>r.length<MIN_N))fail('Cada grupo necesita al menos 30 casos completos.');
+    const warnings=[], W=ii.map(r=>sum(r.map(i=>d.w[i]))), columns=[];
+    covariates.forEach(c=>{
+      if(c.categorical){const lev=[...new Set(ix.map(i=>c.v[i]))].sort();if(lev.length<2||lev.length>12||lev.some(k=>ii.some(r=>!r.some(i=>c.v[i]===k))))fail('Categorías sin soporte común o demasiado numerosas: '+c.name);if(lev.some(k=>ii.some(r=>r.filter(i=>c.v[i]===k).length<MIN_N)))warnings.push('Categorías con base pequeña para '+c.name+' (menos de 30 casos).');lev.slice(1).forEach(k=>columns.push({name:c.name+'='+k,value:i=>Number(c.v[i]===k)}));}
+      else {const vals=ii.map(r=>r.map(i=>c.v[i])),mins=vals.map(v=>v.reduce((m,x)=>Math.min(m,x),Infinity)),maxs=vals.map(v=>v.reduce((m,x)=>Math.max(m,x),-Infinity));if(Math.min(...maxs)<=Math.max(...mins))fail('Sin intervalo de soporte común: '+c.name);if(mins[0]!==mins[1]||maxs[0]!==maxs[1])warnings.push('Rangos distintos para '+c.name+'; posible extrapolación.');const mu=sum(ix.map(i=>d.w[i]*c.v[i]))/(W[0]+W[1]),sd=Math.sqrt(sum(ix.map(i=>d.w[i]*(c.v[i]-mu)**2))/(W[0]+W[1]));if(!(sd>0))fail('Covariable constante: '+c.name);columns.push({name:c.name,center:mu,scale:sd,value:i=>(c.v[i]-mu)/sd});}
+    });
+    const k=columns.length+1;if(k>16)fail('Demasiados parámetros para la primera versión.');
+    const X=i=>[1,...columns.map(c=>c.value(i))],Xp=i=>[...X(i),Number(g[i]===a)], dot=(u,v)=>sum(u.map((x,j)=>x*v[j]));
+    const h=Array(d.n),p=Array(d.n);for(const [key,units] of d.groups)for(const [id,rows] of units)rows.forEach(i=>{h[i]=key;p[i]=id;});
+    const fit=(r,fn)=>{if(r.length<=fn(r[0]).length)fail('Base insuficiente para el ajuste.');const f=ML.glm(r.map(i=>y[i]),r.map(fn),{family:'gaussian',w:r.map(i=>d.w[i]),strata:r.map(i=>h[i]),psu:r.map(i=>p[i]),fullStrata:h,fullPsu:p});if(f.error||!f.converged)fail(f.error||'Ajuste no convergente.');return f;};
+    const fa=fit(ii[0],X),fb=fit(ii[1],X),fp=fit(ix,Xp),beta=fp.coef.map(q=>q.b),bs=beta.slice(0,k),
+      xm=ii.map((r,j)=>X(r[0]).map((_,k0)=>sum(r.map(i=>d.w[i]*X(i)[k0]))/W[j])), ym=ii.map((r,j)=>sum(r.map(i=>d.w[i]*y[i]))/W[j]),diff=xm[0].map((v,j)=>v-xm[1][j]);
+    const D=ym[0]-ym[1],C=dot(diff,bs),R=D-C;
+    if(Math.abs(D-(dot(xm[0],fa.coef.map(q=>q.b))-dot(xm[1],fb.coef.map(q=>q.b))))>1e-8*Math.max(1,Math.abs(D),Math.abs(ym[0]),Math.abs(ym[1])))fail('No se cumple la identidad de la brecha ponderada.');
+    const z=Array.from({length:d.n},()=>[0,0,0]);
+    ix.forEach(i=>{const j=g[i]===a?0:1,sign=j===0?1:-1,x=X(i),xp=Xp(i),w=d.w[i],dIF=sign*w*(y[i]-ym[j])/W[j],xIF=x.map((v,l)=>sign*w*(v-xm[j][l])/W[j]),res=w*(y[i]-dot(xp,beta)),bIF=fp.Ainv.slice(0,k).map(row=>dot(row,xp)*res),cIF=dot(bs,xIF)+dot(diff,bIF);z[i]=[dIF,cIF,dIF-cIF];});
+    const V=covariance(d,z),df=Math.min(fa.df,fb.df,fp.df),names=['total','caracteristicas','residual'];
+    const components=[D,C,R].map((m,i)=>({...safe(()=>estimate(m,Math.sqrt(V[i][i]),df),m,df),component:names[i]}));
+    const rows=ii.map((r,j)=>{const psu=new Set(r.map(i=>JSON.stringify([h[i],p[i]]))).size;return {label:groups[j],n:r.length,nSelected:g.filter(v=>v===groups[j]).length,psu,thin:psu<MIN_PSU,mean:ym[j]};});
+    return {components,V,rows,df,n:ix.length,warnings,reference:'modelo conjunto con indicador de grupo (A), excluido del vector común',columns:columns.map(({name,center,scale})=>({name,center,scale})),orientation:'A − B',model:'lineal, casos completos',variance:'Taylor conjunta de D, C y D−C; gl mínimos residuales de los tres ajustes'};
   }
   // Weighted proportional odds with a single explicitly numeric predictor.
   // Scores are linearized across the original PSU/strata, including zero scores for out-of-domain rows.
@@ -246,13 +274,39 @@
   }
   function claim(e,threshold,margin,direction){
     if(!num(threshold)||!num(margin)||margin<0)fail('Introduzca umbral y margen válidos.');
+    if(direction==='equiv'&&!(margin>0))fail('La equivalencia exige un margen positivo fijado por adelantado.');
+    if(!num(e.m)||!num(e.se)||!(e.se>0)||!num(e.df)||e.df<1)return {verdict:'No estimable',lo:null,hi:null,level:direction==='equiv'?90:95,pTOST:null,noInference:true};
     const q=S.qt(.95,e.df),l=e.m-q*e.se,u=e.m+q*e.se;
     if(direction==='equiv'){
-      if(!(margin>0))fail('La equivalencia exige un margen positivo fijado por adelantado.');
-      return {verdict:l>threshold-margin&&u<threshold+margin?'Equivalencia respaldada (TOST)':'Equivalencia no demostrada',lo:l,hi:u,level:90};
+      const tL=(e.m-threshold+margin)/e.se,tU=(e.m-threshold-margin)/e.se,upper=t=>t>=0?S.pT2(t,e.df)/2:1-S.pT2(t,e.df)/2,pL=upper(tL),pU=upper(-tU),pTOST=Math.max(pL,pU);
+      return {verdict:pTOST<.05&&l>threshold-margin&&u<threshold+margin?'Equivalencia respaldada (TOST)':'Equivalencia no demostrada',lo:l,hi:u,level:90,pL,pU,pTOST};
     }
     let lo=e.lo,hi=e.hi,edge=threshold+(direction==='gt'?margin:-margin);
     return {verdict:direction==='gt'?(lo>edge?'Respaldada':hi<edge?'Contradicha':'No concluyente'):(hi<edge?'Respaldada':lo>edge?'Contradicha':'No concluyente'),lo,hi,level:95};
+  }
+  // Distribución ordinal/discreta en dos dominios; cortes sustantivos explícitos, no índice de polarización.
+  function distribution(d,y,g,a,b,low,high,levels){
+    if(!valid(a)||!valid(b)||a===b||!num(low)||!num(high)||low>=high)fail('Seleccione dos grupos y cortes inferior y superior distintos, fijados antes de mirar los resultados.');
+    if(!Array.isArray(levels)||levels.length<2||levels.length>21||levels.some(v=>!num(v))||!levels.includes(low)||!levels.includes(high)||new Set(levels).size!==levels.length||y.some(v=>num(v)&&!levels.includes(v)))fail('Se requiere una escala discreta con cortes en categorías de respuesta.');
+    levels=levels.slice().sort((x,z)=>x-z);
+    const groups=[a,b],bands=[v=>v<=low,v=>v>low&&v<high,v=>v>=high],names=['inferior','central','superior'];
+    const dom=groups.flatMap(k=>bands.map(()=>g.map(v=>v===k))), values=groups.flatMap(()=>bands.map(fn=>y.map(v=>num(v)?Number(fn(v)):null))), r=means(d,values,dom);
+    const rows=groups.map((label,j)=>{
+      const ix=g.map((v,i)=>v===label?i:-1).filter(i=>i>=0),ok=ix.filter(i=>num(y[i])),W=sum(ix.map(i=>d.w[i])),Wv=sum(ok.map(i=>d.w[i]));
+      const masses=new Map(levels.map(v=>[v,0])),ns=new Map(levels.map(v=>[v,0]));ok.forEach(i=>{masses.set(y[i],masses.get(y[i])+d.w[i]);ns.set(y[i],ns.get(y[i])+1);});
+      const parts=names.map((band,k)=>{const i=3*j+k,m=r.m[i],se=Math.sqrt(r.V[i][i]);if(!(m>0&&m<1&&se>0))return {band,m,se:null,lo:null,hi:null,noInference:true};const q=S.qt(.975,d.df),l=Math.log(m/(1-m)),s=q*se/(m*(1-m)),inv=x=>1/(1+Math.exp(-x));return {band,m,se,lo:inv(l-s),hi:inv(l+s)};});
+      return {label,n:ok.length,nSelected:ix.length,coverage:Wv/W,psu:r.psu[3*j],thin:r.thin[3*j],distribution:levels.map(v=>({value:v,n:ns.get(v),prop:masses.get(v)/Wv})),parts};
+    });
+    const pairs=names.map((band,k)=>{const L=Array(6).fill(0);L[k]=1;L[k+3]=-1;let e=rows.some(row=>row.parts[k].noInference)?{m:r.m[k]-r.m[k+3],se:NaN,lo:NaN,hi:NaN,p:NaN,noInference:true}:safe(()=>contrast(r,L,.05/3),r.m[k]-r.m[k+3],d.df);return {...e,band,a,b};});
+    holmFinite(pairs);return {rows,pairs,low,high,levels,n:sum(rows.map(r=>r.n)),df:d.df,orientation:'A − B',family:'tres bandas; Holm / IC simultáneos de Bonferroni'};
+  }
+  function gapEquivalence(d,y,g,a,b,margin,proportion=false,countryComparison=false){
+    if(!valid(a)||!valid(b)||a===b||!num(margin)||margin<=0||proportion&&margin>=1)fail('Seleccione dos grupos distintos y un margen sustantivo positivo (menor de 100 pp para proporciones).');
+    if(proportion&&y.some(v=>num(v)&&v!==0&&v!==1))fail('La proporción exige una variable indicadora 0/1.');
+    const r=means(d,[y,y],[g.map(v=>v===a),g.map(v=>v===b)]);
+    if(countryComparison){const df=k=>sum([...d.groups.entries()].filter(([id])=>JSON.parse(id)[0]===k).map(([,v])=>v.size-1));r.df=Math.min(df(a),df(b));}
+    const e=proportion&&r.m.some(v=>v<=0||v>=1)?{m:r.m[0]-r.m[1],se:NaN,lo:NaN,hi:NaN,p:NaN,df:r.df,noInference:true}:safe(()=>contrast(r,[1,-1]),r.m[0]-r.m[1],r.df);
+    return {...claim(e,0,margin,'equiv'),estimate:e,margin,threshold:0,direction:'equiv',proportion,orientation:'A − B',rows:[a,b].map((label,i)=>({label,m:r.m[i],n:r.n[i],psu:r.psu[i],thin:r.thin[i]})),n:sum(r.n),df:r.df};
   }
   function trend(w,h,p,c,round,y){
     if(round.some(r=>!valid(r)||!Number.isInteger(Number(r))))fail('Ronda ausente o inválida.');
@@ -278,5 +332,5 @@
     holmFinite(pairs);
     return {rows,pairs,rounds,common,excluded:countries.filter(c=>!common.includes(c)),n:sum(r.n),df:d.df};
   }
-  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,ordinal,holdout,clusterStability,claim,trend};
+  return {MIN_N,MIN_PSU,design,covariance,means,estimate,contrast,correlation,holm,groups,cross,countries,standardizedGap,adjustedMeans,decomposition,ordinal,holdout,clusterStability,claim,distribution,gapEquivalence,trend};
 });
