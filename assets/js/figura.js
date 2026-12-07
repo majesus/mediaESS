@@ -78,6 +78,7 @@
     return rows.map(function (r) { return [r[0], plain(r[1])]; });
   }
   function resultsFor(o) {
+    if (o.sensitivity && o.sensitivity.blocked) return [o.sensitivity.notice];
     var k = o.key && o.key.length ? o.key.slice() : [o.verdict].concat((o.three || []).map(function (q) { return q[0] + ': ' + q[1]; }));
     var t = A.editorialTitle ? A.editorialTitle(o) : '';
     if (t) k[0] = t; // el titular redactado sustituye al veredicto formal, que ya figura en el contraste aplicado
@@ -85,7 +86,8 @@
   }
   function tweetFor(o, fig) {
     var head = fig.results[0] || plain(o.verdict), body = fig.results[1] || '';
-    var sc = st.meta.ess ? countryNames() : '', tail = (o.reliab && o.reliab.state !== 'ok' ? ' ' + o.reliab.label + '.' : '') + ' Datos: ESS11, residentes 15+' + (sc && sc.length <= 40 ? ' (' + sc + ')' : '') + ', n = ' + f(o.n, 0) + '. majesus.github.io/mediaESS';
+    var sc = st.meta.ess ? countryNames() : '', tail = (o.reliab && o.reliab.state !== 'ok' ? ' ' + o.reliab.label + '.' : '') + (st.meta.ess ? ' Datos: ESS11, residentes 15+' + (sc && sc.length <= 40 ? ' (' + sc + ')' : '') : ' Datos: archivo importado; población no verificada') + ', n = ' + f(o.n, 0) + '. majesus.github.io/mediaESS';
+    if(o.sensitivity&&o.sensitivity.blocked)head='Resultado no concluyente bajo la sensibilidad conservadora.';
     var t = trunc(head, 120) + ' ' + trunc(body, 280 - tail.length - 124 > 40 ? 280 - tail.length - 124 : 40) + tail;
     return t.length > 280 ? trunc(t.slice(0, 250), 250) + tail.slice(0, 30) : t;
   }
@@ -141,7 +143,7 @@
   $('dlrecipe').addEventListener('click', function () {
     if (!cur) return;
     var mi = cur.o.missing || null;
-    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, reliability: cur.o.reliab || null, predictiveMargins: cur.o.margenes || null, universe: universeNotes(), missingByReason: mi ? { scope: mi.scope, variables: mi.data } : null, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
+    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, commonResult: cur.o.resultadoComun || null, reliability: cur.o.reliab || null, predictiveMargins: cur.o.margenes || null, universe: universeNotes(), missingByReason: mi ? { scope: mi.scope, variables: mi.data } : null, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
     download(new Blob([JSON.stringify(payload,null,2)], {type:'application/json'}), slug() + '-ficha.json');
   });
   function say(t) { var h = $('fxhint'); h.textContent = t; setTimeout(function () { h.textContent = 'Imagen editorial con gráfico, ámbito y fuente. Consulte la ficha técnica completa antes de publicar.'; }, 3500); }

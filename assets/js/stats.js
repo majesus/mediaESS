@@ -386,6 +386,8 @@
   }
   // Conglomerados con al menos una observación válida en el dominio (≠ conglomerados del diseño, que definen los gl).
   function psuValid(idx, h, c) { var s = {}; idx.forEach(function (i) { s[h[i] + '\u0001' + c[i]] = 1; }); return Object.keys(s).length; }
+  function supportDf(idx,h,c){return psuValid(idx,h,c)-new Set(idx.map(function(i){return h[i];})).size;}
+  function conservative(m,se,df,conf){var ok=Number.isFinite(se)&&se>0&&df>0,q=ok?qt(1-(1-conf)/2,df):NaN;return {m:m,se:se,df:df,lo:m-q*se,hi:m+q*se,p:ok?pT2(m/se,df):NaN,noInference:!ok};}
   function wvar(y, w, idx, m) { // varianza ponderada de svyvar(): Σw(y−m)²/Σw · n/(n−1)
     var sw = 0, s = 0; idx.forEach(function (i) { sw += w[i]; s += w[i] * (y[i] - m) * (y[i] - m); });
     return idx.length > 1 ? s / sw * idx.length / (idx.length - 1) : NaN;
@@ -401,7 +403,7 @@
     idx.forEach(function (j) { z[j] = w[j] * (y[j] - m) / sw; });
     var d = svyVar(z, h, c), se = d.df >= 1 && d.v > 0 ? Math.sqrt(d.v) : NaN, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : NaN;
     var vsrs = wvar(y, w, idx, m) / idx.length, deff = vsrs > 0 ? d.v / vsrs : NaN;
-    return { n: idx.length, m: m, se: se, df: d.df, ci: [m - q * se, m + q * se], deff: deff, neff: deff > 0 ? idx.length / deff : NaN, sumW: sw, nPsu: d.nPsu, nPsuValid: psuValid(idx, h, c), nStrata: d.nStrata, lonely: d.lonely };
+    return { n: idx.length, m: m, se: se, df: d.df, ci: [m - q * se, m + q * se], sensitivity:conservative(m,se,Math.min(d.df,supportDf(idx,h,c)),conf),deff: deff, neff: deff > 0 ? idx.length / deff : NaN, sumW: sw, nPsu: d.nPsu, nPsuValid: psuValid(idx, h, c), nStrata: d.nStrata, lonely: d.lonely };
   }
   // IC de Wald en escala logit (método delta) para proporciones interiores.
   // En los extremos la varianza linealizada no identifica incertidumbre.
@@ -411,6 +413,7 @@
     var q = qt(1 - (1 - (conf || .95)) / 2, e.df);
     var l = Math.log(e.m / (1 - e.m)), d = q * e.se / (e.m * (1 - e.m));
     e.ci = [1 / (1 + Math.exp(-(l - d))), 1 / (1 + Math.exp(-(l + d)))];
+    if(!e.sensitivity.noInference){var ds=qt(1-(1-(conf||.95))/2,e.sensitivity.df)*e.se/(e.m*(1-e.m));e.sensitivity.lo=1/(1+Math.exp(-(l-ds)));e.sensitivity.hi=1/(1+Math.exp(-(l+ds)));}
     return e;
   }
   // Descripción de respuestas válidas, sin confundir no respuesta con cero.
@@ -489,7 +492,7 @@
     B.forEach(function (j) { z[j] = -w[j] * (y[j] - mB) / sB; });
     var d = svyVar(z, h, c), se = d.df >= 1 && d.v > 0 ? Math.sqrt(d.v) : NaN, diff = mA - mB, q = d.df >= 1 ? qt(1 - (1 - conf) / 2, d.df) : NaN;
     var t = se > 0 ? diff / se : NaN, vsrs = wvar(y, w, A, mA) / A.length + wvar(y, w, B, mB) / B.length;
-    return { nA: A.length, nB: B.length, mA: mA, mB: mB, m: diff, se: se, df: d.df, t: t, p: d.df >= 1 ? pT2(t, d.df) : 2 * (1 - pnormLower(Math.abs(t))), ci: [diff - q * se, diff + q * se], deff: vsrs > 0 ? d.v / vsrs : NaN, n: A.length + B.length, nPsuA: psuValid(A, h, c), nPsuB: psuValid(B, h, c), nPsuValid: psuValid(A.concat(B), h, c) };
+    return { nA: A.length, nB: B.length, mA: mA, mB: mB, m: diff, se: se, df: d.df, t: t, p: d.df >= 1 ? pT2(t, d.df) : 2 * (1 - pnormLower(Math.abs(t))), ci: [diff - q * se, diff + q * se], sensitivity:conservative(diff,se,Math.min(d.df,supportDf(A,h,c),supportDf(B,h,c)),conf),deff: vsrs > 0 ? d.v / vsrs : NaN, n: A.length + B.length, nPsuA: psuValid(A, h, c), nPsuB: psuValid(B, h, c), nPsuValid: psuValid(A.concat(B), h, c) };
   }
   function pnormLower(x) { var q = 0.5 * gammq(0.5, x * x / 2); return x >= 0 ? 1 - q : q; }
   /** Contraste de Wald de igualdad entre estimaciones independientes (países: estratos disjuntos, covarianza nula). */
@@ -514,7 +517,9 @@
     return { d: d, se: se, z: z, df: df, p: df >= 1 && isFinite(df) ? pT2(z, df) : 2 * (1 - pnormLower(Math.abs(z))) };
   }
 
+  function countryStrata(h,c) { return h.map(function(v,i){return JSON.stringify([c[i],v]);}); }
   return {
+    countryStrata: countryStrata,
     svyVar: svyVar, svyMean: svyMean, svyProp: svyProp, svyGap: svyGap, weightedDistribution: weightedDistribution, weightedSummary: weightedSummary, measurementType:measurementType, ordinalSummary:ordinalSummary, waldEqual: waldEqual, diffIndep: diffIndep, pnorm: pnormLower,
     lgamma: lgamma, ibeta: ibeta, gammq: gammq, ptLower: ptLower, pT2: pT2, qt: qt, pF: pF, pChi: pChi, qbeta: qbeta, qnorm: qnorm,
     dbinom: dbinom, pbinom: pbinom, sum: sum, mean: mean, variance: variance, quantile: quantile, wquantile: wquantile, summary: summary, groupStats: groupStats,

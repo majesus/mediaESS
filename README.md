@@ -25,7 +25,10 @@ mediaESS es un proyecto independiente que aloja una **versión derivada, no ofic
 
 - Datos: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). La reutilización amparada por la licencia requiere finalidad no comercial, atribución, enlace a la licencia e identificación de cambios; las adaptaciones distribuidas se comparten bajo la misma licencia. Para usos comerciales que requieran autorización, consulte a ESS ERIC; la licencia no limita las excepciones legales aplicables.
 - Documentación ESS: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). El código de mediaESS tiene licencia MIT, distinta de la de los datos.
+
 - **Adapted from ESS Round 11, version 4.2.** Archivo integrado oficial: [DOI 10.21338/ess11e04_2](https://doi.org/10.21338/ess11e04_2). El subconjunto europeo contiene 50.116 entrevistas en 30 países. Se seleccionaron variables, recodificaron valores perdidos conforme al diccionario, tradujeron etiquetas, agruparon categorías e invirtieron ítems y construyeron indicadores; véase [procedencia y transformaciones](data/README.md). La fecha exacta de descarga original no consta de forma verificable. Los archivos históricos importados para Schwartz son independientes y no se redistribuyen aquí.
+
+La publicación de estadísticas agregadas e interpretaciones originales no queda automáticamente sometida a la licencia de los microdatos. Cítese la ESS, su edición y la metodología empleada. La reutilización, extracción o redistribución de la base de datos debe respetar las condiciones aplicables; la gratuidad de mediaESS no determina por sí sola el carácter comercial o no comercial de esa reutilización. Véase la [FAQ de Creative Commons sobre datos y bases de datos](https://creativecommons.org/faq/).
 
 **Citación:** European Social Survey European Research Infrastructure (ESS ERIC). (2026). *ESS11 integrated file, edition 4.2* [Data set]. Sikt – Norwegian Agency for Shared Services in Education and Research. https://doi.org/10.21338/ess11e04_2. Indique además que el análisis se elaboró con mediaESS, la fecha, la selección y la configuración.
 

@@ -47,8 +47,12 @@ console.log('Resultado.elige comprobado.');
  const g=S.holmAdjust([-.1,.02]);assert(Number.isNaN(g[0]));assert(Math.abs(g[1]-.04)<1e-15);}
 // P0-3 · Varianzas: truncamiento a cero solo dentro de la tolerancia relativa a la escala; nunca EE 0 por una varianza materialmente negativa
 {const v=R.seDesdeVarianza;assert.deepEqual(v(4,4),{se:2,estado:'ok'});assert.deepEqual(v(0,1),{se:0,estado:'nula'});
+ assert.deepEqual(v(1e-10,1),{se:1e-5,estado:'ok'});
  assert.deepEqual(v(-1e-12,1e-2),{se:0,estado:'nula'});assert.equal(v(-1e-6,1e-2).estado,'negativa');assert(Number.isNaN(v(-1e-6,1e-2).se));
  assert.equal(v(-1e-20).estado,'negativa');assert.equal(v(NaN,1).estado,'noEst');assert.equal(v(Infinity,1).estado,'noEst');}
 // los avisos del motor (perfil extrapolado o con soporte limitado) pasan al estado de fiabilidad
 {const f=R.fiabilidad({avisos:['«Edad» = 110 queda fuera del rango observado']});assert.equal(f.state,'warn');assert.match(f.why[0],/fuera del rango/);}
 console.log('Matriz de aceptación de la decisión inferencial (Holm, no estimables, entradas inválidas) y estados de la varianza comprobados.');
+{const cluster={groups:[{label:'Grupo 1',n:12,means:[{variable:'x',value:3.2}]}]};assert.deepEqual(R.filasConsola({clusterAggregates:cluster}),[{label:'Grupo 1 · x',m:3.2,n:12}]);assert.equal(R.filasAvanzadas('holdout',{rmse:1,baselineRMSE:2,relativeRMSE:.5}).length,3);}
+{const e={m:1,p:.01,pHolm:.02,sensitivity:{m:1,p:.04,pHolm:.08,df:4,se:.4,lo:-.1,hi:2.1}};assert.equal(R.sensibilidadPublicacion({pairs:[e]}).blocked,true);assert.equal(R.sensibilidadPublicacion({pairs:[{...e,sensitivity:{...e.sensitivity,pHolm:.03}}]}).blocked,false);assert.equal(R.sensibilidadPublicacion({rows:[{label:'A',sensitivity:{df:0,noInference:true}}]}).blocked,true);assert.equal(R.filasAvanzadas('corr',{m:.2,se:.1}).length,1);assert.equal(R.filasConsola({dsg:{est:.5,ci:[.4,.6],se:.05}})[0].m,.5);}
+{const c=R.resumen({metodo:'grupos',n:42,nSeleccion:50,p:.01,filas:[{label:'A',m:1,n:20,psu:5,se:.1,lo:.8,hi:1.2}],pares:[{a:'A',b:'B',m:.1,p:.01,pHolm:NaN,se:NaN},{a:'A',b:'C',m:.2,p:.01,pHolm:.02,se:.1}]});assert.equal(c.pruebaGlobal.decision,'sig');assert.equal(c.contrastes[0].decision,'noEst');assert.equal(c.contrastes[0].pAjustado,null);assert.equal(c.contrastes[1].decision,'sig');assert.equal(c.familia.noEstimables,1);assert.equal(c.base.nAnalitico,42);}

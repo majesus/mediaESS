@@ -22,13 +22,13 @@
     var m = adjP.length, est = adjP.filter(pValido), sig = est.filter(function (p) { return p < ALPHA; }).length;
     return { metodo: metodo || 'Holm', m: m, estimables: est.length, significativos: sig, noEstimables: m - est.length };
   }
-  /** Error típico a partir de una varianza calculada. {se, estado}: 'ok' (v > TOL_VAR · escala); 'nula' (|v| ≤ TOL_VAR · escala:
+  /** Error típico a partir de una varianza calculada. {se, estado}: 'ok' (v > 0); 'nula' (v = 0 o −TOL_VAR · escala ≤ v < 0:
    * indistinguible de 0 por redondeo, se trunca a 0 y no admite t ni IC); 'negativa' (materialmente negativa) y 'noEst' (no
    * finita): se = NaN. Sin escala, solo v = 0 exacto es 'nula'. */
   function seDesdeVarianza(v, escala) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return { se: NaN, estado: 'noEst' };
     var e = typeof escala === 'number' && Number.isFinite(escala) && escala > 0 ? escala : 0;
-    if (v === 0 || Math.abs(v) <= TOL_VAR * e) return { se: 0, estado: 'nula' };
+    if (v === 0 || (v < 0 && -v <= TOL_VAR * e)) return { se: 0, estado: 'nula' };
     return v > 0 ? { se: Math.sqrt(v), estado: 'ok' } : { se: NaN, estado: 'negativa' };
   }
   /** Estado inferencial de un contraste (P0-1). Entrada: { estimacion, inferior, superior (IC individual), nulo (0 por defecto),
@@ -75,6 +75,59 @@
     if (i.noInference || (!i.noP && i.p !== undefined && !Number.isFinite(i.p))) return { state: 'no', label: 'No estimable', why: ['no hay condiciones suficientes para calcular la incertidumbre'] };
     return why.length ? { state: 'warn', label: 'Interpretar con cautela', why: why } : { state: 'ok', label: 'Estimable', why: [] };
   }
+  // Contrato común mínimo, solo agregados. No reconstruye estadísticas ni infiere un estimando a partir de texto formateado.
+  function resumen(i) {
+    var n=function(v){return Number.isFinite(v)?v:null;}, pairs=i.pares||[], holm=pairs.some(function(p){return p.pHolm!==undefined;}), fam=holm?familia(pairs.map(function(p){return p.pHolm;})):null;
+    var rows=(i.filas||[]).map(function(r){return {etiqueta:r.label===undefined?(r.country===undefined?null:r.country+' · '+r.round):r.label,medida:r.measure||null,n:n(r.n),psu:n(r.psu),estratos:n(r.strata),gl:n(r.df),glSoporte:n(r.supportDf),estimacion:n(r.m),ee:n(r.se),ic:{nivel:.95,tipo:'individual',inferior:n(r.lo),superior:n(r.hi)},estadoIncertidumbre:r.noInference?'noEst':Number.isFinite(r.lo)&&Number.isFinite(r.hi)?'ok':'noDisponible',noEstimable:!!r.noInference};});
+    return {version:1,metodo:i.metodo||null,base:{nSeleccion:n(i.nSeleccion),nAnalitico:n(i.n),unidad:i.unidad||null},diseno:i.diseno||null,exploratorio:!!i.exploratorio,
+      pruebaGlobal:{p:i.descriptivo||i.exploratorio?null:n(i.p),decision:i.descriptivo?'noTest':i.exploratorio?'noTest':decision(i.p)},fiabilidad:i.fiabilidad||null,estimandos:rows,
+      contrastes:pairs.map(function(r){var d=contraste({estimacion:r.m,inferior:r.lo,superior:r.hi,p:r.p,pAjustado:r.pHolm,ajuste:holm?'Holm':'ninguno',m:pairs.length});return {a:r.a===undefined?null:r.a,b:r.b===undefined?null:r.b,estimacion:n(r.m),ee:n(r.se),gl:n(r.df),ic:{nivel:.95,tipo:holm?'simultaneo Bonferroni':'individual',inferior:n(r.lo),superior:n(r.hi)},p:n(r.p),pAjustado:n(r.pHolm),decision:d.decision,motivo:d.motivo};}),familia:fam};
+  }
+  // Sensibilidad editorial: se exige concordancia de la referencia y la alternativa
+  // conservadora para afirmar diferencia o equivalencia. Nunca se cambia el EE.
+  function sensibilidadPublicacion(r) {
+    var lines=[], changes=0, unavailable=0;
+    function add(label,e,multiple,compare){if(!e||!e.sensitivity)return;var s=e.sensitivity, p=multiple?e.pHolm:e.p, q=multiple?s.pHolm:s.p, a=decision(p),b=decision(q);if(s.noInference)unavailable++;else if(compare&&a==='sig'&&b!=='sig')changes++;lines.push({label:label,referenceDf:e.df??null,df:s.df??null,estimate:e.m??null,se:s.se??null,lower:s.lo??null,upper:s.hi??null,p:compare&&pValido(q)?q:null,decision:compare?b:'noTest',multiple:!!multiple,noInference:!!s.noInference});}
+    (r.rows||[]).forEach(function(e){add(e.label||e.country||'Dominio',e,false,Number.isFinite(e.nA));if(e.conservativeBest!==undefined&&(e.conservativeBest!==e.best||e.conservativeWorst!==e.worst))changes++;});
+    (r.pairs||[]).forEach(function(e){add(e.band||[e.a,e.b].join(' − '),e,e.pHolm!==undefined,true);});
+    ['raw','equal','estimate','population'].forEach(function(k){add(k,r[k],false,k==='raw'||k==='estimate'&&(!r.conservativeEquivalence||r.proportion!==undefined)||k==='equal'&&!!r.raw);});
+    if(r.sensitivity)add('Estimación / contraste',r,false,true);
+    if(r.conservativeTest){var t=r.conservativeTest;if(t.noInference)unavailable++;else if(decision(r.test?r.test.p:r.p)==='sig'&&decision(t.p)!=='sig')changes++;lines.push({label:'Contraste conjunto',df:t.df??null,p:pValido(t.p)?t.p:null,decision:decision(t.p),noInference:!!t.noInference});}
+    if(r.conservativeEquivalence&&r.conservativeEquivalence.verdict!==r.verdict)changes++;
+    var blocked=unavailable>0||changes>0;return {method:'gl mínimos de dominios contribuyentes; varianza Taylor sin cambios',rows:lines,blocked:blocked,changes:changes,unavailable:unavailable,equivalence:r.conservativeEquivalence||null,notice:blocked?'La sensibilidad conservadora no respalda toda la inferencia de referencia; no publicar afirmaciones concluyentes de diferencia, equivalencia u orden en este análisis.':'Sin discrepancia detectada en los contrastes evaluados; no garantiza cobertura nominal.'};
+  }
+  // Adaptadores explícitos: los valores se toman del motor, no de textos formateados.
+  function filasAvanzadas(method,r){
+    var row=function(label,e){return Object.assign({},e,{label:label});}, rows=(r.rows||[]).filter(function(e){return Number.isFinite(e.m);});
+    if(method==='distribution')return r.rows.flatMap(function(e){return e.parts.map(function(v){return row(e.label+' · '+v.band,Object.assign({n:e.n,psu:e.psu},v));});});
+    if(method==='decomposition')return r.components.map(function(e){return row(e.component,e);});
+    if(method==='cross')return r.cells.map(function(e){return {label:e.x+' × '+e.y,m:e.prop,n:e.n,measure:'proporción conjunta'};});
+    if(method==='countries')return rows.concat([row('Media poblacional',r.population),row('Media con peso igual por país',r.equal)]);
+    if(method==='gap')return rows.concat([row('Brecha bruta',r.raw),row('Brecha estandarizada',r.equal)]);
+    if(method==='adjusted')return [row('A ajustada',r.A),row('B ajustada',r.B),row('Brecha ajustada',r.gap)];
+    if(method==='claim'||method==='equivGap')return rows.concat([row('Estimación del contraste',r.estimate)]);
+    if(method==='corr'||method==='ordinal')return [row(method==='corr'?'r ponderada':'Coeficiente ordinal',r)];
+    if(method==='holdout')return ['rmse','baselineRMSE','relativeRMSE'].map(function(k){return {label:k,m:r[k]};});
+    if(method==='cluster')return ['median','min','max'].map(function(k){return {label:'ARI '+k,m:r[k]};});
+    return rows;
+  }
+  function filasConsola(o){
+    var d=o.dsg||{}, e=o.editorialClassic||{}, c=o.editorialCountry||{}, row=function(label,m,ci,se){return {label:label,m:m,lo:ci&&ci[0],hi:ci&&ci[1],se:se};};
+    if(o.coefs)return o.coefs.map(function(v){return row(v.name,v.b,[v.lo,v.hi],v.se);});
+    if(o.clusterAggregates)return o.clusterAggregates.groups.flatMap(function(g){return g.means.map(function(v){return {label:g.label+' · '+v.variable,m:v.value,n:g.n};});});
+    if(d.rows&&d.rows.length)return d.rows.concat(Number.isFinite(d.diff)?[row('Brecha A − B',d.diff,d.ci,d.se)]:[]);
+    if(d.cells&&d.cells.length)return d.cells.map(function(v){return {label:[v.x??v.a,v.y??v.b].join(' × '),m:v.m??v.prop,n:v.n,psu:v.psu,lo:v.lo,hi:v.hi};});
+    if(Number.isFinite(d.est))return [row('Proporción',d.est,d.ci,d.se)];
+    if(Number.isFinite(d.r))return [row('Correlación ponderada',d.r,d.ci,d.se)];
+    if(d.props)return d.props.map(function(v,i){return row(d.levels[i],v,null,d.se&&d.se[i]);});
+    if(o.countryRows)return o.countryRows;
+    if(c.groups)return c.groups.map(function(v){return row(v.label,v.mean);});
+    if(Number.isFinite(c.estimate))return [row('Estimación nacional',c.estimate)];
+    if(e.groups)return e.groups.map(function(v){return row(v.label,v.mean);}).concat(Number.isFinite(e.diff)?[row('Brecha',e.diff,e.ci)]:[]);
+    if(Number.isFinite(e.estimate))return [row('Proporción',e.estimate,e.ci)];
+    if(Number.isFinite(e.r))return [row('Correlación',e.r,e.ci)];
+    return [];
+  }
   return { ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, TOL_VAR: TOL_VAR, pValido: pValido, alfaValido: alfaValido, decision: decision, elige: elige, familia: familia,
-    seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad };
+    seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad, resumen:resumen, sensibilidadPublicacion:sensibilidadPublicacion, filasAvanzadas:filasAvanzadas,filasConsola:filasConsola };
 });

@@ -145,7 +145,7 @@
   }
   function editorialRows(o) {
     if (!o || !window.MediaESSContarlo) return null;
-    if (o.editorialRows === undefined) { try { o.editorialRows = window.MediaESSContarlo.main(o, ctxFor(o)); } catch (e) { o.editorialRows = null; } }
+    if (o.editorialRows === undefined) { try { var ctx=ctxFor(o);ctx.sensitivity=o.sensitivity;o.editorialRows = window.MediaESSContarlo.main(o, ctx); } catch (e) { o.editorialRows = null; } }
     if (o.editorialRows && o.reliab && o.reliab.why.length && !o.editorialRows._rel) {
       o.editorialRows._rel = true;
       o.editorialRows.forEach(function (r) { if (/Qué no debe concluirse/i.test(r.label)) r.text += ' Fiabilidad: ' + o.reliab.label.toLowerCase() + ' (' + o.reliab.why.join('; ') + ').'; });

@@ -17,3 +17,19 @@ Pendiente de fases siguientes: que los gráficos y los titulares lean `decision`
 `Resultado.elige(p, sig, ns, noEst)` selecciona el texto según la decisión: un p no estimable nunca cae en la rama «no significativo» y recibe su propio texto. Se aplica a los titulares y a la redacción divulgativa de correlación, asociación, grupos y países (`contarlo.js`), al titular de brecha, a la uniformidad y a la heterogeneidad entre países (`consola.js`). La ficha JSON del módulo avanzado incluye `estado` (fiabilidad, decisión del contraste global y familia Holm). Una prueba falla si reaparece una comparación `p<.05 ? … : …` sin rama no estimable en los textos de `contarlo.js`.
 
 Quedan comparaciones `p < .05` solo para colorear celdas de tablas (clase `s`), donde un NaN no colorea y es el comportamiento correcto.
+
+## Cierre incremental B/C: sensibilidad del soporte
+
+La referencia de diseño completo se conserva para reproducibilidad. Para medias, diferencias y familias con dominio explícito, se añade una sensibilidad con los gl de las PSU que aportan respuestas válidas menos los estratos que aportan respuestas, limitados por los gl de referencia. En una comparación se usa el mínimo de los dominios. La matriz Taylor conserva todas las PSU originales, incluidas las que tienen influencia cero. Los IC simultáneos usan el mismo Bonferroni y los p conservadores se ajustan por Holm sobre la familia completa, incluidos los no estimables.
+
+No se cambia un estimando ni se declara validez universal. Si un contraste deja de estar respaldado, los gl de soporte son cero, o el orden simultáneo cambia, la regla editorial exige cautela y no ofrece un titular concluyente. Los valores de referencia permanecen disponibles y se distinguen de la sensibilidad. El objeto `commonResult.sensitivity` contiene ambos estados y la alternativa conservadora; `filasAvanzadas` y `filasConsola` adaptan valores agregados directamente del motor, sin reconstruir cifras de textos formateados. Los márgenes estructurados también se incorporan al contrato.
+
+Simulación adicional (semilla 61207, 2.000 réplicas por escenario, tres dominios, seis estratos y ocho PSU por estrato): FWER nula con dominios solapados 5,0% de referencia y 2,35% conservadora; sin solapamiento 6,2% y 1,4%. Potencia de detectar al menos una diferencia bajo desplazamiento de 0,5: 61,5% frente a 49,65% con solapamiento; 17,65% frente a 5,65% sin él. El contraste global también se recalcula con el mínimo de gl. Es un criterio prudencial y tiene coste de potencia; no es una corrección exacta universal.
+
+La verificación R independiente comprueba soporte, EE, IC, p y Holm en un fixture con concentración. Los modelos ajustados y procedimientos multivariantes con inferencia conjunta conservan su política de gl residual específica; esta prueba no autoriza trasladar automáticamente la regla de medias a modelos complejos. El manifiesto de procedencia importada continúa fuera de alcance.
+
+## Rutas especializadas
+
+El contrato agrega los perfiles por grupo y los diagnósticos internos de clusterización (sin identificadores ni asignaciones de personas) y los contrastes antes/después de controlar una tercera variable, con el n de la comparación, métrica, diseño y decisión explícita. El control no afirma que una asociación se mantenga solo por resultar significativa después del ajuste. Estas extensiones preservan los cálculos y las reglas de exportación existentes.
+
+En la batería independiente R se verifica además la disyunción de PSU entre entrenamiento y prueba sobre el fixture sintético, se reajusta la regresión WLS y se recalculan RMSE, RMSE de referencia y relación. El índice Rand ajustado se verifica independientemente a partir de las 12 tablas de contingencia agregadas de las réplicas y se comprueban mediana y extremos. Estos controles comprueban implementación y reproducibilidad, no acreditan validez poblacional ni rendimiento predictivo externo.
