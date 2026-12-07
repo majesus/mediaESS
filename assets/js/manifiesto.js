@@ -12,7 +12,28 @@
     var mn = x[0], mx = x[0]; x.forEach(function (a) { if (a < mn) mn = a; if (a > mx) mx = a; });
     return { min: mn, max: mx };
   }
-  /** e: { ds, nombre, bytes, sha256, declaradas, valoresPerdidos, problemaDiseno, fecha } */
+  /** Política única de validez del diseño (la consola la usa también en designIssue): que existan las cuatro columnas no
+   * acredita un diseño utilizable. Exige peso numérico, positivo y finito en todas las filas; país, estrato y PSU en todas
+   * las filas; ≥ 2 PSU por estrato (dentro de cada país) y al menos 1 grado de libertad de diseño. Devuelve '' si es válido. */
+  function validarDiseno(ds) {
+    if (!ds || !ds.byK) return 'sin datos';
+    var faltan = DISENIO.filter(function (k) { return !ds.byK[k]; });
+    if (faltan.length) return 'faltan las columnas ' + faltan.join(', ');
+    var w = ds.byK.anweight;
+    if (w.type !== 'num') return 'anweight no es numérico';
+    var malos = 0; w.v.forEach(function (x) { if (!(typeof x === 'number' && Number.isFinite(x) && x > 0)) malos++; });
+    if (malos) return 'hay ' + malos + (malos === 1 ? ' fila' : ' filas') + ' sin peso positivo y finito en anweight';
+    var vacio = function (x) { return x === null || x === undefined || x === ''; };
+    if (['cntry', 'psu', 'stratum'].some(function (k) { return ds.byK[k].v.some(vacio); })) return 'hay filas sin país, estrato o PSU';
+    var P = {}; ds.byK.cntry.v.forEach(function (c, i) { var h = c + '\u0001' + ds.byK.stratum.v[i]; (P[h] = P[h] || {})[ds.byK.psu.v[i]] = 1; });
+    var hs = Object.keys(P), lone = hs.filter(function (h) { return Object.keys(P[h]).length < 2; }).length;
+    if (lone) return 'hay ' + lone + ' estratos con una única PSU';
+    var gl = hs.reduce(function (a, h) { return a + Object.keys(P[h]).length - 1; }, 0);
+    if (gl < 1) return 'sin grados de libertad de diseño';
+    return '';
+  }
+  /** e: { ds, nombre, bytes, sha256, declaradas, valoresPerdidos, problemaDiseno, fecha }
+   * El manifiesto valida el diseño por sí mismo: un problemaDiseno ausente no basta para declararlo completo. */
   function construir(e) {
     var ds = e.ds, decl = e.declaradas || {}, avisos = [];
     var vars = ds.cols.map(function (c) {
@@ -26,18 +47,18 @@
     });
     var sinDeclarar = vars.filter(function (v) { return v.medida === 'unknown'; }).map(function (v) { return v.nombre; });
     if (sinDeclarar.length) avisos.push('Columnas numéricas sin declarar (excluidas del análisis): ' + sinDeclarar.join(', ') + '.');
-    var faltan = DISENIO.filter(function (k) { return !ds.byK[k]; });
+    var faltan = DISENIO.filter(function (k) { return !ds.byK[k]; }), problema = faltan.length ? '' : (validarDiseno(ds) || e.problemaDiseno || '');
     if (faltan.length) avisos.push('Sin diseño muestral completo: faltan ' + faltan.join(', ') + '. No se calcula inferencia con diseño.');
-    else if (e.problemaDiseno) avisos.push('Diseño muestral no válido: ' + e.problemaDiseno + '.');
+    else if (problema) avisos.push('Diseño muestral no válido: ' + problema + '. No se calcula inferencia con diseño.');
     return {
       formato: 'mediaESS-manifiesto-1',
       generado: e.fecha || null,
       archivo: { nombre: e.nombre, bytes: e.bytes === undefined ? null : e.bytes, sha256: e.sha256 || null, filas: ds.n, columnas: ds.cols.length, separador: ds.delim || null, decimalComa: !!ds.decComma },
       valoresPerdidos: e.valoresPerdidos || [],
-      diseno: { columnas: DISENIO.reduce(function (a, k) { a[k] = !!ds.byK[k]; return a; }, {}), completo: !faltan.length, problema: faltan.length ? ('faltan ' + faltan.join(', ')) : (e.problemaDiseno || '') },
+      diseno: { columnas: DISENIO.reduce(function (a, k) { a[k] = !!ds.byK[k]; return a; }, {}), columnasPresentes: !faltan.length, valido: !faltan.length && !problema, completo: !faltan.length && !problema, problema: faltan.length ? ('faltan ' + faltan.join(', ')) : problema },
       variables: vars,
       avisos: avisos
     };
   }
-  return { construir: construir, FORMATO: 'mediaESS-manifiesto-1' };
+  return { construir: construir, validarDiseno: validarDiseno, FORMATO: 'mediaESS-manifiesto-1' };
 });

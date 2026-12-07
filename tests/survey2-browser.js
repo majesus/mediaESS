@@ -199,8 +199,9 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(!((await sex.textContent()).includes('Mediana'))&&!((await sex.textContent()).includes('Media')));
     await page.locator('#headline .contarlo-btn').click();
     const editorial=await page.locator('#bm-body').textContent();
-    assert(editorial.includes('no se detecta una asociación estadísticamente significativa'));
-    assert(editorial.includes('los datos no permiten afirmar que exista una relación'));
+    // con diseño, «Cómo contarlo» lee los márgenes predictivos de la tarjeta (diferencia P90 − P10 en la escala de la respuesta)
+    assert(editorial.includes('no se detecta una diferencia estadísticamente significativa en los márgenes predictivos'),editorial);
+    assert(editorial.includes('no demuestra que la diferencia sea nula'));assert(!/razón de|exp\(/.test(editorial));
     assert(editorial.includes('Edad (años)')&&editorial.includes('10.21338/ess11e04_2'));
     await page.keyboard.press('Escape');
     await page.locator('#mtabs button[data-i="7"]').click();
@@ -280,6 +281,31 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.setInputFiles('#file',{name:'dis_mal.csv',mimeType:'text/csv',buffer:Buffer.from(mk(true))});
     await page.waitForFunction(()=>window.__ess.st.full.name==='dis_mal.csv');
     assert.equal(await page.evaluate(()=>window.__ess.hasDesign()),false);
+    // Auditoría del PR 52: un peso inválido (negativo o cero) invalida el diseño y el manifiesto no lo declara completo
+    // (página nueva: en la pestaña del PVQ el panel de tipos, con el botón del manifiesto, está oculto)
+    await page.goto('http://localhost/index.html');
+    await page.waitForFunction(()=>window.__ess?.st?.full&&document.querySelector('#headline:not([hidden])'));
+    for(const [nm,wv] of [['peso_neg.csv','-1'],['peso_cero.csv','0']]){
+      const csv='cntry,anweight,stratum,psu,y,x\n'+Array.from({length:40},(_,i)=>['ES',i===7?wv:1,'s'+(i%2),'p'+(i%4),i%7,i%5].join(',')).join('\n');
+      await page.setInputFiles('#file',{name:nm,mimeType:'text/csv',buffer:Buffer.from(csv)});
+      await page.waitForFunction(n=>window.__ess.st.full.name===n,nm);
+      assert.equal(await page.evaluate(()=>window.__ess.hasDesign()),false,nm);
+      const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#manifest-dl')]);
+      const man=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));
+      assert.deepEqual([man.diseno.completo,man.diseno.valido,man.diseno.columnasPresentes],[false,false,true],nm);assert.match(man.diseno.problema,/peso positivo y finito/);
+    }
+    // Auditoría del PR 52: márgenes de una logística con diseño. «Cómo contarlo» los da en puntos porcentuales (no como razón de odds),
+    // el moderador no figura entre las covariables de composición y titular, tarjeta y textos usan la misma decisión (Holm)
+    await page.goto('http://localhost/index.html');
+    await page.waitForFunction(()=>window.__ess?.st?.full&&document.querySelector('#headline:not([hidden])'));
+    await page.evaluate(()=>{const A=window.__ess,st=A.st;A.setCountries(['ES']);st.mode='reg';A.setDefaults();Object.assign(st.sel,{design:true,model:'logit',y:'fuma',lv:'Sí',focal:'edad',mod:'sexo'});A.renderAll();});
+    {const o=await page.evaluate(()=>{const o=window.__mediaESS.result;return {con:o.raw.margins.con,rows:window.MediaESSContarlo.main(o,{mode:'reg',ess:true,y:'Fuma actualmente',level:'Sí',countries:'España',scope:'España',source:'ESS11'}).map(r=>r.text),hl:document.querySelector('#headline').textContent};});
+     assert.equal(o.con.length,2);
+     for(const i of [1,2]){assert.match(o.rows[i],/puntos porcentuales/);assert.doesNotMatch(o.rows[i],/razón de (odds|posibilidades)/);}
+     assert.doesNotMatch(o.rows[1],/composición en «Sexo»/);assert.match(o.rows[2],/p ajustado por Holm/);
+     const best=o.con.slice().sort((a,b)=>Math.abs(b.est)-Math.abs(a.est))[0], sig=best.pHolm<.05;
+     assert.equal(/no se aprecia una diferencia clara/.test(o.rows[0]),!sig);assert.equal(/no se distingue de cero/.test(o.hl),!sig);
+     const pp=Math.abs(best.est*100).toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});assert(o.rows[2].includes(pp+' puntos porcentuales'),pp);}
     assert.deepEqual(errors,[]);
     console.log('Interfaz real: correlación, Rao-Scott y ámbito nacional comprobados.');
   }finally{await b.close();}
