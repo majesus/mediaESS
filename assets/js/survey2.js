@@ -113,14 +113,15 @@
     const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;
     const dfs=labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
     const rows=labels.map((label,i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),r.m[i],dfs[i]),label,n:r.n[i],psu:r.psu[i],thin:r.thin[i],best:1,worst:k}));
-    const m=k*(k-1)/2;
+    const m=k*(k-1)/2;let nonEstimablePairs=0;
     for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
       let a=Array(k).fill(0);a[i]=1;a[j]=-1;let e=safe(()=>contrast({...r,df:Math.min(dfs[i],dfs[j])},a,.05/m),0,0);
-      if(e.noInference)continue;
+      if(e.noInference){nonEstimablePairs++;continue;}
       if(e.lo>0){rows[i].worst--;rows[j].best++;}else if(e.hi<0){rows[j].worst--;rows[i].best++;}
     }
     const pop=means(d,[y]);
-    return {rows:rows.sort((a,b)=>b.m-a.m),equal:safe(()=>contrast(r,Array(k).fill(1/k)),sum(r.m)/k,d.df),population:safe(()=>contrast(pop,[1]),pop.m[0],d.df),n:sum(r.n),df:d.df};
+    rows.forEach(e=>{e.rank=1+rows.filter(v=>v.m>e.m).length;e.tied=rows.some(v=>v!==e&&v.m===e.m);});
+    return {rows:rows.sort((a,b)=>b.m-a.m),ranking:{k,pairs:m,nonEstimablePairs,level:.95,method:'Bonferroni',orientation:'descending',ties:'competition'},equal:safe(()=>contrast(r,Array(k).fill(1/k)),sum(r.m)/k,d.df),population:safe(()=>contrast(pop,[1]),pop.m[0],d.df),n:sum(r.n),df:d.df};
   }
   function standardizedGap(d,y,g,a,b){
     if(a===b||!valid(a)||!valid(b))fail('Seleccione dos grupos distintos.');

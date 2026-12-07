@@ -42,6 +42,14 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForFunction(()=>/Fiabilidad:/.test(document.querySelector('#sv2-result').textContent));
     const av=await page.locator('#sv2-result').innerText();
     assert(/Familia de \d+ comparaciones \(Holm\)/.test(av),'familia Holm en el módulo avanzado');
+    await page.evaluate(()=>window.__ess.setCountries(['ES','PT','IT']));
+    await page.selectOption('#sv2-method','countries');
+    await page.selectOption('#sv2-y','stflife');
+    await page.click('#sv2-run');
+    await page.waitForSelector('.rank-chart');
+    assert.equal(await page.locator('.rank-chart svg').count(),3);
+    assert.match(await page.locator('#sv2-result').innerText(),/Puesto puntual/);
+    await page.evaluate(()=>window.__ess.setCountries(['ES']));
     await page.locator('#mtabs button[data-i="0"]').click();
     await page.waitForFunction(()=>document.querySelector('#headline:not([hidden])'));
     // selectores de elección única: mismo desplegable que «marque los países», con radio y cierre al elegir
