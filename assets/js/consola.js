@@ -1050,7 +1050,7 @@
     var subset = !ctyIsAll(), eix = null;
     Object.keys(IXall).forEach(function (c) { if (!subset || st.ctys.indexOf(c) >= 0) IX[c] = IXall[c]; });
     if (subset) { eix = []; Object.keys(IX).forEach(function (c) { eix = eix.concat(IX[c]); }); }
-    var NC = Object.keys(IX).length, bn = 'Conjunto de ' + NC + ' países ESS', bs = 'Conjunto ESS';
+    var NC = Object.keys(IX).length, bn = 'Conjunto de ' + NC + ' países' + (st.meta.ess?' ESS':''), bs = st.meta.ess?'Conjunto ESS':'Conjunto del archivo';
     function est(ix) {
       var pk = function (a) { return ix ? ix.map(function (i) { return a[i]; }) : a; };
       return gap ? S.svyGap(pk(y), pk(w), pk(hs), pk(cs), pk(g)) : (cat ? S.svyProp : S.svyMean)(pk(y), pk(w), pk(hs), pk(cs));
@@ -1525,6 +1525,12 @@
       o.post='<p class="hint"><b>Contrastes de referencia, no confirmatorios.</b> '+esc(o.sensitivity.notice)+'</p>'+(o.post||'');
     }
     if(o.sensitivity&&o.sensitivity.rows.length)o.code+='\n# La salida anterior reproduce los contrastes de referencia; la sensibilidad conservadora se presenta por separado en la consola y en el JSON.';
+    if(!st.meta.ess&&st.mode==='cty'){
+      o.three=o.three.map(q=>q[0].endsWith('Alcance')?['Alcance','Archivo importado: población y procedencia por verificar. No extrapolar.']:q);
+      o.read='<p><b>Archivo importado:</b> población y diseño declarado por verificar; no extrapolar.</p>'+(o.read||'');
+      o.why='Archivo importado · diseño declarado, no acreditado';
+      o.code=o.code.replace('# ESS11: selección nacional, estimación de diseño','# Archivo importado: estimación condicionada al diseño declarado');
+    }
     o.resultadoComun.publicationStatus=o.exploratory||o.sensitivity&&o.sensitivity.blocked?'noConfirmatorio':o.sensitivity&&o.sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
     if(o.margenes)o.resultadoComun.predictiveMargins=o.margenes;
     if(o.clusterAggregates)o.resultadoComun.cluster=o.clusterAggregates;
