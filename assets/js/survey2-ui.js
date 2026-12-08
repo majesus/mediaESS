@@ -247,17 +247,23 @@
       $('sv2-export').disabled=false;
     }catch(e){last=null;$('sv2-export').disabled=true;out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
   }
+  // Ejecuta el ejemplo del método elegido: fija sus países y variables, calcula y añade la lectura guiada.
+  function runExample(){
+    const method=val('sv2-method'),ex=examples[method];if(!st.meta.ess||!ex||!A.hasDesign())return false;
+    A.setCountries(ex.countries||['ES']);draw({...ex,method});calculate();
+    if(last)out.querySelector('.sv2-headline').insertAdjacentHTML('afterend','<div class="panel d sv2-reading"><div class="overline">Cómo interpretar este ejemplo</div><p>'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
+    return true;
+  }
   ctl.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
-    last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();});
+    last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();if(e.target.id==='sv2-method')runExample();});
   ctl.addEventListener('click',e=>{
-    if(e.target.id==='sv2-example'){
-      const method=val('sv2-method'),ex=examples[method];if(!st.meta.ess||!ex)return;
-      A.setCountries(ex.countries||['ES']);draw({...ex,method});calculate();
-      if(last)out.querySelector('.sv2-headline').insertAdjacentHTML('afterend','<div class="panel d sv2-reading"><div class="overline">Cómo interpretar este ejemplo</div><p>'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
-    }
+    if(e.target.id==='sv2-example')runExample();
     if(e.target.id==='sv2-run')calculate();
     if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   });
   function update(){let s=JSON.stringify([st.meta&&st.meta.id,st.ctys,st.full&&st.full.n]);if(s!==signature){signature=s;last=null;out.textContent='';draw();}}
+  // Al abrir la sección (y tras cambiar de método) se muestra ya el resultado del ejemplo, sin pulsar «Calcular».
+  let autoFor=null;
+  new MutationObserver(()=>{const sec=$('survey2'),key=st.meta&&st.meta.id;if(sec&&!sec.hidden&&autoFor!==key&&!out.innerHTML){autoFor=key;runExample();}}).observe($('survey2'),{attributes:true,attributeFilter:['hidden']});
   A.EXT.after.push(update);A.EXT.onData.push(()=>{signature='';update();});A.EXT.reset.push(update);update();
 })();

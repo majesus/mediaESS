@@ -104,9 +104,9 @@
 <section class="panel d" id="schwartz" hidden>
   <div class="overline">Valores humanos · PVQ-21</div>
   <h2>Schwartz · prioridades motivacionales</h2>
-  <p>Importe los CSV de las rondas originales con los 21 ítems. Las puntuaciones se calculan aquí, en su navegador. No se combinan con el archivo ESS11 4.2 de la consola.</p>
-  <label class="btn outline" for="pvq-file">Importar CSV PVQ (uno o varios)</label><input id="pvq-file" type="file" accept=".csv,text/csv" multiple>
-  <p class="hint" id="pvq-status" aria-live="polite">Seleccione archivos compactos de la ESS; los códigos originales se conservan.</p>
+  <p>Cargue el ESS11 4.2 (30 países, 21 ítems con códigos originales) o importe CSV de otras rondas con los 21 ítems. Las puntuaciones se calculan en su navegador. No se mezclan ediciones.</p>
+  <button type="button" class="btn red" id="pvq-repo">Cargar ESS11 e04.2 · 30 países</button> <label class="btn outline" for="pvq-file">Importar CSV PVQ (uno o varios)</label><input id="pvq-file" type="file" accept=".csv,text/csv" multiple>
+  <p class="hint" id="pvq-status" aria-live="polite">Los CSV deben llevar los códigos originales de la ESS (edición, ronda, país, peso y los 21 ítems); el CSV recodificado ess11_europa.csv no sirve para este módulo.</p>
   <div id="pvq-controls" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end"></div>
   <div id="pvq-result" aria-live="polite"></div>
   <details><summary>Cómo se calculan las puntuaciones</summary><p>Se invierten los ítems (7 − respuesta) y se exige respuesta válida 1–6 en los 21. Los valores brutos representan identificación absoluta; los centrados restan a cada valor la media individual de los 21 ítems (MRAT), expresando prioridad relativa. Los índices superiores son medias de sus ítems; hedonismo se asigna a apertura al cambio. No se reconstruyen ítems ausentes.</p><p>Se usa anweight. Las rondas o países sin diseño muestral completo solo ofrecen descriptivos ponderados; los IC se calculan por Taylor cuando el diseño es estimable. Comparar ediciones, traducciones y modos exige revisar comparabilidad; los datos históricos no son panel.</p><p><a href="https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_core_questionnaire_human_values.pdf">Metodología ESS: escala de valores humanos</a>.</p></details>

@@ -10,25 +10,30 @@
     const countries=[...new Set([...groups.values()].map(r=>r[0].country))].sort();
     ctl.innerHTML=select('pvq-round','Ronda',[...rounds.map(r=>[String(r),'Ronda '+r]),['all','Todas las rondas importadas']])+select('pvq-country','País',countries.map(c=>[c,A.CNAME(c)]).concat([['all','Todos los países']]))+select('pvq-metric','Puntuación',[['centered','Centrada · prioridad relativa'],['raw','Bruta · identificación absoluta']])+select('pvq-filter','Subpoblación',[['all','Todos'],['m','Hombres'],['f','Mujeres'],['young','15–29 años'],['older','60–74 años']])+'<button type="button" class="btn red" id="pvq-run">Calcular perfiles</button><button type="button" class="btn" id="pvq-json" disabled>Ficha JSON</button>';
   }
-  $('pvq-file').addEventListener('change',async e=>{
+  async function load(sources){
     out.textContent='';ctl.innerHTML='';groups=new Map();files=[];last=null;
     try{
-      const selected=[...e.target.files];
-      if(!selected.length)return;
-      if(selected.some(f=>f.size>150000000))throw Error('Use el extracto compacto de 29 columnas; el CSV ancho de Kaggle es demasiado grande.');
+      if(!sources.length)return;
       status.textContent='Leyendo archivos localmente…';
-      for(const file of selected){
-        const rows=M.parseCSV(await file.text()),local=new Map();
+      for(const src of sources){
+        const rows=M.parseCSV(await src.text()),local=new Map();
         for(const row of rows){let k=key(row);if(!local.has(k))local.set(k,[]);local.get(k).push(row);}
         for(const [k,v] of local){if(groups.has(k))throw Error('Dos archivos repiten la misma ronda, edición y país. Importe solo una versión de cada dominio.');groups.set(k,v);}
-        files.push(file.name);
+        files.push(src.name);
       }
       if(!groups.size)throw Error('No hay registros.');
       const n=[...groups.values()].reduce((s,r)=>s+r.length,0);
-      status.textContent=f(n,0)+' entrevistas · '+groups.size+' combinaciones de país, ronda y edición · '+files.length+' archivo(s) locales.';
+      status.textContent=f(n,0)+' entrevistas · '+groups.size+' combinaciones de país, ronda y edición · '+files.length+' archivo(s).';
       draw();
     }catch(error){groups=new Map();status.textContent=error.message;}
+  }
+  $('pvq-file').addEventListener('change',e=>{
+    const selected=[...e.target.files];
+    if(selected.some(f=>f.size>150000000)){out.textContent='';ctl.innerHTML='';groups=new Map();status.textContent='Use el extracto compacto (tools/extract_ess11_pvq.py); el CSV ancho es demasiado grande.';return;}
+    load(selected.map(file=>({name:file.name,text:()=>file.text()})));
   });
+  $('pvq-repo').addEventListener('click',()=>load([{name:'ess11_europa_pvq.csv (ESS11 e04.2)',text:async()=>{
+    const r=await fetch('data/ess11_europa_pvq.csv');if(!r.ok)throw Error('No se pudo cargar data/ess11_europa_pvq.csv ('+r.status+').');return r.text();}}]));
   const table=(headers,rows)=>'<div class="datawrap"><table class="res"><thead><tr>'+headers.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   function bars(profile){
     const centered=profile.centered, domain=centered?[-5,5]:[1,6], X=v=>180+380*(v-domain[0])/(domain[1]-domain[0]),base=X(centered?0:1);

@@ -23,4 +23,15 @@ const older=rows.map(r=>({...r,psu:'',stratum:''}));
 assert(!P.profile(older,true).design);
 assert(P.profile(older,true).values.every(v=>v.lo===null));
 assert.equal(P.profile(rows,true,r=>Number(r.sex)===1).eligible,36);
+
+// Archivo oficial ESS11 e04.2 con códigos originales (data/ess11_europa_pvq.csv) y rechazo claro del CSV recodificado.
+{
+  const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+  const S=require('../assets/js/schwartz.js'),root=path.join(__dirname,'..','data');
+  const rows=S.parseCSV(fs.readFileSync(path.join(root,'ess11_europa_pvq.csv'),'utf8'));
+  assert.equal(rows.length,50116);assert.equal(new Set(rows.map(r=>r.country)).size,30);
+  assert.ok(rows.every(r=>r.round===11&&r.edition==='4.2'));
+  const es=S.profile(rows.filter(r=>r.country==='ES'),true);assert.equal(es.total,1844);assert.equal(es.n,1757);assert.ok(es.design);
+  assert.throws(()=>S.parseCSV(fs.readFileSync(path.join(root,'ess11_europa.csv'),'utf8').slice(0,2000)+'\n'),/ess11_europa_pvq\.csv/);
+}
 console.log('Schwartz: puntuación, alias, cobertura y diseño comprobados.');

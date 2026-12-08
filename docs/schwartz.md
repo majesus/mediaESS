@@ -10,7 +10,11 @@ Se inspeccionó el CSV completo: los 21 ítems están presentes. Rondas 1–8 si
 
 Comprobación real: España en ronda 10 tiene 2.283 entrevistas pero ningún PVQ completo en esta copia; no puede estimarse el perfil de valores por esa ronda. En ronda 11 España tiene 1.757 PVQ completos de 1.844 entrevistas. La ausencia se conserva y no se imputa.
 
-## Preparación
+## ESS11 e04.2 (oficial)
+
+`data/ess11_europa_pvq.csv` (50.116 filas, 30 países) contiene, con los códigos originales 1–6 y sin recodificar, `essround`, `edition` (4.2), `proddate`, `cntry`, `idno`, los pesos (`anweight`, `pspwght`, `pweight`, `dweight`), `stratum`, `psu`, `gndr`, `agea` y los 21 ítems con su nombre oficial. Se genera con `python tools/extract_ess11_pvq.py ESS11e04_2.csv data/ess11_europa_pvq.csv` y la consola lo carga con el botón «Cargar ESS11 e04.2». El `ess11_europa.csv` de la consola está recodificado (sin edición ni ronda, con índices `v_*` y solo nueve ítems `i_*`) y no sirve para este módulo.
+
+## Preparación (rondas anteriores, Kaggle)
 
 Descargue el ZIP original y ejecute en local:
 

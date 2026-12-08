@@ -41,7 +41,8 @@
       row.push(cell);cell='';line++;
       if(!head){
         head=row.map(x=>x.trim());idx=Object.fromEntries(head.map((k,i)=>[k,i]));
-        if(!['essround','edition','cntry','anweight'].every(k=>k in idx)||!items.every(k=>k in idx||k+'a' in idx))throw Error('Faltan datos de edición, ronda, país, peso o alguno de los 21 ítems originales.');
+        const missing=['essround','edition','cntry','anweight'].filter(k=>!(k in idx)).concat(items.filter(k=>!(k in idx||k+'a' in idx)));
+        if(missing.length)throw Error('Faltan columnas: '+missing.join(', ')+'. '+('i_fun' in idx&&'v_ape' in idx?'Este es el CSV recodificado de la consola (ess11_europa.csv), que no conserva los códigos originales de los 21 ítems; use data/ess11_europa_pvq.csv o el botón «Cargar ESS11 e04.2».':'Se requieren edición, ronda, país, peso y los 21 ítems originales.'));
       }else if(row.some(present)){
         if(row.length!==head.length)throw Error('CSV irregular en línea '+line);
         const get=k=>row[idx[k]]||'',r=Number(get('essround'));
