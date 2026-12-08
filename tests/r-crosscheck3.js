@@ -27,9 +27,9 @@ const tmp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'mediaess-r3-'));
     {const js=await calc('two',{y:'stflife',a:'edad_t',b:'sexo',inter:true,z:''});assert(js.raw&&js.raw.inter,'o.raw de dos factores con interacción');
       const dir=tmp();runR(js.code+`
 w <- function(x) data.frame(F=as.numeric(x$Ftest), df=as.numeric(x$df), ddf=as.numeric(x$ddf), p=as.numeric(x$p))
-write.csv(rbind(cbind(t="bGivenA", w(rtB)), cbind(t="aGivenB", w(rtA)), cbind(t="bAlone", w(rtBs)), cbind(t="inter", w(rtI))), file.path(Sys.getenv("OUT"), "two.csv"), row.names=FALSE)
+write.csv(rbind(cbind(t="aAlone", w(rtAs)), cbind(t="bGivenA", w(rtB)), cbind(t="aGivenB", w(rtA)), cbind(t="bAlone", w(rtBs)), cbind(t="inter", w(rtI))), file.path(Sys.getenv("OUT"), "two.csv"), row.names=FALSE)
 `,dir);
-      const rows=rd(dir,'two.csv');for(const k of ['bGivenA','aGivenB','bAlone','inter']){const r=rows.find(x=>x.t===k),q=js.raw[k];close(q.F,+r.F,1e-6,'dos factores F '+k);close(q.q,+r.df,1e-8,'dos factores gl '+k);close(q.df,+r.ddf,1e-6,'dos factores gl denominador '+k);close(q.p,+r.p,1e-6,'dos factores p '+k);checked+=4;}}
+      const rows=rd(dir,'two.csv');for(const k of ['aAlone','bGivenA','aGivenB','bAlone','inter']){const r=rows.find(x=>x.t===k),q=js.raw[k];close(q.F,+r.F,1e-6,'dos factores F '+k);close(q.q,+r.df,1e-8,'dos factores gl '+k);close(q.df,+r.ddf,1e-6,'dos factores gl denominador '+k);close(q.p,+r.p,1e-6,'dos factores p '+k);checked+=4;}}
     // ---- tendencia entre rondas (módulo avanzado, CSV de dos rondas × tres países): cambios, IC simultáneo y p de Holm
     {let seed=12345;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;};
       const data=['cntry,essround,anweight,stratum,psu,actitud'];

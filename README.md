@@ -65,7 +65,7 @@ La consola tiene tres modos:
 | Modo | Qué hace | Datos que usa |
 |---|---|---|
 | **Automática** | El asistente elige el contraste según el tipo de las dos variables; la barra de pestañas indica en rojo el que se ejecuta | País elegido en el selector «País» (España por defecto) o la muestra conjunta de los 30 países |
-| **Manual** | El usuario fija la prueba (único modo con Binomial y Dos factores) | Igual que el modo automático |
+| **Manual** | El usuario fija la prueba. En ANOVA puede elegir un segundo factor y activar la interacción. | Igual que el modo automático |
 | **Países · con diseño muestral** | Media, proporción o brecha entre dos grupos en cada país, ponderada con `anweight` y con errores típicos de diseño (`psu`, `stratum`), contraste de igualdad entre países y comparación con un país de referencia | Los 30 países a la vez |
 
 El selector **«País»** filtra los contrastes 01–06: con un país, la consola reproduce el análisis de una muestra nacional; con varios países o con «Todos los países», analiza la muestra conjunta con `anweight`, que incluye la corrección por el tamaño de población de cada país (`pweight`). En ese caso `cntry` aparece como variable observable, de modo que el ANOVA o el χ² por país son posibles; para comparar países con rangos y contrastes por pares, use el modo con diseño. Los contrastes que no tienen versión con diseño (bondad de ajuste) se marcan como exploratorios y sin ponderar.
@@ -78,9 +78,10 @@ La consola carga un CSV de `data/` (o el que suba el estudiante), pide las varia
 | 01 Chi-cuadrado | `chisq.test()` (independencia, bondad de ajuste, Yates) | 02 |
 | 02 Binomial | `binom.test()` (p exacto e IC de Clopper-Pearson) | 03 |
 | 03 *t* de Student | `t.test()` (Welch o varianzas iguales) | 04 |
-| 04 ANOVA | `aov()`, `anova()`, `pairwise.t.test()` con Bonferroni | 05 |
-| 05 Dos factores | `anova(aov(y ~ A + B + A:B))` (sumas de cuadrados secuenciales) | 06 |
-| 06 Correlación | `cor.test()`, `lm()` | — |
+| 04 ANOVA | Un factor: Wald con diseño, p de Holm e IC simultáneos de Bonferroni. Dos factores: `svyglm()` y `regTermTest()` con diseño, o `aov()` en la versión clásica. | 05 y 06 |
+| 05 Correlación | `cor.test()`, `lm()` | — |
+
+En **ANOVA**, seleccionar una Z categórica activa el modelo de dos factores. La tabla de detalle muestra cada factor por separado, cada factor ajustado por el otro y, si se solicita, la interacción. Si Z se trata como escala, funciona como covariable.
 
 ## Tercera variable: control e interacción
 

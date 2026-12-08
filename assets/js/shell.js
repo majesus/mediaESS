@@ -8,12 +8,16 @@
     { n: '07', l: 'Correlación', m: 'manual', t: 'cor' }, { n: '08', l: 'Países · diseño muestral', m: 'cty' }, { n: '09', l: 'Clusterización', m: 'clu' }, { n: '10', l: 'Regresión', m: 'reg' }, { n: '11', l: 'Inferencia avanzada', special: 'survey2' }, { n: '12', l: 'Valores culturales · Schwartz', special: 'schwartz' }
   ];
   var nav = $('mtabs'), special = null;
-  nav.innerHTML = TABS.map(function (t, i) { return '<button type="button" data-i="' + i + '"><em>' + t.n + '</em>' + esc(t.l) + '</button>'; }).join('');
+  nav.innerHTML = TABS.map(function (t, i) {
+    if (t.t === 'two') return ''; // Conservar los identificadores de las otras secciones.
+    var number = String(i < 5 ? i + 1 : i).padStart(2, '0');
+    return '<button type="button" data-i="' + i + '"><em>' + number + '</em>' + esc(t.l) + '</button>';
+  }).join('');
   function sync() {
     var cur = st.mode === 'auto' ? 0 : st.mode === 'manual' ? 1 + ['chi', 'bin', 't', 'anova', 'two', 'cor'].indexOf(st.tab) : st.mode === 'cty' ? 7 : st.mode === 'clu' ? 8 : 9;
     var cty = document.querySelector('#modeseg [data-m=cty]');
     if (special) cur = TABS.findIndex(function (t) { return t.special === special; });
-    nav.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', String(i === cur)); b.disabled = i === 7 && !!(cty && cty.disabled); });
+    nav.querySelectorAll('button').forEach(function (b) { var i = Number(b.dataset.i); b.classList.toggle('on', i === cur || (cur === 5 && i === 4)); b.setAttribute('aria-pressed', String(b.classList.contains('on'))); b.disabled = i === 7 && !!(cty && cty.disabled); });
     document.querySelector('main.layout').hidden = !!special;
     document.querySelector('.toolbar').hidden = special === 'schwartz';
     $('variable-types').hidden = special === 'schwartz' || st.meta.id !== 'up';

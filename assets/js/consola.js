@@ -8,7 +8,7 @@
 
   var DATASETS = [
     { id: 'ess11_europa', ess: true, name: 'ESS ronda 11 · 30 países (n = 50.116)', csv: 'data/ess11_europa.csv', dic: 'data/ess11_europa_diccionario.json', motivos: 'data/ess11_europa_motivos.csv',
-      src: 'Fuente: European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, <a href="https://doi.org/10.21338/ess11e04_2">doi:10.21338/ess11e04_2</a>; 30 países, variables recodificadas según el codebook («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0 (uso no comercial); documentación CC BY-SA 4.0. Los contrastes 01–06 son de muestreo aleatorio simple y sin ponderar; el modo «Países · diseño» pondera con <code>anweight</code> y usa <code>psu</code> y <code>stratum</code>. Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
+      src: 'Fuente: European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, <a href="https://doi.org/10.21338/ess11e04_2">doi:10.21338/ess11e04_2</a>; 30 países, variables recodificadas según el codebook («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0 (uso no comercial); documentación CC BY-SA 4.0. Los contrastes con diseño muestral ponderan con <code>anweight</code> y usan <code>psu</code> y <code>stratum</code>. Valores de Schwartz 1–6 (6 = «se parece mucho a mí»). Asociación no implica causalidad.',
       cty: { y: 'likrisk', lv: '', gx: '', ga: '', gb: '' },
       ctyPresets: [['Gusto por el riesgo', 'likrisk'], ['Fuma (%)', 'fuma', 'Sí'], ['Brecha por sexo · riesgo', 'likrisk', '', 'sexo', 'Mujer', 'Hombre'], ['Minutos en Internet', 'netustm'], ['Inmigración', 'imwbcnt'], ['Brecha 15-29 vs 60-74 · diversión', 'i_fun', '', 'edad_t', '15-29', '60-74']],
       presets: [['Edad × diversión','edad_t','i_fun','num'],['Sexo × riesgo','sexo','likrisk','num'],['Edad × minutos en Internet','edad','netustm','num'],['Estudios × inmigración','estudios','imwbcnt','num'],['Edad × tradición (%)','edad_t','i_tra','cat'],['Sexo × fumar','sexo','fuma','cat']],
@@ -16,7 +16,7 @@
   ];
   var TABS = [
     { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
-    { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'two', n: '05', l: 'Dos factores' }, { id: 'cor', n: '06', l: 'Correlación' }
+    { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'cor', n: '05', l: 'Correlación' }
   ];
 
   var $ = function (id) { return document.getElementById(id); };
@@ -381,10 +381,12 @@
   function thirdBlock(s, num) {
     var all = anyCols(), ban = banFn(s, 'z'), zc = st.ds.byK[s.z], numZ = zc && zc.type === 'num' && zc.nuniq > 2;
     if (st.lists) st.lists.z = all;
-    var h = '<div class="ctl ctl4"><span><em>' + num + '</em>Variable control o interacción</span><select data-k="z"><option value="">— ninguna —</option>' + all.map(function (c) { return optHTML(c, s.z, ban); }).join('') + '</select></div>';
+    var label = key() === 'anova' ? 'Segunda variable Z (opcional)' : 'Variable control o interacción';
+    var h = '<div class="ctl ctl4"><span><em>' + num + '</em>' + label + '</span><select data-k="z"><option value="">— ninguna —</option>' + all.map(function (c) { return optHTML(c, s.z, ban); }).join('') + '</select></div>';
     if (numZ) h += '<div class="ctl"><span>Tratar Z como</span><div class="seg" role="group" aria-label="Tipo de la variable de control"><button type="button" data-zm="num" class="' + (s.zm === 'num' ? 'on' : '') + '">Escala</button><button type="button" data-zm="cat" class="' + (s.zm === 'cat' ? 'on' : '') + '">Categorías</button></div></div>';
     if (s.z) h += chk('zi', 'Incluir la interacción X × Z', s.zi);
-    h += '<p class="hint">Compare descriptivamente la asociación inicial y condicionada por Z; una interacción requiere un contraste específico. El cambio de significación no acredita confusión ni mediación. Las variables ya usadas en otro rol, o redundantes con ellas, aparecen desactivadas.</p>';
+    if (key() === 'anova') h += '<p class="hint">Sin Z, se comparan las medias por X. Si Z se trata como categorías, se muestran los contrastes de ambos factores y el gráfico por combinación. Si Z se trata como escala, se ajusta por una covariable.</p>';
+    else h += '<p class="hint">Compare descriptivamente la asociación inicial y condicionada por Z; una interacción requiere un contraste específico. El cambio de significación no acredita confusión ni mediación. Las variables ya usadas en otro rol, o redundantes con ellas, aparecen desactivadas.</p>';
     return h;
   }
   function renderControls() {
@@ -424,7 +426,8 @@
       if (fx.levels.length > 2) { h += levelSelect('l1', 'Grupo 1', '03', fx.levels, s.l1) + levelSelect('l2', 'Grupo 2', '04', fx.levels, s.l2); nz = '05'; }
       h += chk('welch', 'Varianzas desiguales (Welch, valor por defecto de R)', s.welch);
     } else if (key() === 'anova') {
-      h += selectHTML('y', 'Variable numérica (Y)', '01', profList(N), s.y, banFn(s, 'y')) + selectHTML('x', 'Factor (X)', '02', F, s.x, banFn(s, 'x')) + '<p class="hint">Comparaciones por pares con corrección de Holm y varianza común (<code>pairwise.t.test</code>).</p>';
+      h += selectHTML('y', 'Variable numérica (Y)', '01', profList(N), s.y, banFn(s, 'y')) + selectHTML('x', 'Factor (X)', '02', F, s.x, banFn(s, 'x'));
+      if (!factorialSettings()) h += '<p class="hint">Comparaciones por pares del primer factor con corrección de Holm.</p>';
     } else if (key() === 'two') {
       h += selectHTML('y', 'Variable numérica (Y)', '01', profList(N), s.y, banFn(s, 'y')) + selectHTML('a', 'Factor A (se evalúa primero)', '02', F, s.a, banFn(s, 'a')) + selectHTML('b', 'Factor B (se evalúa tras A)', '03', F, s.b, banFn(s, 'b'));
       h += chk('inter', 'Incluir la interacción A:B', s.inter) + '<p class="hint">En <code>anova()</code> el orden importa: cada término se evalúa después de los anteriores (sumas de cuadrados secuenciales).</p>';
@@ -914,7 +917,7 @@
       o.test = 'ANOVA de dos factores · Wald con diseño (ESS)'; o.why = 'X1 y X2 categóricas · Y numérica (modelo con diseño)'; o.p = rB.p; o.n = r.n;
       o.editorialClassic = { kind: 'two', y: cy.l, a: ca.l, b: cb.l, eta2: r.eta2B, r2: r.r2, interactionP: r.inter ? r.inter.p : null };
       var rw = function (q) { return q ? { F: q.F, q: q.q, df: q.df, p: q.p } : null; };
-      o.raw = { bGivenA: rw(r.bGivenA), aGivenB: rw(r.aGivenB), bAlone: rw(r.bAlone), inter: rw(r.inter) };   // cifras sin formatear (verificación con R)
+      o.raw = { aAlone: rw(r.aAlone), bAlone: rw(r.bAlone), aGivenB: rw(r.aGivenB), bGivenA: rw(r.bGivenA), inter: rw(r.inter) };
       o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rB.q + '; ' + f(rB.df, 0) + ')', f(rB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rB.p)], ['R² ponderado', f(r.r2, 3)]];
       var cellOf = function (x, z) { return r.cells.filter(function (q) { return q.a === x && q.b === z; })[0] || { n: 0 }; };
       o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: A.levels.map(function (x) { return cellOf(x, l); }) }; }), { note: 'Media ponderada por cruce de grupos · barras: IC 95 % de diseño · líneas no paralelas sugieren interacción' });
@@ -925,7 +928,7 @@
       var rowsD = [[ca.k + ' (sola)', r.aAlone], [cb.k + ' (sola)', r.bAlone], [ca.k + ' | ' + cb.k, r.aGivenB], [cb.k + ' | ' + ca.k, r.bGivenA]].concat(r.inter ? [[ca.k + ':' + cb.k, r.inter]] : []);
       o.post = '<table class="res"><thead><tr><th>Contraste de Wald</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsD.map(function (q) { return '<tr><td>' + esc(q[0]) + '</td><td class="r">' + q[1].q + '; ' + f(q[1].df, 0) + '</td><td class="r">' + f(q[1].F, 2) + '</td><td class="r ' + (q[1].p < .05 ? 's' : '') + '">' + fp(q[1].p) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint" style="margin-top:6px">Cada contraste procede de un <code>svyglm</code> con diseño; «A | B» es el efecto de A una vez incluido B.</p>';
       dsgDone(o, D, 'Pr(>F) de «' + cb.k + '» tras «' + ca.k + '» = ' + fp(cmp.p));
-      return dsgFinish(o, D, code, rFactor(fa) + '\n' + rFactor(fb) + '\n' + dsgSetup() + 'des <- subset(des, !is.na(' + rn(cy.k) + ') & !is.na(' + fname(fa) + ') & !is.na(' + fname(fb) + '))   # misma muestra para todos los modelos\nfit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', des)\nrtB <- regTermTest(fit, ~' + fname(fb) + ')   # B tras A\nrtA <- regTermTest(fit, ~' + fname(fa) + ')   # A tras B\nrtBs <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fb) + ', des), ~' + fname(fb) + ')   # B sola' + (s.inter ? '\nrtI <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' * ' + fname(fb) + ', des), ~' + fname(fa) + ':' + fname(fb) + ')   # interacción' : ''));
+      return dsgFinish(o, D, code, rFactor(fa) + '\n' + rFactor(fb) + '\n' + dsgSetup() + 'des <- subset(des, !is.na(' + rn(cy.k) + ') & !is.na(' + fname(fa) + ') & !is.na(' + fname(fb) + '))   # misma muestra para todos los modelos\nfit <- svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', des)\nrtB <- regTermTest(fit, ~' + fname(fb) + ')   # B tras A\nrtA <- regTermTest(fit, ~' + fname(fa) + ')   # A tras B\nrtAs <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ', des), ~' + fname(fa) + ')   # A sola\nrtBs <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fb) + ', des), ~' + fname(fb) + ')   # B sola' + (s.inter ? '\nrtI <- regTermTest(svyglm(' + rn(cy.k) + ' ~ ' + fname(fa) + ' * ' + fname(fb) + ', des), ~' + fname(fa) + ':' + fname(fb) + ')   # interacción' : '') + '\nprint(list(A_sola=rtAs, B_sola=rtBs, A_tras_B=rtA, B_tras_A=rtB' + (s.inter ? ', interaccion=rtI' : '') + '))');
     }
     return dsgFinish(o, D, code);
   };
@@ -1119,7 +1122,7 @@
       o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
         ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
         ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
-        ['Diseño', 'Efecto de diseño mediano ' + f(dmed, 2) + ': la varianza real es ' + f(dmed, 1) + ' veces la de una muestra aleatoria simple del mismo tamaño (n efectiva ≈ n / deff). Los contrastes 01–06 no lo incorporan.']];
+        ['Diseño', 'Efecto de diseño mediano ' + f(dmed, 2) + ': la varianza real es ' + f(dmed, 1) + ' veces la de una muestra aleatoria simple del mismo tamaño (n efectiva ≈ n / deff).']];
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
     // titular del centro: cifra del país de referencia (la resaltada en el gráfico), con su nombre y el contraste con el conjunto
@@ -1167,6 +1170,11 @@
     return { col: zc, num: num, fac: num ? null : factorOf(zc) };
   }
   function zDefaultMode(zc) { return zc.type === 'num' && zc.nuniq > 6 ? 'num' : 'cat'; }
+  function factorialSettings() {
+    if (st.mode !== 'manual' || st.tab !== 'anova') return null;
+    var s = st.sel, z = zSpec(s);
+    return z && !z.num ? { y: s.y, a: s.x, b: s.z, inter: !!s.zi } : null;
+  }
   function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
   // clasificación del cambio al introducir la tercera variable
   function classify(o) { // {pB, pA, pI, eB, eA, xl, zl}
@@ -1381,11 +1389,12 @@
   }
   // D5: variables que entran en el análisis activo (las mismas que nombra la ficha técnica).
   function analysisKeys() {
-    var s = st.sel || {}, m = st.mode, k = m === 'manual' ? st.tab : m, ks;
+    var s = st.sel || {}, m = st.mode, k = m === 'manual' ? st.tab : m, ks, factorial = factorialSettings();
     if (m === 'cty') ks = [s.y, s.gx];
     else if (m === 'reg') ks = [s.y].concat(s.xs || []);
     else if (m === 'clu') ks = (s.vars || []).slice();
     else if (k === 'bin') ks = [s.v];
+    else if (factorial) ks = [factorial.y, factorial.a, factorial.b];
     else if (k === 'two') ks = [s.y, s.a, s.b];
     else if (k === 't') ks = [s.y, s.x];
     else if (k === 'chi' && s.gof) ks = [s.x];
@@ -1414,6 +1423,7 @@
   }
   function descriptivePost(o) {
     var s=st.sel, keys=st.mode==='reg'?[s.y].concat(s.xs||[],s.fe?['cntry']:[]):st.mode==='clu'?(s.vars||[]):st.mode==='cty'?[s.y,s.gx]:[s.x,s.y,s.z,s.v,s.a,s.b];
+    if (o.manual?.tab === 'two') keys = analysisKeys();
     var weighted=st.mode==='cty'||(st.mode==='reg'&&s.design&&s.model!=='ord'&&hasDesign())||(st.mode==='clu'&&s.unit==='cty'&&hasDesign())||(st.mode!=='reg'&&st.mode!=='clu'&&!!(o&&o.dsg)&&hasDesign());
     var w=weighted?st.ds.byK.anweight.v:Array(st.ds.n).fill(1), seen=new Set(), blocks=[], usedMetric=false,usedOrdinal=false;
     keys.forEach(function(k){var c=st.ds.byK[k];if(!c||seen.has(k)||c.hidden)return;seen.add(k);
@@ -1486,9 +1496,12 @@
     if (!st.ds) return;
     renderControls();
     curH = H; curK = null;
-    var o; try {
+    var o, factorial; try {
       if (st.full.byK.essround && st.full.byK.essround.nuniq > 1) o = err('Archivo con varias rondas: utilice Inferencia avanzada → Evolución. Las pruebas de esta zona no mezclan rondas.');
-      else o = calc[key()](st.sel);
+      else {
+        factorial = factorialSettings();
+        o = factorial ? calc.two(factorial) : calc[key()](st.sel);
+      }
     } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
     $('msg').innerHTML = '';
     if (o.error) {
@@ -1500,9 +1513,9 @@
     // Conservar el contraste de origen antes de restringir la inferencia poblacional.
     // Un p clásico no es un p ajustado por diseño; solo sirve como evidencia condicional.
     o.editorialInference={p:!o.noP&&Number.isFinite(o.p)?o.p:null,n:o.n,controlled:false,design:!!o.dsg||!!(st.mode==='reg'&&o.editorial&&o.editorial.design)};
-    if (st.mode !== 'auto') o.manual = { tab: st.tab, sel: st.sel };
+    if (st.mode !== 'auto') o.manual = factorial ? { tab: 'two', sel: factorial } : { tab: st.tab, sel: st.sel };
     if (st.mode === 'cty') o.post = (o.post || '') + distributionPost();
-    if (st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
+    if (!factorial && st.sel.z && ROLES[key()] && key() !== 'bin' && key() !== 'two') {
       var baseH = curH, baseK = curK; o.chartKind = o.chartKind || baseK; var c; try { c = control(o, st.sel); } catch (e) { c = err('No se pudo añadir la tercera variable (' + e.message + ').'); }
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
       else { o.editorialInference.controlled=true; o.ctl = ctlInfo(c, o.manual.tab, (st.ds.byK[o.manual.sel.y] || {}).l || 'la variable resultado');
@@ -1513,7 +1526,7 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });
     document.querySelectorAll('#modeseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === st.mode); if (b.getAttribute('data-m') === 'cty') b.disabled = !hasDesign(); });
     $('tabs').style.display = (st.mode === 'clu' || st.mode === 'reg') ? 'none' : '';
-    $('modehint').textContent = EXT.hint && EXT.hint[st.mode] ? EXT.hint[st.mode] : st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : st.mode === 'cty' ? 'Compara los países elegidos (solo la selección) con la ponderación y el diseño muestral del ESS (anweight, psu, stratum); las pestañas 01–06 no se usan en este modo.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Binomial y Dos factores solo están disponibles en este modo.';
+    $('modehint').textContent = EXT.hint && EXT.hint[st.mode] ? EXT.hint[st.mode] : st.mode === 'auto' ? 'El asistente elige el contraste según el tipo de las dos variables; la pestaña en rojo es el análisis que se está ejecutando.' : st.mode === 'cty' ? 'Compara los países elegidos (solo la selección) con la ponderación y el diseño muestral del ESS (anweight, psu, stratum); las pruebas del modo manual no se usan en este modo.' : 'Usted fija la prueba; la pestaña en rojo es la que se ejecuta. Puede añadir un segundo factor desde ANOVA.';
     if (st.mode !== 'cty' && !(st.mode === 'reg' && st.sel.design) && !(st.mode === 'clu' && st.sel.unit === 'cty') && !o.dsg && st.full && st.full.byK.cntry && st.ctys.length > 1) $('msg').innerHTML += '<div class="err">Muestra conjunta de ' + factorOf(st.ds.byK.cntry).levels.length + ' países (' + esc(ctyLabel()) + ') sin ponderar: cada país pesa por su tamaño muestral y no por su población, y el contraste ignora el diseño. Úselo para explorar; para comparar países use «Países · con diseño muestral».</div>';
     o.exploratory = !!(st.meta.ess && !o.dsg && (st.mode === 'auto' || st.mode === 'manual' || st.mode === 'clu' || (st.mode === 'reg' && (!st.sel.design || st.sel.model === 'ord'))));
     if (o.exploratory) {
@@ -1530,6 +1543,7 @@
     // Los valores agregados provienen del resultado ya calculado; no se recalculan a partir del titular o del gráfico.
     o.resultadoComun = window.Resultado.resumen({metodo:o.test,n:o.n,nSeleccion:st.ds.n,unidad:st.mode==='clu'&&st.sel.unit==='cty'?'países':'filas',p:o.p,descriptivo:!!o.noP,exploratorio:o.exploratory,fiabilidad:o.reliab,diseno:(o.dsg||st.mode==='cty'||o.editorialInference.design)?{peso:'anweight',estrato:'stratum',psu:'psu',gl:o.dsg&&o.dsg.df||o.margenes&&o.margenes.base&&o.margenes.base.diseno.gl||null,metodo:'Taylor',solitarias:'fail'}:null,filas:window.Resultado.filasConsola(o),pares:o.countryPairs||o.dsg&&o.dsg.pairs});
     o.resultadoComun.sensitivity=o.sensitivity||null;
+    if (o.dsg?.kind === 'anova2') o.resultadoComun.wald = o.raw;
     // Los resultados secundarios siguen disponibles, pero el lector debe distinguir
     // sus contrastes de referencia de la decisión de publicación.
     if(o.sensitivity&&o.sensitivity.blocked){
