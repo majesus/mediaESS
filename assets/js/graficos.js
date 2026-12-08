@@ -56,12 +56,14 @@
       var figData = Object.assign({}, base, {
         title: c.exportTitle || base.title,
         kicker: c.title,
+        plotNote: null,
         viewBox: '0 0 ' + A.W + ' ' + Math.round(c.h),
         o: Object.assign({}, base.o, { svg: c.svg, reliab: c.exportReliability || base.o.reliab }),
         results: [c.note].concat(o.sensitivity && o.sensitivity.blocked ? [o.sensitivity.notice] : [])
       });
       if (Number.isFinite(c.exportN)) figData.chips = base.chips.map(function (chip) {
-        return chip[0] === 'Muestra' ? ['Muestra', 'n = ' + A.f(c.exportN, 0)] : chip;
+        if (chip[0] === 'Muestra') return ['Muestra', 'n = ' + A.f(c.exportN, 0)];
+        return chip[0] === 'Contrastes' ? ['Estimación', chip[1]] : chip;
       });
       ['svg', 'png'].forEach(function (format, j) {
         box.children[j].addEventListener('click', function () {
