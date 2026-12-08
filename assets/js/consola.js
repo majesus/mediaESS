@@ -903,6 +903,11 @@
     o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rowB.df + '; ' + m.res.df + ')', f(rowB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rowB.p)], ['R² del modelo', f(m.r2, 3)]];
     var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length);
     o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }), { note: 'Media por cruce de grupos · barras: IC 95 % · líneas no paralelas sugieren interacción' }); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
+    if (B.levels.length <= ZMAX) {
+      o.sampleProfile = { kind: 'lines', title: 'Perfil del cruce en la muestra · n = ' + f(y.length, 0),
+        note: 'Medias sin ponderar en los casos completos de los dos factores. La línea discontinua es el total de la muestra por nivel del primer factor.',
+        svg: sampleFactorProfile(y, A, B, grid), h: curH };
+    }
     var pAlone = mB.rows[0].p, FA = mB.rows[0].F;
     o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» no aporta tras «' + ca.k + '»');
     o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + (pAlone < .001 ? '< 0,001' : '= ' + f(pAlone, 4)) + '. Tras controlar «' + ca.k + '»: F = ' + f(rowB.F, 2) + ', p ' + (rowB.p < .001 ? '< 0,001' : '= ' + f(rowB.p, 3)) + (rowI ? '. Interacción: p ' + (rowI.p < .001 ? '< 0,001' : '= ' + f(rowI.p, 3)) + '.' : '.')],
@@ -1175,6 +1180,35 @@
     var s = st.sel, z = zSpec(s);
     return z && !z.num ? { y: s.y, a: s.x, b: s.z, inter: !!s.zi } : null;
   }
+  function addFactorialCharts(o, s) {
+    var mainH = curH, mainKind = curK;
+    try {
+      var first = calc.anova({ y: s.y, x: s.a });
+      if (!first.error) {
+        var scope = 'Primer factor por separado · n = ' + f(first.n, 0);
+        var note = 'Incluye las respuestas válidas del resultado y del primer factor, con independencia de si hay respuesta en el segundo factor.';
+        if (!first.dsg) note += ' Cifras descriptivas de la muestra sin ponderar.';
+        var caution = first.sensitivity;
+        if (caution && (caution.blocked || caution.partial)) note += ' ' + caution.notice;
+        o.charts2 = [{ kind: curK, title: 'Medias · ' + scope, note: note, svg: first.svg, h: curH }];
+        (first.charts2 || []).forEach(function (chart) {
+          o.charts2.push(Object.assign({}, chart, {
+            title: chart.title + ' · ' + scope,
+            note: chart.note + ' ' + note,
+            exportTitle: first.cap,
+            exportN: first.n,
+            exportReliability: reliability(first),
+            exportName: 'mediaESS_anova_primer_factor_pares'
+          }));
+        });
+      }
+    } catch (e) {
+      o.post += '<p class="hint">No se pudo calcular el gráfico del primer factor por separado.</p>';
+    } finally {
+      curH = mainH; curK = mainKind;
+    }
+    if (o.sampleProfile) (o.charts2 || (o.charts2 = [])).push(o.sampleProfile);
+  }
   function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
   // clasificación del cambio al introducir la tercera variable
   function classify(o) { // {pB, pA, pI, eB, eA, xl, zl}
@@ -1237,6 +1271,12 @@
     if (tab === 't') { var i1 = fx.levels.indexOf(b.l1), i2 = fx.levels.indexOf(b.l2); fx = { codes: fx.codes.map(function (c) { return c === i1 ? 0 : c === i2 ? 1 : null; }), levels: [b.l1, b.l2] }; }
     return { cy: cy, cx: cx, fx: fx };
   }
+  function sampleFactorProfile(y, A, B, grid) {
+    var marg = cellGrid(y, A.codes, y.map(function () { return 0; }), A.levels.length, 1)[0];
+    var series = B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; });
+    series.push({ label: 'Total', color: DARK, dash: true, pts: marg });
+    return chartLines(A.levels, series, { note: 'Media e IC 95 % por nivel de Z · línea discontinua: total, sin controlar' });
+  }
   function ctlTwoWay(o, s, b, Z, tab) {
     var g = grpSetup(b, tab), cy = g.cy, cx = g.cx, zc = Z.col, fz = Z.fac;
     var idx = dupes([cy.v, g.fx.codes, fz.codes]), y = idx.map(function (i) { return cy.v[i]; });
@@ -1252,9 +1292,8 @@
       { c: [esc(zc.k), rz.df, f(rz.F, 2), fp(rz.p), f(rz.eta2p, 3)], sig: { 3: rz.p < .05 } },
       { c: [esc(cx.k) + ' <i>tras ' + esc(zc.k) + '</i>', rx.df, f(rx.F, 2), fp(rx.p), f(rx.eta2p, 3)], sig: { 3: rx.p < .05 }, cls: 'key' }];
     if (ri) rows.push({ c: [esc(cx.k) + ' × ' + esc(zc.k), ri.df, f(ri.F, 2), fp(ri.p), f(ri.eta2p, 3)], sig: { 3: ri.p < .05 } });
-    var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length), marg = cellGrid(y, A.codes, y.map(function () { return 0; }), A.levels.length, 1)[0];
-    var series = B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }).concat([{ label: 'Total', color: DARK, dash: true, pts: marg }]);
-    var r = { n: y.length, cl: cl, svg: chartLines(A.levels, series, { note: 'Media e IC 95 % por nivel de Z · línea discontinua: total, sin controlar' }), cap: cy.l + ' · ' + cx.l.toLowerCase() + ' × ' + zc.l.toLowerCase() };
+    var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length);
+    var r = { n: y.length, cl: cl, svg: sampleFactorProfile(y, A, B, grid), cap: cy.l + ' · ' + cx.l.toLowerCase() + ' × ' + zc.l.toLowerCase() };
     r.post = ctlCard(zc.l, ['Término', 'gl', 'F', 'p', 'η² parcial'], rows, cl, 'Modelo secuencial: «' + esc(zc.k) + '» entra primero y «' + esc(cx.k) + '» se evalúa después.');
     r.three = ['Control', 'Sin controlar, «' + cx.k + '»: F = ' + f(mB.rows[0].F, 2) + ', ' + pTxt(mB.rows[0].p) + '. Tras «' + zc.k + '»: F = ' + f(rx.F, 2) + ', ' + pTxt(rx.p) + (ri ? '; interacción: ' + pTxt(ri.p) : '') + '. ' + cl.t];
     var fa = rFactor(factorOf(cx)), fzc = rFactor(factorOf(zc));
@@ -1501,6 +1540,7 @@
       else {
         factorial = factorialSettings();
         o = factorial ? calc.two(factorial) : calc[key()](st.sel);
+        if (factorial && !o.error) addFactorialCharts(o, factorial);
       }
     } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
     $('msg').innerHTML = '';

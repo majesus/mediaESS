@@ -64,6 +64,25 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       await page.selectOption('#controls select[data-k="z"]', 'sexo');
       await page.locator('#controls input[data-k="zi"]').setChecked(interaction);
       assert.deepEqual(await factorialOutput(), legacy);
+      assert.deepEqual(await page.locator('#chartsKey .subchart').evaluateAll(nodes => nodes.map(n => n.dataset.kind)),
+        ['means', 'pairIntervals', 'lines']);
+      if (interaction) {
+        const charts = await page.evaluate(() => {
+          const A = window.__ess, st = A.st, current = window.__mediaESS.result.charts2;
+          const previous = { mode: st.mode, tab: st.tab, sel: st.sel };
+          st.mode = 'auto';
+          st.sel = { y: 'rlgdgr', x: 'edad_t', z: 'sexo', zi: true, zm: 'cat', mode: 'num' };
+          A.renderAll();
+          const base = window.__mediaESS.result;
+          const reference = [base.svg, ...base.charts2.map(c => c.svg)];
+          Object.assign(st, previous);
+          A.renderAll();
+          return { actual: current.map(c => c.svg), reference };
+        });
+        assert.deepEqual(charts.actual, charts.reference);
+        const pairsSvg = await downloadFile('#chartsKey [data-kind="pairIntervals"] button:first-child');
+        assert.match(pairsSvg.toString(), /primer factor por separado/i);
+      }
     }
     await page.locator('#figxWrap').evaluate(e => { e.open = false; });
     await page.locator('#mtabs button[data-i="0"]').click();
