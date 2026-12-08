@@ -16,13 +16,57 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForFunction(()=>window.__ess?.st?.full && document.querySelector('#asCase')?.value==='-1' && document.querySelector('#headline:not([hidden])'));
     // análisis por defecto: ANOVA de la valoración de la inmigración por tramo de edad, con sexo como control e interacción
     assert.deepEqual(await page.evaluate(()=>{const s=window.__ess.st;return [s.mode,s.tab,s.sel.y,s.sel.x,s.sel.z,!!s.sel.zi];}),['manual','anova','imwbcnt','edad_t','sexo',true]);
+    // El recorrido unificado debe conservar las salidas efectivas del formulario factorial.
+    async function downloadFile(selector) {
+      const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).click()]);
+      return fs.readFileSync(await file.path());
+    }
+    async function factorialOutput() {
+      const screen = await page.evaluate(() => {
+        const o = window.__mediaESS.result;
+        return { wald: o.dsg, table: document.querySelector('#post').innerHTML,
+          svg: document.querySelector('#svg').outerHTML, code: document.querySelector('#rcode').textContent };
+      });
+      await page.locator('#figxWrap').evaluate(e => { e.open = true; });
+      const json = JSON.parse(await downloadFile('#dlrecipe'));
+      delete json.exploration; // El historial incluye la hora de cada visita.
+      const svg = await downloadFile('#svgx');
+      const png = await downloadFile('#pngx');
+      return { screen, json, svg, png };
+    }
+    for (const interaction of [true, false]) {
+      await page.evaluate(inter => {
+        const A = window.__ess;
+        A.setCountries(['ES']);
+        A.st.tab = 'two';
+        A.st.sel = { y: 'rlgdgr', a: 'edad_t', b: 'sexo', inter };
+        A.renderAll();
+      }, interaction);
+      const legacy = await factorialOutput();
+      assert.match(legacy.screen.table, /Contraste de Wald/);
+      assert.equal(!!legacy.screen.wald.inter, interaction);
+      assert.deepEqual(Object.keys(legacy.json.commonResult.wald), ['aAlone','bAlone','aGivenB','bGivenA','inter']);
+      if (interaction) {
+        assert.match(legacy.screen.table, /31,78/);
+        assert.match(legacy.screen.table, /0,310/);
+      }
+      await page.locator('#mtabs button[data-i="4"]').click();
+      await page.selectOption('#controls select[data-k="y"]', 'rlgdgr');
+      await page.selectOption('#controls select[data-k="x"]', 'edad_t');
+      await page.selectOption('#controls select[data-k="z"]', 'sexo');
+      await page.locator('#controls input[data-k="zi"]').setChecked(interaction);
+      assert.deepEqual(await factorialOutput(), legacy);
+    }
+    await page.locator('#figxWrap').evaluate(e => { e.open = false; });
     await page.locator('#mtabs button[data-i="0"]').click();
     await page.waitForFunction(()=>window.__ess.st.mode==='auto'&&document.querySelector('#headline:not([hidden])'));
     await page.evaluate(()=>window.__essCards.load(0));
     await page.waitForFunction(()=>document.querySelector('#asCase')?.value==='0');
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'0');
     assert.equal(await page.evaluate(()=>window.__ess.st.mode),'auto');
-    assert.equal(await page.locator('#mtabs button').count(),12);
+    assert.equal(await page.locator('#mtabs button').count(),11);
+    assert.equal(await page.locator('#mtabs button').filter({ hasText: 'Dos factores' }).count(),0);
+    assert.equal(await page.locator('#tabs [data-t="two"]').count(),0);
     assert(await page.locator('#survey2').isHidden());
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
@@ -99,7 +143,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(/Al tener en cuenta «Sexo»/.test(modal));
     await page.keyboard.press('Escape');
     // H03: el control por una tercera variable no sustituye el gráfico ni el n del resultado base
-    const ctl=await page.evaluate(()=>{const A=window.__ess,st=A.st,sv={mode:st.mode,tab:st.tab,sel:Object.assign({},st.sel)};A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'',zi:false});A.renderAll();const base=window.__mediaESS.result.n;st.sel.z='sexo';A.renderAll();const r=window.__mediaESS.result;const out={base,n:r.n,ch:(r.charts2||[]).filter(c=>/^Control por/.test(c.title)).length};st.mode=sv.mode;st.tab=sv.tab;st.sel=sv.sel;A.renderAll();return out;});
+    const ctl=await page.evaluate(()=>{const A=window.__ess,st=A.st,sv={mode:st.mode,tab:st.tab,sel:Object.assign({},st.sel)};A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'',zi:false});A.renderAll();const base=window.__mediaESS.result.n;st.sel.z='edad';st.sel.zm='num';A.renderAll();const r=window.__mediaESS.result;const out={base,n:r.n,ch:(r.charts2||[]).filter(c=>/^Control por/.test(c.title)).length};st.mode=sv.mode;st.tab=sv.tab;st.sel=sv.sel;A.renderAll();return out;});
     assert.equal(ctl.n,ctl.base);assert.equal(ctl.ch,1);
     // H17: CSV con filas descuadradas o cabeceras repetidas se rechaza con mensaje claro
     const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());d.dismiss();});
@@ -143,7 +187,9 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // La bondad de ajuste y el control por una tercera variable (t, ANOVA, correlación) también usan el diseño.
     const gz=await page.evaluate(()=>{const A=window.__ess,st=A.st;const g=A.calc.chi({x:'estudios',gof:true});A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'sexo',zi:false});A.renderAll();return {g:{dsg:!!g.dsg,p:g.p,code:g.code},post:document.getElementById('post').innerText,code:document.getElementById('rcode').textContent};});
     assert(gz.g.dsg&&gz.g.p<1e-10&&/pf\(W\/\(k - 1\)/.test(gz.g.code));
-    assert(/Con el diseño del ESS: Wald F/.test(gz.post)&&!/contraste clásico, sin diseño muestral; es exploratorio/.test(gz.post)&&/regTermTest\(fit, ~estudios\)/.test(gz.code));
+    assert.match(gz.post,/Contraste de Wald/i);
+    assert.match(gz.post,/estudios\s*\|\s*sexo/);
+    assert.match(gz.code,/regTermTest\(fit, ~estudios\)/);
     await page.locator('#mtabs button[data-i="7"]').click();
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');
     await page.locator('#ctysel summary').click();

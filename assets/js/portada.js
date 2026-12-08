@@ -30,7 +30,7 @@
   var cache = [], booted = false, lastKey = null, list = [], active = -1, PROPS = {};
   function plain(h) { return String(h == null ? '' : h).replace(/<\/?(?:strong|b|i|em|br|sub|sup|code|span|a|small|p|div|button|table|thead|tbody|tr|td|th|ol|ul|li)(?:\s[^>]*)?\/?>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
   function leadOf(c, r) { return c.gx ? sg(r.eu.m) : f(r.eu.m, Math.abs(r.eu.m) >= 100 ? 0 : 2); }
-  var MAN = ['chi', 'bin', 't', 'anova', 'two', 'cor'];
+  var MAN = ['chi', 'bin', 't', 'anova', 'cor'];
   function curKey() { return st.mode === 'manual' ? st.tab : st.mode; }
   // Propuestas por tipo de análisis: cada pestaña ofrece las suyas; «sel» es la configuración parcial que se superpone a los valores por defecto.
   function P(key, tag, title, desc, sel) { return { key: key, tag: tag, title: title, desc: desc, sel: sel }; }
@@ -54,13 +54,12 @@
         P('t', 'Dos grupos', 'Ideología: hombres y mujeres', 'Posición izquierda–derecha (0–10) según el sexo.', { y: 'lrscale', x: 'sexo', l1: 'Hombre', l2: 'Mujer' }),
         P('t', 'Dos grupos', 'Salud percibida: fumadores y no fumadores', 'Salud percibida (1–5) según fume o no actualmente.', { y: 'health', x: 'fuma', l1: 'No', l2: 'Sí' })],
       anova: [
-        P('anova', 'Más de dos grupos', 'Religiosidad según la edad', 'ANOVA de religiosidad (0–10) por tramo de edad, con comparaciones por pares de Holm.', { y: 'rlgdgr', x: 'edad_t' }),
-        P('anova', 'Más de dos grupos', 'Inmigración según los estudios', 'La inmigración mejora el país (0–10) por nivel de estudios.', { y: 'imwbcnt', x: 'estudios' }),
-        P('anova', 'Más de dos grupos', 'Satisfacción con la vida según los ingresos', 'Satisfacción con la vida (0–10) por decil agrupado de ingresos.', { y: 'stflife', x: 'ingresos' })],
-      two: [
-        P('two', 'Dos factores', 'Religiosidad: edad × sexo', 'ANOVA de dos factores con interacción: ¿la brecha por edad es la misma en hombres y mujeres?', { y: 'rlgdgr', a: 'edad_t', b: 'sexo', inter: true }),
-        P('two', 'Dos factores', 'Inmigración: estudios × edad', 'La valoración de la inmigración según estudios y tramo de edad, con interacción.', { y: 'imwbcnt', a: 'estudios', b: 'edad_t', inter: true }),
-        P('two', 'Dos factores', 'Satisfacción con la vida: ingresos × sexo', 'Satisfacción con la vida según ingresos y sexo, con interacción.', { y: 'stflife', a: 'ingresos', b: 'sexo', inter: true })],
+        P('anova', 'Un factor', 'Religiosidad según la edad', 'ANOVA de religiosidad (0–10) por tramo de edad, con comparaciones por pares de Holm.', { y: 'rlgdgr', x: 'edad_t', z: '' }),
+        P('anova', 'Un factor', 'Inmigración según los estudios', 'La inmigración mejora el país (0–10) por nivel de estudios.', { y: 'imwbcnt', x: 'estudios', z: '' }),
+        P('anova', 'Un factor', 'Satisfacción con la vida según los ingresos', 'Satisfacción con la vida (0–10) por decil agrupado de ingresos.', { y: 'stflife', x: 'ingresos', z: '' }),
+        P('anova', 'Dos factores', 'Religiosidad: edad × sexo', '¿Cambian las diferencias de religiosidad por edad según el sexo?', { y: 'rlgdgr', x: 'edad_t', z: 'sexo', zi: true }),
+        P('anova', 'Dos factores', 'Inmigración: estudios × edad', 'La valoración de la inmigración según estudios y tramo de edad, con interacción.', { y: 'imwbcnt', x: 'estudios', z: 'edad_t', zi: true }),
+        P('anova', 'Dos factores', 'Satisfacción con la vida: ingresos × sexo', 'Satisfacción con la vida según ingresos y sexo, con interacción.', { y: 'stflife', x: 'ingresos', z: 'sexo', zi: true })],
       cor: [
         P('cor', 'Correlación', 'Edad y religiosidad', 'r de Pearson entre la edad en años y la religiosidad (0–10).', { x: 'edad', y: 'rlgdgr' }),
         P('cor', 'Correlación', 'Edad y noticias diarias', 'r de Pearson entre la edad y los minutos diarios dedicados a noticias.', { x: 'edad', y: 'nwspol' }),
@@ -88,7 +87,7 @@
   function okP(p) {
     var F = st.full; if (!F||!st.meta.ess) return false;
     var s = p.sel, B = F.byK, good = true;
-    ['x', 'y', 'a', 'b', 'v', 'gx'].forEach(function (k) { if (s[k] && !B[s[k]]) good = false; });
+    ['x', 'y', 'z', 'v', 'gx'].forEach(function (k) { if (s[k] && !B[s[k]]) good = false; });
     (s.xs || []).concat(s.vars || []).forEach(function (k) { if (!B[k]) good = false; });
     if (!good) return false;
     function has(col, lv) { return !lv || B[col].v.indexOf(lv) >= 0; } // sin factorOf: su caché pertenece a la vista por países

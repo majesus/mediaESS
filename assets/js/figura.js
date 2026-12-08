@@ -7,8 +7,9 @@
   function plain(h) { return String(h).replace(/<\/?(?:strong|b|i|em|br|sub|sup|code|span|a|small|p|div|button|table|thead|tbody|tr|td|th|ol|ul|li)(?:\s[^>]*)?\/?>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
   function trunc(t, n) { t = plain(t); if (t.length <= n) return t; var c = t.slice(0, n - 1), i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c) + '…'; }
   function lab(k) { var c = st.ds && st.ds.byK[k]; return c ? c.l : k; }
-  function varsText() {
+  function varsText(o) {
     var s = st.sel, m = st.mode, k = m === 'manual' ? st.tab : m, p = [];
+    if (m === 'manual' && o.manual?.tab === 'two') { k = 'two'; s = o.manual.sel; }
     if (m === 'cty') { var cy = st.full.byK[s.y]; if (!cy) return ''; p.push(cy.l + (cy.type === 'cat' && s.lv ? ' = «' + s.lv + '»' : '')); if (s.gx && st.full.byK[s.gx]) p.push('brecha ' + st.full.byK[s.gx].l + ' (' + s.ga + ' − ' + s.gb + ')'); return p.join(' · '); }
     if (m === 'clu' || m === 'reg') return '';
     if (k === 'bin') return lab(s.v) + ' = «' + s.lv + '» frente a p₀ = ' + f(s.p0 * 100, 1) + ' %';
@@ -62,7 +63,7 @@
   function fichaFor(o) {
     var rows = [], extra = o.ficha || [], map = {};
     var base = [['Población', popText()], ['Análisis', plain(o.test) + (o.why ? ' · ' + plain(o.why) : '')]];
-    var v = varsText(); if (v) base.push(['Variables', v]);
+    var v = varsText(o); if (v) base.push(['Variables', v]);
     base.push(['Muestra', (st.mode === 'clu' && st.sel.unit === 'cty' ? 'n = ' + f(o.n, 0) + ' países' : 'n = ' + f(o.n, 0) + (st.meta.ess ? ' personas entrevistadas' : ' filas')) + (scopeText() ? ' · ' + scopeText() : '')]);
     base.push(['Ponderación y diseño', o.dsg || st.mode === 'cty' || (st.mode==='reg'&&st.sel.design&&st.sel.model!=='ord'&&A.hasDesign()) ? 'Ponderado con anweight · errores típicos de linealización de Taylor (psu, stratum)' : 'Sin ponderar (muestreo aleatorio simple); describe la muestra']);
     if (st.mode !== 'clu' && st.mode !== 'reg') base.push(['Valores perdidos', st.mode === 'cty' ? 'Se excluyen las filas con Y perdida; siguen definiendo estratos y conglomerados' : o.dsg ? 'Respuestas válidas en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + '); las demás filas siguen definiendo estratos y conglomerados (estimación por dominio)' : 'Casos completos en las variables del análisis (n = ' + f(o.n, 0) + ' de ' + f(st.ds ? st.ds.n : o.n, 0) + ')']);
@@ -96,7 +97,8 @@
   function render(o) {
     var scope = countryNames();
     $('chart-scope').textContent = $('result-scope').textContent = scope ? 'Ámbito seleccionado: ' + scope : '';
-    var recipe = { dataset: st.meta.id, source: dataText(), countries: codesNow().slice(), mode: st.mode, tab: st.tab, settings: JSON.parse(JSON.stringify(st.sel)) };
+    var settings = st.mode === 'manual' && o.manual?.tab === 'two' ? o.manual : { tab: st.tab, sel: st.sel };
+    var recipe = { dataset: st.meta.id, source: dataText(), countries: codesNow().slice(), mode: st.mode, tab: settings.tab, settings: JSON.parse(JSON.stringify(settings.sel)) };
     var signature = JSON.stringify(recipe);
     if (!searches.has(signature)) searches.set(signature, {recipe:recipe, time:new Date().toISOString()});
     o.recipe = recipe;
