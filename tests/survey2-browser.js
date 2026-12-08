@@ -18,8 +18,16 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.deepEqual(await page.evaluate(()=>{const s=window.__ess.st;return [s.mode,s.tab,s.sel.y,s.sel.x,s.sel.z,!!s.sel.zi];}),['manual','anova','imwbcnt','edad_t','sexo',true]);
     // El recorrido unificado debe conservar las salidas efectivas del formulario factorial.
     async function downloadFile(selector) {
-      const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).click()]);
-      return fs.readFileSync(await file.path());
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const [file] = await Promise.all([
+            page.waitForEvent('download', { timeout: 12000 }), page.locator(selector).click({ timeout: 5000 })
+          ]);
+          return fs.readFileSync(await file.path());
+        } catch (error) {
+          if (error.name !== 'TimeoutError' || attempt === 2) throw new Error(selector + ': ' + error.message);
+        }
+      }
     }
     async function factorialOutput() {
       const screen = await page.evaluate(() => {
@@ -30,8 +38,8 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       await page.locator('#figxWrap').evaluate(e => { e.open = true; });
       const json = JSON.parse(await downloadFile('#dlrecipe'));
       delete json.exploration; // El historial incluye la hora de cada visita.
-      const svg = await downloadFile('#svgx');
-      const png = await downloadFile('#pngx');
+      const svg = await downloadFile('#dlsvg');
+      const png = await downloadFile('#dlpng');
       return { screen, json, svg, png };
     }
     for (const interaction of [true, false]) {
