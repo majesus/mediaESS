@@ -40,7 +40,9 @@
         P('auto', 'Perfil · edad', '¿Cambian los valores con la edad?', 'Buscar diversión y placer (1–6) según el tramo de edad.', { x: 'edad_t', y: 'i_fun', mode: 'num' }),
         P('auto', 'Perfil · estudios', '¿Se opina distinto según los estudios?', 'Valoración de la inmigración (0–10) según el nivel de estudios.', { x: 'estudios', y: 'imwbcnt', mode: 'num' }),
         P('auto', 'Perfil · sexo', '¿Difiere el gusto por el riesgo entre sexos?', 'Gusto por el riesgo (0–6) según el sexo.', { x: 'sexo', y: 'likrisk', mode: 'num' }),
-        P('auto', 'Perfil · edad', '¿Qué porcentaje valora la tradición?', 'Seguir la tradición, en categorías y porcentajes, según el tramo de edad.', { x: 'edad_t', y: 'i_tra', mode: 'cat' })],
+        P('auto', 'Perfil · edad', '¿Qué porcentaje valora la tradición?', 'Seguir la tradición, en categorías y porcentajes, según el tramo de edad.', { x: 'edad_t', y: 'i_tra', mode: 'cat' }),
+        P('auto', 'Perfil · estudios', '¿Se informan igual según los estudios?', 'Minutos diarios dedicados a noticias según el nivel de estudios.', { x: 'estudios', y: 'nwspol', mode: 'num' }),
+        P('auto', 'Perfil · ingresos', '¿Se vive mejor con más ingresos?', 'Satisfacción con la vida (0–10) según el nivel de ingresos.', { x: 'ingresos', y: 'stflife', mode: 'num' })],
       chi: [
         P('chi', 'Asociación entre categorías', 'Sexo y consumo de tabaco', 'Tabla de contingencia sexo × fumar actualmente; residuos tipificados por celda.', { x: 'sexo', y: 'fuma' }),
         P('chi', 'Asociación entre categorías', 'Estudios y uso diario de Internet', 'Nivel de estudios × usa Internet a diario.', { x: 'estudios', y: 'netdia' }),
@@ -68,7 +70,9 @@
         P('clu', 'Países · k-means', '¿Qué países se parecen en valores?', 'Agrupa los países por los cuatro índices de Schwartz; k elegido por la silueta.', { unit: 'cty', algo: 'kmeans', auto: true, vars: ['v_ape', 'v_pro', 'v_con', 'v_tra'] }),
         P('clu', 'Países · Ward', 'Actitudes sociales y políticas', 'Agrupamiento jerárquico de países por confianza, interés político, ideología, religiosidad e inmigración.', { unit: 'cty', algo: 'ward', auto: true, vars: ['ppltrst', 'polintr', 'lrscale', 'rlgdgr', 'imwbcnt'] }),
         P('clu', 'Países · HDBSCAN', '¿Hay países atípicos?', 'HDBSCAN deja como ruido los países que no pertenecen a ningún grupo denso.', { unit: 'cty', algo: 'hdbscan', mcs: 3, vars: ['ppltrst', 'polintr', 'lrscale', 'rlgdgr', 'imwbcnt'] }),
-        P('clu', 'Personas · k-means', 'Perfiles de bienestar y estilo de vida', 'Agrupa personas por satisfacción, felicidad, salud, vida social y deporte; k por la silueta.', { unit: 'pers', algo: 'kmeans', auto: true, vars: ['stflife', 'happy', 'health', 'sclmeet', 'dosprt'] })],
+        P('clu', 'Personas · k-means', 'Perfiles de bienestar y estilo de vida', 'Agrupa personas por satisfacción, felicidad, salud, vida social y deporte; k por la silueta.', { unit: 'pers', algo: 'kmeans', auto: true, vars: ['stflife', 'happy', 'health', 'sclmeet', 'dosprt'] }),
+        P('clu', 'Países · k-means', '¿Qué países se parecen en bienestar?', 'Agrupa los países por satisfacción con la vida, felicidad, salud y vida social; k por la silueta.', { unit: 'cty', algo: 'kmeans', auto: true, vars: ['stflife', 'happy', 'health', 'sclmeet'] }),
+        P('clu', 'Personas · k-means', 'Perfiles de valores personales', 'Agrupa personas por los cuatro índices de Schwartz; k por la silueta.', { unit: 'pers', algo: 'kmeans', auto: true, vars: ['v_ape', 'v_pro', 'v_con', 'v_tra'] })],
       reg: [
         P('reg', 'Regresión lineal', '¿Qué se asocia con valorar la inmigración?', 'MCO con sexo, edad, estudios e ingresos como predictores; coeficientes con IC 95 %.', { y: 'imwbcnt', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'] }),
         P('reg', 'Regresión lineal', 'Satisfacción con la vida', 'MCO con ingresos, estudios, edad, sexo y salud percibida.', { y: 'stflife', model: 'lm', xs: ['ingresos', 'estudios', 'edad', 'sexo', 'health'] }),
@@ -76,7 +80,9 @@
         P('reg', 'Curva flexible', '¿Es lineal la relación entre la edad y valorar la inmigración?', 'Spline cúbico restringido de la edad con el resto de predictores en su media; contraste de no linealidad.', { y: 'imwbcnt', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'], focal: 'edad', form: 'rcs', knots: '4' }),
         P('reg', 'Interacción', '¿Cambia la satisfacción con la vida con la edad de forma distinta según el sexo?', 'Una curva por sexo (polinomio de grado 2) y contraste de la interacción.', { y: 'stflife', model: 'lm', xs: ['sexo', 'edad', 'estudios', 'ingresos'], focal: 'edad', form: 'poly2', mod: 'sexo' }),
         P('reg', 'Logística con curva', '¿Cómo varía fumar con la edad en hombres y mujeres?', 'Probabilidad prevista de fumar según la edad (spline) para cada sexo, con banda de confianza.', { y: 'fuma', model: 'logit', lv: 'Sí', xs: ['sexo', 'edad', 'estudios', 'ingresos'], focal: 'edad', form: 'rcs', knots: '4', mod: 'sexo' }),
-        P('reg', 'Odds proporcionales', 'Religiosidad (0–10)', 'Modelo ordinal de religiosidad según edad, sexo y estudios.', { y: 'rlgdgr', model: 'ord', xs: ['edad', 'sexo', 'estudios'] })]
+        P('reg', 'Odds proporcionales', 'Religiosidad (0–10)', 'Modelo ordinal de religiosidad según edad, sexo y estudios.', { y: 'rlgdgr', model: 'ord', xs: ['edad', 'sexo', 'estudios'] }),
+        P('reg', 'Regresión lineal', 'Felicidad', 'MCO con ingresos, estudios, edad, sexo y salud percibida.', { y: 'happy', model: 'lm', xs: ['ingresos', 'estudios', 'edad', 'sexo', 'health'] }),
+        P('reg', 'Regresión logística', '¿Quién usa Internet a diario?', 'Odds ratio de usar Internet a diario según sexo, edad, estudios e ingresos.', { y: 'netdia', model: 'logit', lv: 'Sí', xs: ['sexo', 'edad', 'estudios', 'ingresos'] })]
     };
     D.cty = CARDS.map(function (c, i) {
       if (c.open === 'clu') return null;
@@ -121,6 +127,8 @@
     var p = list[i]; if (!p) return;
     st.saved = {};
     if (MAN.indexOf(p.key) >= 0) { st.mode = 'manual'; st.tab = p.key; } else st.mode = p.key;
+    // agrupar países exige varios países: la propuesta usa los 30 en lugar de la selección actual
+    if (p.key === 'clu' && p.sel.unit === 'cty' && !A.ctyIsAll()) A.setCountries(A.ctyAll());
     A.setDefaults();
     if (p.key === 'cty') st.sel = Object.assign({}, st.sel, p.sel, { ref: st.ctys.length === 1 ? st.ctys[0] : 'ES' });
     else st.sel = Object.assign({}, st.sel, p.sel);
