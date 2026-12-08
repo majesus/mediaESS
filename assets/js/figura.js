@@ -96,7 +96,9 @@
   var searches = new Map();
   function render(o) {
     var scope = countryNames();
-    $('chart-scope').textContent = $('result-scope').textContent = scope ? 'Ámbito seleccionado: ' + scope : '';
+    $('result-scope').textContent = scope ? 'Ámbito seleccionado: ' + scope : '';
+    var plotNote = o.primarySampleProfile?.note;
+    $('chart-scope').textContent = [$('result-scope').textContent, plotNote].filter(Boolean).join(' · ');
     var settings = st.mode === 'manual' && o.manual?.tab === 'two' ? o.manual : { tab: st.tab, sel: st.sel };
     var recipe = { dataset: st.meta.id, source: dataText(), countries: codesNow().slice(), mode: st.mode, tab: settings.tab, settings: JSON.parse(JSON.stringify(settings.sel)) };
     var signature = JSON.stringify(recipe);
@@ -104,6 +106,10 @@
     o.recipe = recipe;
     if (o.exploratory) { cur = null; $('figxWrap').style.display = 'none'; document.querySelector('.fx-act').style.display = 'none'; return; }
     var fig = { title: plain(o.cap || o.test).replace(/^La inmigración mejora el país/i, 'Opinión sobre si la inmigración mejora el país'), kicker: plain(o.test), results: resultsFor(o), ficha: fichaFor(o), chips: chipsFor(o), scope: scope };
+    if (plotNote) {
+      fig.plotNote = plotNote;
+      fig.chips = fig.chips.map(function (chip) { return chip[0] === 'Estimación' ? ['Contrastes', chip[1]] : chip; });
+    }
     fig.tweet = tweetFor(o, fig); fig.o = o; cur = fig;
     $('fxres').innerHTML = fig.results.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     $('fxfic').innerHTML = fig.ficha.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
@@ -128,6 +134,7 @@
     lines(fig.title,44,800,DARK); y+=10;
     if(fig.scope) lines('Países: '+fig.scope,25,600,DARK);
     lines(fig.chips.map(function(c){return c[0]+': '+c[1];}).join('  ·  '),23,600,DARK); y+=18;
+    if (fig.plotNote) { lines(fig.plotNote, 23, 600, DARK); y += 12; }
     s+='<rect x="'+pad+'" y="'+y+'" width="'+width+'" height="'+gh+'" fill="#fff"/>';
     s+='<svg x="'+pad+'" y="'+y+'" width="'+width+'" height="'+gh+'" viewBox="'+vb.join(' ')+'">'+fig.o.svg+'</svg>'; y+=gh+42;
     if(fig.results.length){lines('LECTURA DEL RESULTADO',20,800,RED); y+=4; fig.results.slice(0,3).forEach(function(t){lines(t,25,600,DARK);y+=5;});}

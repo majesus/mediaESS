@@ -904,7 +904,7 @@
     var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length);
     o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }), { note: 'Media por cruce de grupos · barras: IC 95 % · líneas no paralelas sugieren interacción' }); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
     if (B.levels.length <= ZMAX) {
-      o.sampleProfile = { kind: 'lines', title: 'Perfil del cruce en la muestra · n = ' + f(y.length, 0),
+      o.sampleProfile = { kind: 'lines', n: y.length, title: 'Perfil del cruce en la muestra · n = ' + f(y.length, 0),
         note: 'Medias sin ponderar en los casos completos de los dos factores. La línea discontinua es el total de la muestra por nivel del primer factor.',
         svg: sampleFactorProfile(y, A, B, grid), h: curH };
     }
@@ -1207,7 +1207,7 @@
     } finally {
       curH = mainH; curK = mainKind;
     }
-    if (o.sampleProfile) (o.charts2 || (o.charts2 = [])).push(o.sampleProfile);
+    if (o.sampleProfile && !o.primarySampleProfile) (o.charts2 || (o.charts2 = [])).push(o.sampleProfile);
   }
   function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
   // clasificación del cambio al introducir la tercera variable
@@ -1540,6 +1540,12 @@
       else {
         factorial = factorialSettings();
         o = factorial ? calc.two(factorial) : calc[key()](st.sel);
+        if (o.sampleProfile && (factorial || st.sel).inter) {
+          o.primarySampleProfile = o.sampleProfile;
+          o.svg = o.sampleProfile.svg;
+          curK = o.sampleProfile.kind;
+          curH = o.sampleProfile.h;
+        }
         if (factorial && !o.error) addFactorialCharts(o, factorial);
       }
     } catch (e) { o = err('No se pudo calcular con esta combinación de variables (' + e.message + ').'); }
@@ -1574,7 +1580,7 @@
       o.verdict = 'Resultado exploratorio: ' + o.verdict;
       o.noP = true;
     }
-    o.chartKind = o.chartKind || curK;     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.n, 0);
+    o.chartKind = o.chartKind || curK;     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.primarySampleProfile?.n ?? o.n, 0);
     // Jerarquía de resultados. La tarjeta negra (portada.js) muestra el titular, la cifra principal, la
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
     // el contraste aplicado con su decisión formal y, plegada, la lectura que no figura en otra zona.
