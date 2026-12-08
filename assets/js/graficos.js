@@ -45,7 +45,32 @@
   function render(o) {
     cur = o && o.extra && o.extra.length ? o.extra : null; curO = o || null;
     $('chartsKey').innerHTML = o && o.charts2 && o.charts2.length ? o.charts2.map(function (c) { return fig(c); }).join('') : '';
-    (o&&o.charts2||[]).forEach(function(c,i){if(!c.exportable||o.exploratory||!window.__essFigura)return;var el=$('chartsKey').children[i],base=window.__essFigura.current();if(!base||!el)return;var box=document.createElement('div');box.className='row';box.innerHTML='<button type="button" class="link">SVG ↓</button><button type="button" class="link">PNG ↓</button><span class="hint" aria-live="polite"></span>';el.append(box);var figData=Object.assign({},base,{kicker:c.title,viewBox:'0 0 '+A.W+' '+Math.round(c.h),o:Object.assign({},base.o,{svg:c.svg}),results:[c.note].concat(o.sensitivity&&o.sensitivity.blocked?[o.sensitivity.notice]:[])});['svg','png'].forEach(function(format,j){box.children[j].addEventListener('click',function(){window.__essFigura.exportFigure(figData,format,'mediaESS_anova_pares',function(t){box.lastElementChild.textContent=t;});});});});
+    (o && o.charts2 || []).forEach(function (c, i) {
+      if (!c.exportable || o.exploratory || !window.__essFigura) return;
+      var el = $('chartsKey').children[i], base = window.__essFigura.current();
+      if (!base || !el) return;
+      var box = document.createElement('div');
+      box.className = 'row';
+      box.innerHTML = '<button type="button" class="link">SVG ↓</button><button type="button" class="link">PNG ↓</button><span class="hint" aria-live="polite"></span>';
+      el.append(box);
+      var figData = Object.assign({}, base, {
+        title: c.exportTitle || base.title,
+        kicker: c.title,
+        viewBox: '0 0 ' + A.W + ' ' + Math.round(c.h),
+        o: Object.assign({}, base.o, { svg: c.svg, reliab: c.exportReliability || base.o.reliab }),
+        results: [c.note].concat(o.sensitivity && o.sensitivity.blocked ? [o.sensitivity.notice] : [])
+      });
+      if (Number.isFinite(c.exportN)) figData.chips = base.chips.map(function (chip) {
+        return chip[0] === 'Muestra' ? ['Muestra', 'n = ' + A.f(c.exportN, 0)] : chip;
+      });
+      ['svg', 'png'].forEach(function (format, j) {
+        box.children[j].addEventListener('click', function () {
+          window.__essFigura.exportFigure(figData, format, c.exportName || 'mediaESS_anova_pares', function (t) {
+            box.lastElementChild.textContent = t;
+          });
+        });
+      });
+    });
     var zh = $('zoomHint'); if (zh) zh.hidden = !(o && o.svg && KIND[o.chartKind]);
     [].forEach.call(document.querySelectorAll('#svg, #chartsKey .subchart svg'), function (e) {
       var fg = e.closest('.subchart'), ok = e.id === 'svg' ? !!(o && KIND[o.chartKind]) : !!(fg && KIND[fg.getAttribute('data-kind')]);
