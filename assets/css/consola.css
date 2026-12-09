@@ -492,3 +492,5 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes flash-hint{0%,60%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 .flash-hint{animation:flash-hint 2.4s ease-out}
+
+.ctl input:disabled{opacity:.45;cursor:not-allowed;background:rgba(26,26,26,.05)}
