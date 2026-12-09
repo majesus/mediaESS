@@ -15,7 +15,7 @@
       def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'imwbcnt', x: 'edad_t', z: 'sexo' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
   var TABS = [
-    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
+    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 'Prueba t' },
     { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'cor', n: '05', l: 'Correlación' }
   ];
 
@@ -420,7 +420,7 @@
       nz = s.gof ? '02' : '03';
       h += chk('gof', 'Bondad de ajuste (una sola variable, proporciones iguales)', s.gof);
       if (!s.gof) h += chk('yates', 'Corrección de Yates en tablas 2 × 2 (como <code>chisq.test</code>)', s.yates);
-      h += '<p class="hint">Aquí las variables numéricas deben agruparse para formar la tabla (cortes del diccionario o terciles). Para contrastar una variable categórica con una numérica sin agrupar use el <strong>Asistente</strong> (t de Student o ANOVA).</p>';
+      h += '<p class="hint">Aquí las variables numéricas deben agruparse para formar la tabla (cortes del diccionario o terciles). Para contrastar una variable categórica con una numérica sin agrupar use el <strong>Asistente</strong> (prueba t o ANOVA).</p>';
     } else if (key() === 'bin') {
       var fa = factorOf(st.ds.byK[s.v]);
       h += selectHTML('v', 'Variable', '01', C.length ? C : F, s.v) + levelSelect('lv', 'Nivel «éxito»', '02', fa.levels, s.lv);
@@ -491,7 +491,9 @@
     });
     return s + txt(L, hh - 8, note || 'Media e IC 95 %', { s: 9.5, op: .6, w: 700 });
   }
-  function chartStack(rowsL, tab, colsL, res) {
+  // opt (opcional): ns = n sin ponderar por fila y total (si tab no son recuentos), note = pie del gráfico.
+  function chartStack(rowsL, tab, colsL, res, opt) {
+    opt = opt || {};
     var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = 42, hh = T + rowH * n + B - 8; curH = hh; curK = 'stack'; var cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
     var s = '', lx = L;
     colsL.forEach(function (c, j) { if (lx > W - 60) return; s += '<rect x="' + lx + '" y="8" width="11" height="11" fill="' + cols[j % cols.length] + '" fill-opacity=".85"/>' + txt(lx + 15, 17.5, c.length > 24 ? c.slice(0, 23) + '…' : c, { s: 10, w: 700 }); lx += 30 + Math.min(c.length, 24) * 5.6; });
@@ -499,7 +501,7 @@
     all.forEach(function (r, i) {
       var y = T + rowH * i, sm = S.sum(r), x = L, h = rowH * .62;
       if (i === all.length - 1) s += '<line x1="' + L + '" y1="' + (y - 4) + '" x2="' + (W - R) + '" y2="' + (y - 4) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
-      s += txt(L - 12, y + h / 2 - 1, labs[i].length > 22 ? labs[i].slice(0, 21) + '…' : labs[i], { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + h / 2 + 12, 'n = ' + f(sm, 0), { a: 'end', s: 9.5, op: .55 });
+      s += txt(L - 12, y + h / 2 - 1, labs[i].length > 22 ? labs[i].slice(0, 21) + '…' : labs[i], { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + h / 2 + 12, 'n = ' + f(opt.ns ? opt.ns[i] : sm, 0), { a: 'end', s: 9.5, op: .55 });
       r.forEach(function (v, j) {
         var w = sm ? v / sm * pw : 0, z = i < res.length ? res[i][j] : 0, c = cols[j % cols.length];
         s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(0, w - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + c + '" fill-opacity="' + (i === all.length - 1 ? .45 : .85) + '"/>';
@@ -508,7 +510,7 @@
         x += w;
       });
     });
-    return s + txt(L, hh - 6, '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
+    return s + txt(L, hh - 6, opt.note || '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
   }
   function chartBinom(n, p0, x, alt) {
     curK = 'binom';
@@ -523,6 +525,19 @@
     var xo = L + (x - a + .5) * bw; s += '<line x1="' + xo.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xo.toFixed(1) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="2"/>' + txt(xo, T - 9, 'observado: ' + x, { a: 'middle', s: 10.5, w: 800 });
     s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
     return s + txt(L, H - 8, 'Distribución B(n = ' + n + ', p₀ = ' + f(p0, 3) + ') bajo H₀ · en rojo: resultados al menos tan extremos que el observado (p)', { s: 9.5, op: .6, w: 700 });
+  }
+  // Proporción ponderada con su IC 95 % de diseño frente a la referencia p₀ (pestaña Binomial con diseño muestral).
+  function chartPropRef(label, est, ci, n, p0) {
+    var L = 150, R = 74, T = 34, B = 44, pw = W - L - R, rowH = 56, hh = T + rowH + B; curH = hh; curK = 'propRef';
+    var v = [est, ci[0], ci[1], p0].filter(isFinite).map(function (q) { return q * 100; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), pad = (hi - lo) * .25 || 2;
+    lo = Math.max(0, lo - pad); hi = Math.min(100, hi + pad);
+    var X0 = function (q) { return L + (q * 100 - lo) / (hi - lo) * pw; }, y = T + rowH / 2, yEnd = T + rowH, s = '', c = RED;
+    ticks(lo, hi, 5).forEach(function (q) { var x = L + (q - lo) / (hi - lo) * pw; s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + yEnd + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(x, yEnd + 15, tf(q, hi - lo) + ' %', { a: 'middle', s: 10, op: .6 }); });
+    var xr = X0(p0); s += '<line x1="' + xr.toFixed(1) + '" y1="' + (T - 8) + '" x2="' + xr.toFixed(1) + '" y2="' + yEnd + '" stroke="' + DARK + '" stroke-dasharray="4 4" stroke-opacity=".7"/>' + txt(xr, T - 12, 'referencia p₀ = ' + f(p0 * 100, 1) + ' %', { a: 'middle', s: 9.5, op: .8, w: 700 });
+    s += '<rect x="0" y="' + T + '" width="' + W + '" height="' + rowH + '" fill="#F5F0E8" fill-opacity=".55"/>' + txt(L - 12, y - 1, label.length > 22 ? label.slice(0, 21) + '…' : label, { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + 12, 'n = ' + f(n, 0), { a: 'end', s: 9.5, op: .55 });
+    if (isFinite(ci[0]) && isFinite(ci[1])) s += '<line x1="' + X0(ci[0]).toFixed(1) + '" y1="' + y + '" x2="' + X0(ci[1]).toFixed(1) + '" y2="' + y + '" stroke="' + c + '" stroke-width="3" stroke-linecap="round" stroke-opacity=".55"/>';
+    s += '<circle cx="' + X0(est).toFixed(1) + '" cy="' + y + '" r="7" fill="' + c + '"/>' + txt(W - R + 10, y + 4, f(est * 100, 1) + ' %', { s: 13, w: 800, c: c });
+    return s + txt(L, hh - 8, 'Proporción ponderada (anweight) e IC 95 % de diseño (logit) · discontinua: referencia p₀', { s: 9.5, op: .6, w: 700 });
   }
   function chartScatter(xs, ys, cr, xl, yl, note) {
     curK = 'scatter';
@@ -654,7 +669,7 @@
       if (lv.length < 2) return err('Se necesitan al menos dos grupos con más de una observación.');
       var r = lv.length === 2 ? calc.t({ y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true }) : calc.anova({ y: numCol.k, x: catCol.k });
       if (!r.error) r.manual = lv.length === 2 ? { tab: 't', sel: { y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true } } : { tab: 'anova', sel: { y: numCol.k, x: catCol.k } };
-      if (!r.error) r.why = why + ' → ' + (lv.length === 2 ? 't de Student (2 grupos)' : 'ANOVA (' + lv.length + ' grupos)'); return r;
+      if (!r.error) r.why = why + ' → ' + (lv.length === 2 ? 'prueba t (2 grupos)' : 'ANOVA (' + lv.length + ' grupos)'); return r;
     }
     if (xCat && yNum) o = viaGroups(cy, cx, 'X categórica · Y numérica');
     else if (!xCat && yNum) { o = calc.cor({ x: s.x, y: s.y }); if (!o.error) o.manual = { tab: 'cor', sel: { x: s.x, y: s.y } }; if (!o.error) o.why = 'X numérica · Y numérica → r de Pearson'; }
@@ -695,7 +710,9 @@
           ['Tamaño', 'Proporciones ponderadas: ' + rg.levels.map(function (l, j) { return l + ' ' + f(rg.props[j] * 100, 1) + ' %'; }).join(' · ') + '. Mayor desviación de lo esperado: «' + rg.levels[big] + '» (' + f(rg.props[big] * 100, 1) + ' % frente a ' + f(100 / rg.k, 1) + ' %).'],
           ['Relevancia', rg.p < .05 ? 'La distribución poblacional no es uniforme; compare con la composición esperada antes de interpretar.' : 'No hay evidencia de desequilibrio; es compatible con una distribución uniforme en la población.']];
         o.editorialClassic = { kind: 'gof', x: cx.l, low: 0, cells: rg.k };
-        o.post = o.post.replace(/<button[^]*$/, '') + '<p class="hint">El gráfico y los residuos muestran frecuencias de la muestra sin ponderar.</p>';
+        var pw0 = fx.levels.map(function (l) { var j = rg.levels.map(String).indexOf(String(l)); return j < 0 ? 0 : rg.props[j]; });
+        o.svg = chartStack(['Ponderado'], [pw0], fx.levels, [], { ns: [rg.n, rg.n], note: '% ponderados (anweight) · n sin ponderar' }); o.cap = cx.l + ' · distribución ponderada';
+        o.post = o.post.replace(/<button[^]*$/, '') + '<p class="hint">El gráfico muestra las proporciones ponderadas con <code>anweight</code>, las mismas que la tabla y el titular.</p>';
         dsgDone(o, DG, 'χ² = ' + f(g.stat, 2) + ', gl = ' + g.df + ', p ' + (g.p < .001 ? '< 0,001' : '= ' + f(g.p, 3)));
         o.p = rg.p;
         return dsgFinish(o, DG, code, rFactor(fx) + '\n' + dsgSetup() + 'm <- svymean(~' + fname(fx) + ', des, na.rm = TRUE)\nk <- length(coef(m)); b <- (coef(m) - 1/k)[-k]\nW <- as.numeric(t(b) %*% solve(vcov(m)[-k, -k]) %*% b)\npf(W/(k - 1), k - 1, degf(des), lower.tail = FALSE)   # F de Wald, H0: proporciones iguales');
@@ -739,6 +756,10 @@
       r.cells.forEach(function (q) { var e = rowP[q.x] * colP[q.y], u = (q.prop - e) * (q.prop - e) / e; if (q.prop > e && (!bd || u > bd.u)) bd = { q: q, u: u }; });
       var exc = bd ? '«' + bd.q.x + '» en «' + bd.q.y + '» (' + f(bd.q.rowProp * 100, 0) + ' % de la fila frente al ' + f(colP[bd.q.y] * 100, 0) + ' % del total, ponderado)' : '';
       o.test = 'χ² de independencia · F de Rao–Scott (diseño ESS)'; o.p = r.p; o.n = r.n; o.tree = 'chi';
+      // El gráfico publica los mismos porcentajes ponderados que el titular y la tabla (antes mostraba los de la muestra sin ponderar).
+      var cellW = function (xl, yl) { return r.cells.filter(function (q) { return String(q.x) === String(xl) && String(q.y) === String(yl); })[0]; };
+      var tbW = rl.map(function (xl) { return cl.map(function (yl) { var q = cellW(xl, yl); return q ? q.prop : 0; }); }), nsW = rl.map(function (xl) { return cl.reduce(function (a, yl) { var q = cellW(xl, yl); return a + (q ? q.n : 0); }, 0); });
+      if (tbW.every(function (row) { return S.sum(row) > 0; })) o.svg = chartStack(rl, tbW, cl, [], { ns: nsW.concat([S.sum(nsW)]), note: '% ponderados (anweight) de cada fila · n sin ponderar' });
       o.editorialClassic = { kind: 'chi', x: cx.l, y: cy.l, v: r.v, low: 0, cells: r.cells.length };
       o.stats = [['F Rao–Scott (' + f(r.df1, Math.abs(r.df1 - Math.round(r.df1)) < 1e-9 ? 0 : 2) + '; ' + f(r.df2, 0) + ')', f(r.F, 2)], ['V de Cramér pond.', f(r.v, 3)], ['gl de diseño', f(r.df, 0)]];
       o.raw = { F: r.F, df1: r.df1, df2: r.df2, p: r.p, v: r.v };   // cifras sin formatear (verificación con R)
@@ -779,6 +800,7 @@
       o.test = 'Proporción frente a p₀ · t de Wald con diseño (ESS)'; o.p = q.p; o.n = q.n;
       o.editorialClassic = { kind: 'bin', y: cv.l, level: s.lv, reference: s.p0, alternative: s.alt, estimate: q.est, ci: q.ci };
       o.stats = [['n válidos', f(q.n, 0)], ['proporción pond.', f(q.est * 100, 1) + ' %'], ['IC 95 % (logit)', f(q.ci[0] * 100, 1) + '–' + f(q.ci[1] * 100, 1) + ' %']];
+      o.svg = chartPropRef('«' + s.lv + '»', q.est, q.ci, q.n, s.p0);
       o.verdict = vd(q.p, 'Se rechaza H₀: la proporción difiere de p₀', 'No se rechaza H₀: compatible con p₀ = ' + f(s.p0 * 100, 1) + ' %');
       o.three = [['Evidencia', 'Proporción ponderada ' + f(q.est * 100, 1) + ' % (EE ' + f(q.se * 100, 2) + ' puntos, ' + f(q.n, 0) + ' casos válidos); t(' + f(q.df, 0) + ') = ' + f(q.t, 2) + ', p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '. El IC 95 % logit con diseño (' + f(q.ci[0] * 100, 1) + ' %–' + f(q.ci[1] * 100, 1) + ' %) ' + (inD ? 'incluye' : 'no incluye') + ' p₀.'],
         ['Tamaño', 'Diferencia de ' + f((q.est - s.p0) * 100, 1) + ' puntos porcentuales respecto de p₀ (h de Cohen = ' + f(q.h, 2) + ', efecto ' + effD + ').'],
@@ -800,7 +822,7 @@
     var gs = groupsOf(cy, fx, [i1, i2]);
     if (gs[0].length < 2 || gs[1].length < 2) return err('Cada grupo necesita al menos dos observaciones.');
     var t = S.tTest(gs[0], gs[1], !s.welch), eff = S.magnitude(t.d, [.2, .5, .8]), o = { tree: 't', n: gs[0].length + gs[1].length };
-    o.test = s.welch ? 't de Student (Welch)' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
+    o.test = s.welch ? 't de Welch' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
     o.rawClassic = { t: t.t, df: t.df, p: t.p, diff: t.diff, lo: t.ci[0], hi: t.ci[1], m1: t.g[0].m, m2: t.g[1].m };   // cifras del contraste clásico sin formatear (verificación con R)
     o.editorialClassic={kind:'t',y:cy.l,x:cx.l,groups:[{label:s.l1,mean:t.g[0].m},{label:s.l2,mean:t.g[1].m}],diff:t.diff,ci:t.ci,d:t.d};
     o.stats = [['t (gl ' + f(t.df, 1) + ')', f(t.t, 3)], ['d de Cohen', f(t.d, 2)], ['Δ medias', f(t.diff, 2)]];
@@ -817,7 +839,7 @@
     var D = dsg('two', { y: cy.v, g: lab(fx), a: s.l1, b: s.l2 });
     if (D && D.ok) {
       var r = D.r, effD = S.magnitude(r.d, [.2, .5, .8]), A0 = r.rows[0], B0 = r.rows[1], tD = Math.sqrt(r.F) * (r.diff < 0 ? -1 : 1);
-      o.test = 't de Student · Wald con diseño (ESS)'; o.why = 'X 2 grupos · Y numérica'; o.p = r.p; o.n = r.n; o.eff = effD;
+      o.test = 'Prueba t · Wald con diseño (ESS)'; o.why = 'X 2 grupos · Y numérica'; o.p = r.p; o.n = r.n; o.eff = effD;
       o.editorialClassic = { kind: 't', y: cy.l, x: cx.l, groups: [{ label: s.l1, mean: A0.m }, { label: s.l2, mean: B0.m }], diff: r.diff, ci: r.ci, d: r.d };
       o.stats = [['t (gl ' + f(r.df, 0) + ')', f(tD, 3)], ['d de Cohen pond.', f(r.d, 2)], ['Δ medias', f(r.diff, 2)]];
       o.svg = chartMeans([s.l1, s.l2], r.rows.map(function (g) { return { n: g.n, m: g.m, ci: [g.lo, g.hi] }; }), (A0.m * A0.sw + B0.m * B0.sw) / (A0.sw + B0.sw), 'Media ponderada e IC 95 % de diseño de cada grupo');
@@ -945,6 +967,12 @@
     return dsgFinish(o, D, code);
   };
 
+  // Pendiente en lenguaje transversal (comparación entre personas, no cambio en una persona); paso de 10 unidades solo si X recorre ≥ 30.
+  function slopeRead(cx, cy, b, xs) {
+    var lo = Infinity, hi = -Infinity; xs.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; });
+    var k = hi - lo >= 30 ? 10 : 1, step = k === 10 ? '10 ' + (cx.unit || 'unidades') : (cx.unit ? 'una unidad (' + cx.unit + ')' : 'un punto');
+    return 'Las personas con ' + step + ' más de «' + cx.l + '» puntúan, en promedio, ' + f(Math.abs(b * k), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' ' + (b > 0 ? 'más' : 'menos') + ' en «' + cy.l + '»';
+  }
   calc.cor = function (s) {
     var cx = st.ds.byK[s.x], cy = st.ds.byK[s.y];
     if (s.x === s.y) return err('Elija dos variables distintas.');
@@ -957,9 +985,9 @@
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
     o.verdict = vdD(r.p, cx, cy, dirCor(cx, cy, r.r)); o.tree = 'r';
-    o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + '. «' + cx.l + '» explica el ' + f(r.r * r.r * 100, 1) + ' % de las diferencias individuales (efecto ' + eff + ').' + planning(eff, r.p, cx.l, cy.l);
+    o.read = slopeRead(cx, cy, r.b, xs) + '. La relación lineal con «' + cx.l + '» da cuenta del ' + f(r.r * r.r * 100, 1) + ' % de la variación de «' + cy.l + '» (r², efecto ' + eff + '); es una asociación, no una causa.' + planning(eff, r.p, cx.l, cy.l);
     o.three = [['Evidencia', 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '; IC 95 % de r: ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + '.'],
-      ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Se asocia con el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
+      ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Se asocia con el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
       ['Relevancia', relevance(r.p, eff, 'esta relación') + ' Correlación no implica causalidad.']];
     o.post = '';
     var code = head() + 'cor.test(datos$' + rn(cx.k) + ', datos$' + rn(cy.k) + ')\nsummary(lm(' + rn(cy.k) + ' ~ ' + rn(cx.k) + ', data = datos))';
@@ -973,9 +1001,9 @@
       if(Number.isFinite(q.kish))o.more=(o.more||[]).concat([['n efectivo Kish (solo pesos)',f(q.kish,0)]]);
       o.svg = chartScatter(xs, ys, { a: q.a, b: q.b }, cx.l, cy.l, 'recta de mínimos cuadrados ponderados (anweight)');
       o.verdict = vdD(q.p, cx, cy, dirCor(cx, cy, q.r));
-      o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' (recta ponderada). «' + cx.l + '» explica el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').' + planning(effD, q.p, cx.l, cy.l, true);
+      o.read = slopeRead(cx, cy, q.b, xs) + ' (recta ponderada). La relación lineal con «' + cx.l + '» da cuenta del ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada de «' + cy.l + '» (r², efecto ' + effD + '); es una asociación, no una causa.' + planning(effD, q.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 'r ponderada = ' + f(q.r, 3) + ', EE = ' + f(q.se, 3) + ', t(' + f(q.df, 0) + ') = ' + f(tD, 2) + ', p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '; IC 95 % (delta, escala de Fisher): ' + f(q.ci[0], 2) + ' a ' + f(q.ci[1], 2) + '.'],
-        ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
+        ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
         ['Relevancia', relevance(q.p, effD, 'esta relación', true) + ' Correlación no implica causalidad.']];
       dsgDone(o, D, 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)));
       o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na(datos$'+rn(cx.k)+')&!is.na(datos$'+rn(cy.k)+')))\nif(dfs>0&&se>0&&abs(r)<1){q<-qt(.975,dfs)*se/(1-r^2);print(c(df=dfs,lo=tanh(atanh(r)-q),hi=tanh(atanh(r)+q),p=2*pt(-abs(r/se),dfs)))}else print("Sensibilidad no estimable")';
@@ -1413,7 +1441,7 @@
 
   // ------------------------------------------------------------------ salida
   var TREE = [['¿Qué contraste?', 'Y escala', 'Y categ.'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['X numérica', 'r', 'anovaX']];
-  var TNAME = { t: 't de Student', chi: 'χ²', anova: 'ANOVA + Holm', r: 'r de Pearson', anovaX: 'ANOVA' };
+  var TNAME = { t: 'prueba t', chi: 'χ²', anova: 'ANOVA + Holm', r: 'r de Pearson', anovaX: 'ANOVA' };
   function renderTree(kind, row) {
     var h = '';
     TREE.forEach(function (r, i) { r.forEach(function (c, j) {
