@@ -50,6 +50,16 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForFunction(()=>window.__ess.st.mode==='cty');
     assert((await page.locator('#toast').textContent()).includes('Países · diseño muestral'));
     assert((await page.locator('#mtabs button.on').textContent()).includes('Países · diseño muestral'));
+    // HDBSCAN por personas: el tope de personas es configurable (por defecto 2000) y la opción elegida de cada desplegable se resalta
+    await page.locator('#mtabs button',{hasText:'Clusterización'}).click();
+    await page.evaluate(()=>{const A=window.__ess;A.setCountries(A.ctyAll());A.st.sel.unit='pers';A.st.sel.algo='hdbscan';A.st.sel.mcsP=60;A.st.sel.vars=['ppltrst','polintr','lrscale','rlgdgr','wrclmch','imbgeco','stflife'];A.renderAll();});
+    await page.waitForSelector('#controls input[data-k=capH]');
+    assert.equal(await page.locator('#controls input[data-k=capH]').inputValue(),'2000');
+    await page.locator('#controls input[data-k=capH]').fill('6000');await page.locator('#controls input[data-k=capH]').dispatchEvent('change');
+    await page.waitForFunction(()=>/N = 6000/.test(document.body.innerText),null,{timeout:90000});
+    await page.locator('#controls .ctl:has(select[data-k=algo]) details.ssel>summary').click();await page.waitForSelector('#controls details.ssel[open] .ms-list label');
+    const bg=await page.evaluate(()=>{const l=document.querySelector('#controls .ctl:has(select[data-k=algo]) details.ssel[open] .ms-list label:has(input:checked)');return l&&getComputedStyle(l).backgroundColor;});
+    assert.match(bg||'',/rgba\(200, 16, 46, 0\.12\)/,'la opción elegida debe tener relleno rojo tenue');
     assert.deepEqual(errors,[]);console.log('Clusterización: unidad por defecto, aviso sin gráfico y botones de grupo comprobados.');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
