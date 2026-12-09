@@ -60,6 +60,15 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.locator('#controls .ctl:has(select[data-k=algo]) details.ssel>summary').click();await page.waitForSelector('#controls details.ssel[open] .ms-list label');
     const bg=await page.evaluate(()=>{const l=document.querySelector('#controls .ctl:has(select[data-k=algo]) details.ssel[open] .ms-list label:has(input:checked)');return l&&getComputedStyle(l).backgroundColor;});
     assert.match(bg||'',/rgba\(200, 16, 46, 0\.12\)/,'la opción elegida debe tener relleno rojo tenue');
+    assert(!/hasta \d/.test(await page.locator('#controls .ctl:has(select[data-k=algo]) details.ssel>summary').textContent()),'la etiqueta del algoritmo no debe fijar un tope');
+    await page.click('body',{position:{x:5,y:5}});
+    // atajos del desplegable de variables: el que coincide con la selección actual se resalta en rojo tenue
+    await page.locator('#clu-vars>summary').click();
+    await page.locator('#clu-vars button[data-ms=p1]').click();
+    assert.match(await page.evaluate(()=>getComputedStyle(document.querySelector('#clu-vars button[data-ms=p1]')).backgroundColor),/rgba\(200, 16, 46, 0\.14\)/,'el atajo elegido debe tener relleno rojo tenue');
+    await page.locator('#clu-vars button[data-ms=none]').click();
+    assert.equal(await page.locator('#clu-vars button.on').count(),1);
+    assert.equal(await page.evaluate(()=>document.querySelector('#clu-vars button.on').dataset.ms),'none');
     assert.deepEqual(errors,[]);console.log('Clusterización: unidad por defecto, aviso sin gráfico y botones de grupo comprobados.');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

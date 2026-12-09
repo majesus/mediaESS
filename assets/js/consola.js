@@ -225,17 +225,26 @@
   ];
   // componente genérico de selección múltiple: desplegable con casillas, buscador y atajos
   var MS = {};
+  // claves que fija cada atajo y atajo activo (selección idéntica): se resalta en rojo tenue
+  function msKeys(o, a) {
+    if (a === 'all') return o.items.filter(function (c) { return !(o.ban && o.ban(c.k)); }).map(function (c) { return c.k; });
+    if (a === 'none') return [];
+    return o.presets[+a.slice(1)][1].filter(function (k) { return o.items.some(function (c) { return c.k === k; }) && !(o.ban && o.ban(k)); });
+  }
+  function msOn(o, a, cur) { var ks = msKeys(o, a); return ks.length === cur.length && ks.every(function (k) { return cur.indexOf(k) >= 0; }); }
   function mselHTML(id, o) {
     MS[id] = o; var n = o.get().length, tot = o.items.length;
     var h = '<details class="msel" id="' + id + '"' + (st.ui.open[id] ? ' open' : '') + '><summary><span class="ms-sum">' + esc(o.summary ? o.summary() : (n + ' de ' + tot + ' seleccionados')) + '</span></summary><div class="ms-pop">';
     if (o.items.length > 8) h += '<input type="text" class="ms-q" placeholder="Buscar…" value="' + esc(st.ui.q[id] || '') + '" aria-label="Buscar">';
-    h += '<div class="ms-act"><button type="button" data-ms="all">Todos</button><button type="button" data-ms="none">Ninguno</button>' + (o.presets || []).map(function (q, i) { return '<button type="button" data-ms="p' + i + '" title="' + esc(q[1].length + ' elementos') + '">' + esc(q[0]) + '</button>'; }).join('') + '</div>';
+    var cur0 = o.get(), on0 = function (a) { return msOn(o, a, cur0) ? ' class="on"' : ''; };
+    h += '<div class="ms-act"><button type="button" data-ms="all"' + on0('all') + '>Todos</button><button type="button" data-ms="none"' + on0('none') + '>Ninguno</button>' + (o.presets || []).map(function (q, i) { return '<button type="button" data-ms="p' + i + '"' + on0('p' + i) + ' title="' + esc(q[1].length + ' elementos') + '">' + esc(q[0]) + '</button>'; }).join('') + '</div>';
     h += '<div class="ms-list">' + o.items.map(function (c) { var dis = o.ban && o.ban(c.k); return '<label' + (dis ? ' class="dis" title="' + esc(dis) + '"' : '') + ' data-t="' + esc((c.l + ' ' + c.k).toLowerCase()) + '"><input type="checkbox" data-msk="' + esc(c.k) + '"' + (o.get().indexOf(c.k) >= 0 ? ' checked' : '') + (dis ? ' disabled' : '') + '><span>' + esc(c.l) + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + (dis ? '<small class="why-dis">' + esc(dis) + '</small>' : '') + '</span></label>'; }).join('') + '</div></div></details>';
     return h;
   }
   function mselSync(id) {
     var o = MS[id], el = $(id); if (!o || !el) return; var cur = o.get();
     [].forEach.call(el.querySelectorAll('input[data-msk]'), function (i) { i.checked = cur.indexOf(i.getAttribute('data-msk')) >= 0; });
+    [].forEach.call(el.querySelectorAll('.ms-act button[data-ms]'), function (b) { b.classList.toggle('on', msOn(o, b.getAttribute('data-ms'), cur)); });
     el.querySelector('.ms-sum').textContent = o.summary ? o.summary() : (cur.length + ' de ' + o.items.length + ' seleccionados');
   }
   function mselFilter(el, q) { q = q.toLowerCase().trim(); [].forEach.call(el.querySelectorAll('.ms-list label'), function (l) { l.style.display = !q || l.getAttribute('data-t').indexOf(q) >= 0 ? '' : 'none'; }); }
@@ -249,9 +258,7 @@
     var b = e.target.closest && e.target.closest('button[data-ms]'), d;
     if (b && (d = b.closest('details.msel'))) {
       var o = MS[d.id], a = b.getAttribute('data-ms'), keys;
-      if (a === 'all') keys = o.items.filter(function (c) { return !(o.ban && o.ban(c.k)); }).map(function (c) { return c.k; });
-      else if (a === 'none') keys = [];
-      else keys = o.presets[+a.slice(1)][1].filter(function (k) { return o.items.some(function (c) { return c.k === k; }) && !(o.ban && o.ban(k)); });
+      keys = msKeys(o, a);
       o.set(keys); mselSync(d.id); return;
     }
     [].forEach.call(document.querySelectorAll('details.msel[open]'), function (x) { if (!x.contains(e.target)) { x.open = false; st.ui.open[x.id] = false; } });
