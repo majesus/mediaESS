@@ -60,7 +60,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.locator('#controls .ctl:has(select[data-k=algo]) details.ssel>summary').click();await page.waitForSelector('#controls details.ssel[open] .ms-list label');
     const bg=await page.evaluate(()=>{const l=document.querySelector('#controls .ctl:has(select[data-k=algo]) details.ssel[open] .ms-list label:has(input:checked)');return l&&getComputedStyle(l).backgroundColor;});
     assert.match(bg||'',/rgba\(200, 16, 46, 0\.12\)/,'la opción elegida debe tener relleno rojo tenue');
-    assert(!/hasta \d/.test(await page.locator('#controls .ctl:has(select[data-k=algo]) details.ssel>summary').textContent()),'la etiqueta del algoritmo no debe fijar un tope');
+    assert.equal((await page.locator('#controls .ctl:has(select[data-k=algo]) details.ssel>summary').textContent()).trim(),'HDBSCAN (densidad, sin fijar k)','la etiqueta del algoritmo no debe fijar un tope');
     await page.click('body',{position:{x:5,y:5}});
     // atajos del desplegable de variables: el que coincide con la selección actual se resalta en rojo tenue
     await page.locator('#clu-vars>summary').click();
