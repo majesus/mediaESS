@@ -13,6 +13,12 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // por defecto: personas; con un solo país, «Países» no produce gráfico y el hueco lo explica
     assert.equal(await page.evaluate(()=>window.__ess.st.sel.unit),'pers');
     assert(await page.locator('#svg').isVisible());
+    // con «Elegir k por la silueta» el campo k está deshabilitado y se explica; sin ella, se usa k
+    assert(await page.locator('#controls input[data-k=k]').isDisabled());
+    assert.match(await page.locator('#controls').textContent(),/k lo decide el algoritmo/);
+    await page.locator('#controls input[type=checkbox]').first().uncheck();
+    await page.waitForFunction(()=>/Grupos: 3/.test(document.querySelector('.headline').textContent));
+    await page.locator('#controls input[type=checkbox]').first().check();
     await page.click('[data-x=unit][data-v=cty]');
     await page.waitForSelector('#chartEmpty:not([hidden])');
     assert.match(await page.locator('#chartEmpty').textContent(),/al menos 4 países/);
