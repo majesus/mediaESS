@@ -281,7 +281,9 @@
       +'<p><b>Límites.</b> Comparar medias exige invariancia de medida escalar del PVQ-21 entre sexos y edades, que la literatura solo respalda de forma parcial para algunos valores; tómelo como análisis exploratorio. Los tramos de edad mezclan efectos de edad y de generación. Las brechas describen asociaciones, no causas. '+(r.n?'Se excluyen las personas sin edad registrada en los tramos.':'')+'</p>';
   }
 
-  ctl.addEventListener('change',run);
+  // Solo reacciona el <select> nativo: el radio del desplegable (selectores.js) también burbujea 'change'
+  // antes de que el <select> reciba su valor; recalcular entonces lo devolvía a la opción anterior.
+  ctl.addEventListener('change',e=>{if(e.target.tagName==='SELECT')run();});
   out.addEventListener('click',e=>{
     if(e.target.id==='pvq-json'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-Schwartz.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   });
