@@ -35,3 +35,23 @@ assert.equal(P.profile(rows,true,r=>Number(r.sex)===1).eligible,36);
   assert.throws(()=>S.parseCSV(fs.readFileSync(path.join(root,'ess11_europa.csv'),'utf8').slice(0,2000)+'\n'),/ess11_europa_pvq\.csv/);
 }
 console.log('Schwartz: puntuación, alias, cobertura y diseño comprobados.');
+
+// Mujeres frente a hombres por tramo de edad: dominios dentro del diseño completo.
+{
+  const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),S=require('../assets/js/schwartz.js');
+  const rows=S.parseCSV(fs.readFileSync(path.join(__dirname,'..','data','ess11_europa_pvq.csv'),'utf8')).filter(r=>r.country==='ES');
+  const j=9,r=S.sexAge(rows,true,j),near=(a,b)=>assert(Math.abs(a-b)<1e-10,a+' vs '+b);
+  // La media de dominio coincide con la media ponderada del subconjunto y la brecha es su diferencia.
+  const wm=sub=>{let a=0,b=0;for(const x of sub){const s=S.score(x.raw);if(!s||!(x.weight>0))continue;a+=x.weight*s.values[j];b+=x.weight;}return a/b;};
+  near(r.overall[j].f.m,wm(rows.filter(x=>Number(x.sex)===2)));near(r.overall[j].m.m,wm(rows.filter(x=>Number(x.sex)===1)));
+  near(r.overall[j].gap.m,r.overall[j].f.m-r.overall[j].m.m);
+  near(r.bands[0].f.m,wm(rows.filter(x=>Number(x.sex)===2&&x.age>=15&&x.age<=29)));
+  assert.ok(r.design&&r.hetero&&r.hetero.df1===4);
+  // IC simultáneos (Bonferroni) más anchos que los individuales; Holm nunca por debajo del p individual.
+  const e=r.bands[0].gap;assert.ok(e.hi-e.lo>2*1.96*e.se);
+  r.overall.forEach(o=>assert.ok(o.gap.pHolm>=o.gap.p-1e-12));
+  assert.equal(r.nF+r.nM,r.n);assert.equal(r.bands.length,5);
+  // Sin diseño: estimaciones puntuales, sin intervalos.
+  const nod=S.sexAge(rows.map(x=>({...x,psu:''})),true,j);assert.ok(!nod.design);assert.equal(nod.overall[0].gap.lo,null);near(nod.overall[j].gap.m,r.overall[j].gap.m);
+}
+console.log('Schwartz: brecha mujeres/hombres por dominios, Bonferroni y Holm comprobados.');

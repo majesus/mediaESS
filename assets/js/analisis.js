@@ -30,7 +30,7 @@
   EXT.defaults.clu = function () {
     var L = cluList().map(function (c) { return c.k; }), v = CLU_DEF.filter(function (k) { return L.indexOf(k) >= 0; });
     if (v.length < 2) v = L.slice(0, Math.min(6, L.length));
-    return { unit: st.full && st.full.byK.cntry ? 'cty' : 'pers', algo: 'kmeans', k: 3, auto: true, vars: v, na: 'listwise', maxNA: 40, mcs: 3, mcsP: 60 };
+    return { unit: 'pers', algo: 'kmeans', k: 3, auto: true, vars: v, na: 'listwise', maxNA: 40, mcs: 3, mcsP: 60 };
   };
   EXT.controls.clu = function (s) {
     var L = cluList(), cty = !!(st.full && st.full.byK.cntry), h = '';
@@ -153,7 +153,7 @@
     var cleanTxt = '';
     if (isC) {
       var pool = st.ctys, W = wmeanByCountry(pool, vars);
-      if (W.codes.length < 4) return A.err('Con las variables elegidas quedan menos de 4 países con datos; elija otras variables o más países.');
+      if (W.codes.length < 4) return A.err(pool.length < 4 ? 'Agrupar países exige al menos 4 países en el ámbito y ahora hay ' + pool.length + ' (' + pool.map(CNAME).join(', ') + '). Marque más países en «Ámbito» o cambie la unidad de análisis a «Personas».' : 'Con las variables elegidas quedan menos de 4 países con datos; elija otras variables o más países.');
       X = W.M; codes = W.codes; lostC = W.lost; var zs = ML.zscore(X); Z = zs.Z;
       rep = { n0: pool.length, n: codes.length, method: 'listwise', maxNA: 1 };
     } else {

@@ -362,17 +362,33 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#survey2').isHidden());
     const pvq=[['essround','edition','cntry','anweight','stratum','psu','gndr','agea',...items].join(',')];
     for(let p=1;p<=8;p++)for(let i=0;i<4;i++)pvq.push([11,'2.0','ES',1,1,p,1+i%2,25,...items.map((_,j)=>1+(p+i+j)%6)].join(','));
+    // La pestaña carga el ESS11 e04.2 por defecto y calcula el perfil conjunto sin pulsar ningún botón.
+    await page.waitForSelector('#pvq-result .headline',{timeout:30000});
+    assert.equal(await page.inputValue('#pvq-country'),'*');
+    assert((await page.locator('#pvq-status').textContent()).includes('50.116 entrevistas'));
+    assert.equal(await page.locator('#pvq-run').count(),0,'sin botón «Calcular perfiles»');
+    assert.equal(await page.locator('#pvq-result .pvq-chart').count(),2);
+    assert((await page.locator('#pvq-result').textContent()).includes('Qué significa un valor negativo'));
+    // Solo el botón «Importar CSV PVQ» abre el explorador; el resto del panel no.
+    let chooser=false;const onChooser=()=>{chooser=true;};page.on('filechooser',onChooser);
+    for(const sel of ['#schwartz>h2','#pvq-status','#pvq-side .panelhead','#pvq-result .rsec']){const box=await page.locator(sel).first().boundingBox();await page.mouse.click(box.x+box.width-4,box.y+box.height/2);}
+    await page.waitForTimeout(300);assert.equal(chooser,false,'un clic fuera del botón abrió el explorador');page.off('filechooser',onChooser);
+    const [fc]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.click('#pvq-import')]);assert(fc.isMultiple());
+    assert((await page.locator('#pvq-file').boundingBox()).x<0,'el selector nativo «Elegir archivos» queda oculto');
+    // Comparación mujeres/hombres por edad con el ESS11
+    await page.selectOption('#pvq-view','sexage');
+    await page.waitForFunction(()=>document.querySelectorAll('#pvq-result .pvq-chart').length===3);
+    assert((await page.locator('#pvq-result').textContent()).includes('IC simultáneos de Bonferroni'));
+    await page.selectOption('#pvq-view','profile');
     await page.locator('#pvq-file').setInputFiles({name:'PVQ.csv',mimeType:'text/csv',buffer:Buffer.from(pvq.join('\n'))});
-    await page.waitForSelector('#pvq-run');
-    await page.click('#pvq-run');
-    assert((await page.locator('#pvq-result').textContent()).includes('Perfil centrado'));
+    await page.waitForFunction(()=>document.querySelector('#pvq-status').textContent.includes('PVQ.csv')&&document.querySelector('#pvq-result .headline'));
+    assert((await page.locator('#pvq-result').textContent()).includes('Diez valores básicos'));
     assert((await page.locator('#pvq-result').textContent()).includes('Taylor'));
     await page.locator('#pvq-result .contarlo-btn').click();
     assert((await page.locator('#bm-body').textContent()).includes('prioridad relativa'));
     await page.keyboard.press('Escape');
     await page.selectOption('#pvq-metric','raw');
-    await page.click('#pvq-run');
-    assert((await page.locator('#pvq-result').textContent()).includes('Perfil bruto'));
+    await page.waitForFunction(()=>document.querySelector('#pvq-result').textContent.includes('Puntuación bruta'));
     // diseño incompleto: una fila sin PSU invalida el modo con diseño (misma política que Survey2.design)
     const mk=bad=>'cntry,anweight,stratum,psu,y,x\n'+Array.from({length:40},(_,i)=>['ES',1,'s'+(i%2),(bad&&i===5)?'':'p'+(i%4),i%7,i%5].join(',')).join('\n');
     await page.setInputFiles('#file',{name:'dis_ok.csv',mimeType:'text/csv',buffer:Buffer.from(mk(false))});

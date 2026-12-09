@@ -1416,6 +1416,7 @@
     $('tree').innerHTML = h;
   }
   function err(m) { return { error: m }; }
+  function emptyTitle(m) { return /4 países/.test(m) ? 'Faltan países para agrupar' : /varias rondas/.test(m) ? 'Archivo con varias rondas' : /al menos dos variables|menos de 2 variables/.test(m) ? 'Faltan variables' : /casos/.test(m) ? 'Muy pocos casos' : 'La combinación elegida no admite gráfico'; }
   function finish(o, code) { o.code = code; return o; }
   function distributionPost() {
     var c = st.ds.byK[st.sel.y], w = st.ds.byK.anweight;
@@ -1554,7 +1555,10 @@
       window.__mediaESS = null;
       $('msg').innerHTML = '<div class="err">' + esc(o.error) + '</div>';
       document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.remove('on'); b.disabled = st.mode === 'auto'; });
-      ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'pairs', 'design', 'descr', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; EXT.reset.forEach(function (fn) { fn(); }); return;
+      ['svg', 'test', 'why', 'stat', 'verdict', 'read', 'three', 'post', 'pairs', 'design', 'descr', 'rcode', 'cap', 'nn'].forEach(function (id) { $(id).innerHTML = ''; }); $('rcode').textContent = '—'; EXT.reset.forEach(function (fn) { fn(); });
+      // El hueco de la visualización explica por qué no hay gráfico, en lugar de quedar vacío.
+      $('svg').style.display = 'none'; $('cap').textContent = 'Sin gráfico para esta configuración';
+      $('chartEmpty').innerHTML = '<span class="overline">No se puede dibujar el gráfico</span><b>' + esc(emptyTitle(o.error)) + '</b><p>' + esc(o.error) + '</p>'; $('chartEmpty').hidden = false; return;
     }
     // Conservar el contraste de origen antes de restringir la inferencia poblacional.
     // Un p clásico no es un p ajustado por diseño; solo sirve como evidencia condicional.
@@ -1580,6 +1584,7 @@
       o.verdict = 'Resultado exploratorio: ' + o.verdict;
       o.noP = true;
     }
+    $('svg').style.display = ''; $('chartEmpty').hidden = true; $('chartEmpty').innerHTML = '';
     o.chartKind = o.chartKind || curK;     $('svg').setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(curH)); $('svg').innerHTML = o.svg; $('cap').textContent = o.cap.length > 96 ? o.cap.slice(0, 95) + '…' : o.cap; $('nn').textContent = 'n = ' + f(o.primarySampleProfile?.n ?? o.n, 0);
     // Jerarquía de resultados. La tarjeta negra (portada.js) muestra el titular, la cifra principal, la
     // frase de magnitud («Tamaño»), n, p e IC; aquí solo se presentan las cifras que la complementan,
