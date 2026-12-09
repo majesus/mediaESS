@@ -15,7 +15,7 @@
       def: { auto: { x: 'edad_t', y: 'i_fun' }, chi: { x: 'sexo', y: 'fuma' }, bin: { v: 'fuma', lv: 'Sí', p0: 0.25 }, t: { y: 'likrisk', x: 'sexo' }, anova: { y: 'imwbcnt', x: 'edad_t', z: 'sexo' }, two: { y: 'i_fun', a: 'edad_t', b: 'sexo' }, cor: { x: 'edad', y: 'netustm' } } }
   ];
   var TABS = [
-    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 't de Student' },
+    { id: 'chi', n: '01', l: 'Chi-cuadrado' }, { id: 'bin', n: '02', l: 'Binomial' }, { id: 't', n: '03', l: 'Prueba t' },
     { id: 'anova', n: '04', l: 'ANOVA' }, { id: 'cor', n: '05', l: 'Correlación' }
   ];
 
@@ -420,7 +420,7 @@
       nz = s.gof ? '02' : '03';
       h += chk('gof', 'Bondad de ajuste (una sola variable, proporciones iguales)', s.gof);
       if (!s.gof) h += chk('yates', 'Corrección de Yates en tablas 2 × 2 (como <code>chisq.test</code>)', s.yates);
-      h += '<p class="hint">Aquí las variables numéricas deben agruparse para formar la tabla (cortes del diccionario o terciles). Para contrastar una variable categórica con una numérica sin agrupar use el <strong>Asistente</strong> (t de Student o ANOVA).</p>';
+      h += '<p class="hint">Aquí las variables numéricas deben agruparse para formar la tabla (cortes del diccionario o terciles). Para contrastar una variable categórica con una numérica sin agrupar use el <strong>Asistente</strong> (prueba t o ANOVA).</p>';
     } else if (key() === 'bin') {
       var fa = factorOf(st.ds.byK[s.v]);
       h += selectHTML('v', 'Variable', '01', C.length ? C : F, s.v) + levelSelect('lv', 'Nivel «éxito»', '02', fa.levels, s.lv);
@@ -491,7 +491,12 @@
     });
     return s + txt(L, hh - 8, note || 'Media e IC 95 %', { s: 9.5, op: .6, w: 700 });
   }
-  function chartStack(rowsL, tab, colsL, res) {
+  // opt (opcional): ns = n sin ponderar por fila y total (si tab no son recuentos), note = pie del gráfico.
+  // Umbrales de la V de Cramér según Cohen (1988): w = 0,1 / 0,3 / 0,5 dividido por √(mín(filas, columnas) − 1).
+  // En 2 × 2 coinciden con los de w; en tablas mayores bajan (3 × 3: 0,07 / 0,21 / 0,35).
+  function vCuts(nr, nc) { var k = Math.sqrt(Math.max(1, Math.min(nr, nc) - 1)); return [.1 / k, .3 / k, .5 / k]; }
+  function chartStack(rowsL, tab, colsL, res, opt) {
+    opt = opt || {};
     var L = 150, R = 14, T = 44, B = 28, pw = W - L - R, n = rowsL.length + 1, rowH = 42, hh = T + rowH * n + B - 8; curH = hh; curK = 'stack'; var cols = colsL.length === 2 ? [SLATE, RED] : [SLATE, GOLD, RED, DARK, '#7A8B99'];
     var s = '', lx = L;
     colsL.forEach(function (c, j) { if (lx > W - 60) return; s += '<rect x="' + lx + '" y="8" width="11" height="11" fill="' + cols[j % cols.length] + '" fill-opacity=".85"/>' + txt(lx + 15, 17.5, c.length > 24 ? c.slice(0, 23) + '…' : c, { s: 10, w: 700 }); lx += 30 + Math.min(c.length, 24) * 5.6; });
@@ -499,7 +504,7 @@
     all.forEach(function (r, i) {
       var y = T + rowH * i, sm = S.sum(r), x = L, h = rowH * .62;
       if (i === all.length - 1) s += '<line x1="' + L + '" y1="' + (y - 4) + '" x2="' + (W - R) + '" y2="' + (y - 4) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
-      s += txt(L - 12, y + h / 2 - 1, labs[i].length > 22 ? labs[i].slice(0, 21) + '…' : labs[i], { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + h / 2 + 12, 'n = ' + f(sm, 0), { a: 'end', s: 9.5, op: .55 });
+      s += txt(L - 12, y + h / 2 - 1, labs[i].length > 22 ? labs[i].slice(0, 21) + '…' : labs[i], { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + h / 2 + 12, 'n = ' + f(opt.ns ? opt.ns[i] : sm, 0), { a: 'end', s: 9.5, op: .55 });
       r.forEach(function (v, j) {
         var w = sm ? v / sm * pw : 0, z = i < res.length ? res[i][j] : 0, c = cols[j % cols.length];
         s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(0, w - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + c + '" fill-opacity="' + (i === all.length - 1 ? .45 : .85) + '"/>';
@@ -508,7 +513,7 @@
         x += w;
       });
     });
-    return s + txt(L, hh - 6, '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
+    return s + txt(L, hh - 6, opt.note || '% de cada fila · ▲/▼ residuo tipificado > |1,96|: más / menos casos de los esperados', { s: 9.5, op: .6, w: 700 });
   }
   function chartBinom(n, p0, x, alt) {
     curK = 'binom';
@@ -523,6 +528,19 @@
     var xo = L + (x - a + .5) * bw; s += '<line x1="' + xo.toFixed(1) + '" y1="' + (T - 6) + '" x2="' + xo.toFixed(1) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="2"/>' + txt(xo, T - 9, 'observado: ' + x, { a: 'middle', s: 10.5, w: 800 });
     s += '<line x1="' + L + '" y1="' + (T + ph) + '" x2="' + (W - R) + '" y2="' + (T + ph) + '" stroke="' + DARK + '" stroke-width="1.5"/>';
     return s + txt(L, H - 8, 'Distribución B(n = ' + n + ', p₀ = ' + f(p0, 3) + ') bajo H₀ · en rojo: resultados al menos tan extremos que el observado (p)', { s: 9.5, op: .6, w: 700 });
+  }
+  // Proporción ponderada con su IC 95 % de diseño frente a la referencia p₀ (pestaña Binomial con diseño muestral).
+  function chartPropRef(label, est, ci, n, p0) {
+    var L = 150, R = 74, T = 34, B = 44, pw = W - L - R, rowH = 56, hh = T + rowH + B; curH = hh; curK = 'propRef';
+    var v = [est, ci[0], ci[1], p0].filter(isFinite).map(function (q) { return q * 100; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), pad = (hi - lo) * .25 || 2;
+    lo = Math.max(0, lo - pad); hi = Math.min(100, hi + pad);
+    var X0 = function (q) { return L + (q * 100 - lo) / (hi - lo) * pw; }, y = T + rowH / 2, yEnd = T + rowH, s = '', c = RED;
+    ticks(lo, hi, 5).forEach(function (q) { var x = L + (q - lo) / (hi - lo) * pw; s += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + yEnd + '" stroke="#1a1a1a" stroke-opacity=".08"/>' + txt(x, yEnd + 15, tf(q, hi - lo) + ' %', { a: 'middle', s: 10, op: .6 }); });
+    var xr = X0(p0); s += '<line x1="' + xr.toFixed(1) + '" y1="' + (T - 8) + '" x2="' + xr.toFixed(1) + '" y2="' + yEnd + '" stroke="' + DARK + '" stroke-dasharray="4 4" stroke-opacity=".7"/>' + txt(xr, T - 12, 'referencia p₀ = ' + f(p0 * 100, 1) + ' %', { a: 'middle', s: 9.5, op: .8, w: 700 });
+    s += '<rect x="0" y="' + T + '" width="' + W + '" height="' + rowH + '" fill="#F5F0E8" fill-opacity=".55"/>' + txt(L - 12, y - 1, label.length > 22 ? label.slice(0, 21) + '…' : label, { a: 'end', s: 12, w: 700 }) + txt(L - 12, y + 12, 'n = ' + f(n, 0), { a: 'end', s: 9.5, op: .55 });
+    if (isFinite(ci[0]) && isFinite(ci[1])) s += '<line x1="' + X0(ci[0]).toFixed(1) + '" y1="' + y + '" x2="' + X0(ci[1]).toFixed(1) + '" y2="' + y + '" stroke="' + c + '" stroke-width="3" stroke-linecap="round" stroke-opacity=".55"/>';
+    s += '<circle cx="' + X0(est).toFixed(1) + '" cy="' + y + '" r="7" fill="' + c + '"/>' + txt(W - R + 10, y + 4, f(est * 100, 1) + ' %', { s: 13, w: 800, c: c });
+    return s + txt(L, hh - 8, 'Proporción ponderada (anweight) e IC 95 % de diseño (logit) · discontinua: referencia p₀', { s: 9.5, op: .6, w: 700 });
   }
   function chartScatter(xs, ys, cr, xl, yl, note) {
     curK = 'scatter';
@@ -596,10 +614,10 @@
   function VN(a, b) { return 'No se rechaza H₀: sin evidencia de asociación entre «' + a.l + '» y «' + b.l + '»'; }
   function planning(eff, p, xl, yl, dz) { // redacción de la slide 132
     xl = xl.toLowerCase();
-    if (!st.meta.ess) return ' <strong>Para el planificador</strong>: ' + relevance(p, eff, '«' + xl + '»');
-    if (dz) return p >= .05 ? ' <strong>Para el planificador</strong>: con el diseño muestral del ESS no se detecta asociación con «' + xl + '». No demuestra ausencia de asociación; consulte magnitud e incertidumbre.' : ' <strong>Para el planificador</strong>: asociación detectable con el diseño muestral del ESS, con un efecto ' + eff + '. Describe a la población de los países seleccionados bajo los supuestos del diseño; no es causal ni acredita utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
-    if (p >= .05) return ' <strong>Para el planificador</strong>: estos datos no aportan evidencia suficiente de asociación con «'+xl+'». No demuestra ausencia de asociación; consulte magnitud e incertidumbre.';
-    return ' <strong>Para el planificador</strong>: asociación detectable bajo el contraste clásico, con un efecto '+eff+'. Es exploratoria, sin ajuste por diseño ESS; no acredita generalización ni utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
+    if (!st.meta.ess) return ' <strong>Implicación práctica</strong>: ' + relevance(p, eff, '«' + xl + '»');
+    if (dz) return p >= .05 ? ' <strong>Implicación práctica</strong>: con el diseño muestral del ESS no se detecta asociación con «' + xl + '». No demuestra ausencia de asociación; consulte magnitud e incertidumbre.' : ' <strong>Implicación práctica</strong>: asociación detectable con el diseño muestral del ESS, con un efecto ' + eff + '. Describe a la población de los países seleccionados bajo los supuestos del diseño; no es causal ni acredita utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
+    if (p >= .05) return ' <strong>Implicación práctica</strong>: estos datos no aportan evidencia suficiente de asociación con «'+xl+'». No demuestra ausencia de asociación; consulte magnitud e incertidumbre.';
+    return ' <strong>Implicación práctica</strong>: asociación detectable bajo el contraste clásico, con un efecto '+eff+'. Es exploratoria, sin ajuste por diseño ESS; no acredita generalización ni utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
   }
 
   // ------------------------------------------------------------------ inferencia con diseño muestral en los contrastes 01–05
@@ -654,7 +672,7 @@
       if (lv.length < 2) return err('Se necesitan al menos dos grupos con más de una observación.');
       var r = lv.length === 2 ? calc.t({ y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true }) : calc.anova({ y: numCol.k, x: catCol.k });
       if (!r.error) r.manual = lv.length === 2 ? { tab: 't', sel: { y: numCol.k, x: catCol.k, l1: lv[0], l2: lv[1], welch: true } } : { tab: 'anova', sel: { y: numCol.k, x: catCol.k } };
-      if (!r.error) r.why = why + ' → ' + (lv.length === 2 ? 't de Student (2 grupos)' : 'ANOVA (' + lv.length + ' grupos)'); return r;
+      if (!r.error) r.why = why + ' → ' + (lv.length === 2 ? 'prueba t (2 grupos)' : 'ANOVA (' + lv.length + ' grupos)'); return r;
     }
     if (xCat && yNum) o = viaGroups(cy, cx, 'X categórica · Y numérica');
     else if (!xCat && yNum) { o = calc.cor({ x: s.x, y: s.y }); if (!o.error) o.manual = { tab: 'cor', sel: { x: s.x, y: s.y } }; if (!o.error) o.why = 'X numérica · Y numérica → r de Pearson'; }
@@ -695,7 +713,9 @@
           ['Tamaño', 'Proporciones ponderadas: ' + rg.levels.map(function (l, j) { return l + ' ' + f(rg.props[j] * 100, 1) + ' %'; }).join(' · ') + '. Mayor desviación de lo esperado: «' + rg.levels[big] + '» (' + f(rg.props[big] * 100, 1) + ' % frente a ' + f(100 / rg.k, 1) + ' %).'],
           ['Relevancia', rg.p < .05 ? 'La distribución poblacional no es uniforme; compare con la composición esperada antes de interpretar.' : 'No hay evidencia de desequilibrio; es compatible con una distribución uniforme en la población.']];
         o.editorialClassic = { kind: 'gof', x: cx.l, low: 0, cells: rg.k };
-        o.post = o.post.replace(/<button[^]*$/, '') + '<p class="hint">El gráfico y los residuos muestran frecuencias de la muestra sin ponderar.</p>';
+        var pw0 = fx.levels.map(function (l) { var j = rg.levels.map(String).indexOf(String(l)); return j < 0 ? 0 : rg.props[j]; });
+        o.svg = chartStack(['Ponderado'], [pw0], fx.levels, [], { ns: [rg.n, rg.n], note: '% ponderados (anweight) · n sin ponderar' }); o.cap = cx.l + ' · distribución ponderada';
+        o.post = o.post.replace(/<button[^]*$/, '') + '<p class="hint">El gráfico muestra las proporciones ponderadas con <code>anweight</code>, las mismas que la tabla y el titular.</p>';
         dsgDone(o, DG, 'χ² = ' + f(g.stat, 2) + ', gl = ' + g.df + ', p ' + (g.p < .001 ? '< 0,001' : '= ' + f(g.p, 3)));
         o.p = rg.p;
         return dsgFinish(o, DG, code, rFactor(fx) + '\n' + dsgSetup() + 'm <- svymean(~' + fname(fx) + ', des, na.rm = TRUE)\nk <- length(coef(m)); b <- (coef(m) - 1/k)[-k]\nW <- as.numeric(t(b) %*% solve(vcov(m)[-k, -k]) %*% b)\npf(W/(k - 1), k - 1, degf(des), lower.tail = FALSE)   # F de Wald, H0: proporciones iguales');
@@ -710,7 +730,7 @@
     var keepC = fy.levels.map(function (_, j) { return tb.some(function (r) { return r[j] > 0; }); }); cl = fy.levels.filter(function (_, j) { return keepC[j]; });
     tb = tb.map(function (r) { return r.filter(function (_, j) { return keepC[j]; }); });
     if (rl.length < 2 || cl.length < 2) return err('La tabla de contingencia necesita al menos dos filas y dos columnas con datos.');
-    var c = S.chisqTest(tb, s.yates), eff = S.magnitude(c.V, [.1, .2, .3]);
+    var c = S.chisqTest(tb, s.yates), eff = S.magnitude(c.V, vCuts(rl.length, cl.length));
     o.test = c.yates ? 'χ² de independencia (Yates)' : 'χ² de independencia'; o.why = 'X categórica · Y categórica'; o.p = c.p; o.n = c.N;
     o.editorialClassic={kind:'chi',x:cx.l,y:cy.l,v:c.V,low:c.low,cells:c.cells};
     // Mayor desviación observada: la celda cuyo porcentaje dentro de la fila más se aparta del porcentaje de su columna en el total (cifras reales de la tabla).
@@ -724,7 +744,7 @@
     o.verdict = vd(c.p, VY(cx, cy), VN(cx, cy)); o.tree = 'chi';
     o.read = 'Mayor exceso sobre lo esperado: ' + rl[bi].toLowerCase() + ' en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total; residuo ' + f(c.stdres[bi][bj], 1) + '). Efecto ' + eff + ' (V = ' + f(c.V, 2) + ').' + planning(eff, c.p, cx.l, cy.l);
     o.three = [['Evidencia', 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)) + (c.low ? '. Atención: ' + c.low + ' celdas con frecuencia esperada < 5; el contraste puede no ser fiable.' : '.')],
-      ['Tamaño', 'V de Cramér = ' + f(c.V, 2) + ' (efecto ' + eff + '). Mayor exceso sobre lo esperado: «' + rl[bi] + '» en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % de la fila frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total).'],
+      ['Tamaño', 'V de Cramér = ' + f(c.V, 2) + ' (efecto ' + eff + ' según los umbrales de Cohen para una tabla ' + rl.length + ' × ' + cl.length + '). Mayor exceso sobre lo esperado: «' + rl[bi] + '» en «' + cl[bj] + '» (' + f(tb[bi][bj] / c.rs[bi] * 100, 0) + ' % de la fila frente al ' + f(c.cs[bj] / c.N * 100, 0) + ' % del total).'],
       ['Relevancia', relevance(c.p, eff, 'la segmentación por «' + cx.l + '»')]];
     var cells = []; c.stdres.forEach(function (r, a) { r.forEach(function (z, b) { cells.push({ a: a, b: b, z: z }); }); });
     cells.sort(function (u, v) { return Math.abs(v.z) - Math.abs(u.z); });
@@ -734,20 +754,24 @@
     if (rl.length === 2 && cl.length === 2) code = code.replace('chisq.test(tabla)$stdres', 'chisq.test(tabla, correct = FALSE)$stdres');
     var D = dsg('chi', { x: lab(fx), y: lab(fy) });
     if (D && D.ok) {
-      var r = D.r, effD = S.magnitude(r.v, [.1, .2, .3]), rowP = {}, colP = {}, bd = null, nl = o.post;
+      var r = D.r, effD = S.magnitude(r.v, vCuts(rl.length, cl.length)), rowP = {}, colP = {}, bd = null, nl = o.post;
       r.cells.forEach(function (q) { rowP[q.x] = (rowP[q.x] || 0) + q.prop; colP[q.y] = (colP[q.y] || 0) + q.prop; });
       r.cells.forEach(function (q) { var e = rowP[q.x] * colP[q.y], u = (q.prop - e) * (q.prop - e) / e; if (q.prop > e && (!bd || u > bd.u)) bd = { q: q, u: u }; });
       var exc = bd ? '«' + bd.q.x + '» en «' + bd.q.y + '» (' + f(bd.q.rowProp * 100, 0) + ' % de la fila frente al ' + f(colP[bd.q.y] * 100, 0) + ' % del total, ponderado)' : '';
       o.test = 'χ² de independencia · F de Rao–Scott (diseño ESS)'; o.p = r.p; o.n = r.n; o.tree = 'chi';
+      // El gráfico publica los mismos porcentajes ponderados que el titular y la tabla (antes mostraba los de la muestra sin ponderar).
+      var cellW = function (xl, yl) { return r.cells.filter(function (q) { return String(q.x) === String(xl) && String(q.y) === String(yl); })[0]; };
+      var tbW = rl.map(function (xl) { return cl.map(function (yl) { var q = cellW(xl, yl); return q ? q.prop : 0; }); }), nsW = rl.map(function (xl) { return cl.reduce(function (a, yl) { var q = cellW(xl, yl); return a + (q ? q.n : 0); }, 0); });
+      if (tbW.every(function (row) { return S.sum(row) > 0; })) o.svg = chartStack(rl, tbW, cl, [], { ns: nsW.concat([S.sum(nsW)]), note: '% ponderados (anweight) de cada fila · n sin ponderar' });
       o.editorialClassic = { kind: 'chi', x: cx.l, y: cy.l, v: r.v, low: 0, cells: r.cells.length };
       o.stats = [['F Rao–Scott (' + f(r.df1, Math.abs(r.df1 - Math.round(r.df1)) < 1e-9 ? 0 : 2) + '; ' + f(r.df2, 0) + ')', f(r.F, 2)], ['V de Cramér pond.', f(r.v, 3)], ['gl de diseño', f(r.df, 0)]];
       o.raw = { F: r.F, df1: r.df1, df2: r.df2, p: r.p, v: r.v };   // cifras sin formatear (verificación con R)
       o.verdict = vd(r.p, VY(cx, cy), VN(cx, cy));
       o.read = (exc ? 'Mayor exceso sobre lo esperado: ' + exc + '. ' : '') + 'Efecto ' + effD + ' (V = ' + f(r.v, 2) + ').' + planning(effD, r.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 'F de Rao–Scott = ' + f(r.F, 2) + ', gl = ' + f(r.df1, 2) + '; ' + f(r.df2, 1) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '. Con ' + f(r.n, 0) + ' casos válidos, ponderados con anweight y con errores de diseño.'],
-        ['Tamaño', 'V de Cramér ponderada = ' + f(r.v, 2) + ' (efecto ' + effD + ')' + (exc ? '. Mayor exceso sobre lo esperado: ' + exc : '') + '.'],
+        ['Tamaño', 'V de Cramér ponderada = ' + f(r.v, 2) + ' (efecto ' + effD + ' según los umbrales de Cohen para una tabla ' + rl.length + ' × ' + cl.length + ')' + (exc ? '. Mayor exceso sobre lo esperado: ' + exc : '') + '.'],
         ['Relevancia', relevance(r.p, effD, 'la segmentación por «' + cx.l + '»', true)]];
-      o.post = o.post.replace('Residuos tipificados corregidos (mayores |z|)', 'Residuos tipificados corregidos de la muestra, sin ponderar (mayores |z|)');
+      o.post = '';   // Con diseño no se listan residuos de la muestra sin ponderar: la celda más desviada ya figura ponderada en el titular y la tabla.
       o.post = '<b class="post-h">Distribución de respuestas por grupo · ponderada</b><div class="datawrap"><table><thead><tr><th>Grupo X</th><th>Respuesta Y</th><th>n válido</th><th>% total</th><th>% dentro de X</th></tr></thead><tbody>'+r.cells.map(function(q){return '<tr><td>'+esc(q.x)+'</td><td>'+esc(q.y)+'</td><td>'+f(q.n,0)+'</td><td>'+f(q.prop*100,1)+'</td><td>'+f(q.rowProp*100,1)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">Compare el % dentro de X para una misma respuesta. Los porcentajes usan los pesos ESS y los casos válidos en ambas variables; n es el recuento sin ponderar.</p>'+o.post;
       dsgDone(o, D, 'χ² = ' + f(c.stat, 2) + ', gl = ' + c.df + ', p ' + (c.p < .001 ? '< 0,001' : '= ' + f(c.p, 3)));
       o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na('+rRef(fx)+')&!is.na('+rRef(fy)+')))\nif(dfs>0)print(c(df=dfs,p=pf(as.numeric(sc$statistic),as.numeric(sc$parameter[1]),as.numeric(sc$parameter[1])*dfs,lower.tail=FALSE))) else print("Sensibilidad no estimable")';
@@ -779,13 +803,14 @@
       o.test = 'Proporción frente a p₀ · t de Wald con diseño (ESS)'; o.p = q.p; o.n = q.n;
       o.editorialClassic = { kind: 'bin', y: cv.l, level: s.lv, reference: s.p0, alternative: s.alt, estimate: q.est, ci: q.ci };
       o.stats = [['n válidos', f(q.n, 0)], ['proporción pond.', f(q.est * 100, 1) + ' %'], ['IC 95 % (logit)', f(q.ci[0] * 100, 1) + '–' + f(q.ci[1] * 100, 1) + ' %']];
+      o.svg = chartPropRef('«' + s.lv + '»', q.est, q.ci, q.n, s.p0);
       o.verdict = vd(q.p, 'Se rechaza H₀: la proporción difiere de p₀', 'No se rechaza H₀: compatible con p₀ = ' + f(s.p0 * 100, 1) + ' %');
-      o.three = [['Evidencia', 'Proporción ponderada ' + f(q.est * 100, 1) + ' % (EE ' + f(q.se * 100, 2) + ' puntos, ' + f(q.n, 0) + ' casos válidos); t(' + f(q.df, 0) + ') = ' + f(q.t, 2) + ', p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '. El IC 95 % logit con diseño (' + f(q.ci[0] * 100, 1) + ' %–' + f(q.ci[1] * 100, 1) + ' %) ' + (inD ? 'incluye' : 'no incluye') + ' p₀.'],
+      o.three = [['Evidencia', 'Proporción ponderada ' + f(q.est * 100, 1) + ' % (EE ' + f(q.se * 100, 2) + ' puntos, ' + f(q.n, 0) + ' casos válidos); t(' + f(q.df, 0) + ') = ' + f(q.t, 2) + ' (escala logit), p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '. El IC 95 % logit con diseño (' + f(q.ci[0] * 100, 1) + ' %–' + f(q.ci[1] * 100, 1) + ' %) ' + (inD ? 'incluye' : 'no incluye') + ' p₀.'],
         ['Tamaño', 'Diferencia de ' + f((q.est - s.p0) * 100, 1) + ' puntos porcentuales respecto de p₀ (h de Cohen = ' + f(q.h, 2) + ', efecto ' + effD + ').'],
         ['Relevancia', q.p >= .05 ? 'Resultado no concluyente: el intervalo de diseño es amplio. No demuestra que la proporción sea igual a p₀.' : 'La proporción de la población difiere de la referencia bajo el diseño: revise si p₀ era un supuesto razonable y si la desviación tiene consecuencias prácticas.']];
       dsgDone(o, D, 'p exacto ' + (b.p < .001 ? '< 0,001' : '= ' + f(b.p, 3)) + ', IC de Clopper-Pearson ' + f(b.ci[0] * 100, 1) + ' %–' + f(b.ci[1] * 100, 1) + ' %');
       o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na('+rRef(fv)+')))\npe<-as.numeric(coef(e));sp<-as.numeric(SE(e));if(dfs>0&&sp>0&&pe>0&&pe<1){l<-qlogis(pe);q<-qt(.975,dfs)*sp/(pe*(1-pe));print(c(df=dfs,lo=plogis(l-q),hi=plogis(l+q),p='+ (s.alt==='greater'?'pt(tt,dfs,lower.tail=FALSE)':s.alt==='less'?'pt(tt,dfs)':'2*pt(-abs(tt),dfs)') +'))}else print("Sensibilidad no estimable")';
-      return dsgFinish(o, D, code, rFactor(fv) + '\n' + dsgSetup() + 'des <- update(des, I = as.numeric(' + rRef(fv).replace('datos$', '') + ' == ' + rs(s.lv) + '))   # NA donde falta la variable\ne <- svymean(~I, des, na.rm = TRUE)\nci <- svyciprop(~I, des, method = "logit", na.rm = TRUE)\nconfint(ci)                                     # IC 95 % logit con gl de diseño\ntt <- as.numeric((coef(e) - ' + s.p0 + ') / SE(e))\n' + (s.alt === 'greater' ? 'pt(tt, degf(des), lower.tail = FALSE)' : s.alt === 'less' ? 'pt(tt, degf(des))' : '2 * pt(-abs(tt), degf(des))') + '   # p de Wald con gl de diseño');
+      return dsgFinish(o, D, code, rFactor(fv) + '\n' + dsgSetup() + 'des <- update(des, I = as.numeric(' + rRef(fv).replace('datos$', '') + ' == ' + rs(s.lv) + '))   # NA donde falta la variable\ne <- svymean(~I, des, na.rm = TRUE)\nci <- svyciprop(~I, des, method = "logit", na.rm = TRUE)\nconfint(ci)                                     # IC 95 % logit con gl de diseño\ntt <- as.numeric((qlogis(coef(e)) - qlogis(' + s.p0 + ')) * coef(e) * (1 - coef(e)) / SE(e))   # t de Wald en escala logit (misma escala que el IC)\n' + (s.alt === 'greater' ? 'pt(tt, degf(des), lower.tail = FALSE)' : s.alt === 'less' ? 'pt(tt, degf(des))' : '2 * pt(-abs(tt), degf(des))') + '   # p de Wald (logit) con gl de diseño');
     }
     return dsgFinish(o, D, code);
   };
@@ -800,7 +825,7 @@
     var gs = groupsOf(cy, fx, [i1, i2]);
     if (gs[0].length < 2 || gs[1].length < 2) return err('Cada grupo necesita al menos dos observaciones.');
     var t = S.tTest(gs[0], gs[1], !s.welch), eff = S.magnitude(t.d, [.2, .5, .8]), o = { tree: 't', n: gs[0].length + gs[1].length };
-    o.test = s.welch ? 't de Student (Welch)' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
+    o.test = s.welch ? 't de Welch' : 't de Student (varianzas iguales)'; o.why = 'X 2 grupos · Y numérica'; o.p = t.p;
     o.rawClassic = { t: t.t, df: t.df, p: t.p, diff: t.diff, lo: t.ci[0], hi: t.ci[1], m1: t.g[0].m, m2: t.g[1].m };   // cifras del contraste clásico sin formatear (verificación con R)
     o.editorialClassic={kind:'t',y:cy.l,x:cx.l,groups:[{label:s.l1,mean:t.g[0].m},{label:s.l2,mean:t.g[1].m}],diff:t.diff,ci:t.ci,d:t.d};
     o.stats = [['t (gl ' + f(t.df, 1) + ')', f(t.t, 3)], ['d de Cohen', f(t.d, 2)], ['Δ medias', f(t.diff, 2)]];
@@ -817,7 +842,7 @@
     var D = dsg('two', { y: cy.v, g: lab(fx), a: s.l1, b: s.l2 });
     if (D && D.ok) {
       var r = D.r, effD = S.magnitude(r.d, [.2, .5, .8]), A0 = r.rows[0], B0 = r.rows[1], tD = Math.sqrt(r.F) * (r.diff < 0 ? -1 : 1);
-      o.test = 't de Student · Wald con diseño (ESS)'; o.why = 'X 2 grupos · Y numérica'; o.p = r.p; o.n = r.n; o.eff = effD;
+      o.test = 'Prueba t · Wald con diseño (ESS)'; o.why = 'X 2 grupos · Y numérica'; o.p = r.p; o.n = r.n; o.eff = effD;
       o.editorialClassic = { kind: 't', y: cy.l, x: cx.l, groups: [{ label: s.l1, mean: A0.m }, { label: s.l2, mean: B0.m }], diff: r.diff, ci: r.ci, d: r.d };
       o.stats = [['t (gl ' + f(r.df, 0) + ')', f(tD, 3)], ['d de Cohen pond.', f(r.d, 2)], ['Δ medias', f(r.diff, 2)]];
       o.svg = chartMeans([s.l1, s.l2], r.rows.map(function (g) { return { n: g.n, m: g.m, ci: [g.lo, g.hi] }; }), (A0.m * A0.sw + B0.m * B0.sw) / (A0.sw + B0.sw), 'Media ponderada e IC 95 % de diseño de cada grupo');
@@ -945,6 +970,12 @@
     return dsgFinish(o, D, code);
   };
 
+  // Pendiente en lenguaje transversal (comparación entre personas, no cambio en una persona); paso de 10 unidades solo si X recorre ≥ 30.
+  function slopeRead(cx, cy, b, xs) {
+    var lo = Infinity, hi = -Infinity; xs.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; });
+    var k = hi - lo >= 30 ? 10 : 1, step = k === 10 ? '10 ' + (cx.unit || 'unidades') : (cx.unit ? 'una unidad (' + cx.unit + ')' : 'un punto');
+    return 'Las personas con ' + step + ' más de «' + cx.l + '» puntúan, en promedio, ' + f(Math.abs(b * k), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' ' + (b > 0 ? 'más' : 'menos') + ' en «' + cy.l + '»';
+  }
   calc.cor = function (s) {
     var cx = st.ds.byK[s.x], cy = st.ds.byK[s.y];
     if (s.x === s.y) return err('Elija dos variables distintas.');
@@ -957,15 +988,15 @@
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
     o.verdict = vdD(r.p, cx, cy, dirCor(cx, cy, r.r)); o.tree = 'r';
-    o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + '. «' + cx.l + '» explica el ' + f(r.r * r.r * 100, 1) + ' % de las diferencias individuales (efecto ' + eff + ').' + planning(eff, r.p, cx.l, cy.l);
+    o.read = slopeRead(cx, cy, r.b, xs) + '. La relación lineal con «' + cx.l + '» da cuenta del ' + f(r.r * r.r * 100, 1) + ' % de la variación de «' + cy.l + '» (r², efecto ' + eff + '); es una asociación, no una causa.' + planning(eff, r.p, cx.l, cy.l);
     o.three = [['Evidencia', 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '; IC 95 % de r: ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + '.'],
-      ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Se asocia con el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
+      ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Se asocia con el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
       ['Relevancia', relevance(r.p, eff, 'esta relación') + ' Correlación no implica causalidad.']];
     o.post = '';
     var code = head() + 'cor.test(datos$' + rn(cx.k) + ', datos$' + rn(cy.k) + ')\nsummary(lm(' + rn(cy.k) + ' ~ ' + rn(cx.k) + ', data = datos))';
     var D = dsg('cor', { x: cx.v, y: cy.v });
     if (D && D.ok) {
-      var q = D.r, effD = S.magnitude(q.r, [.1, .3, .5]), tD = q.r / q.se;
+      var q = D.r, effD = S.magnitude(q.r, [.1, .3, .5]), tD = q.t;
       o.test = 'Correlación de Pearson ponderada (diseño ESS)'; o.p = q.p; o.n = q.n; o.tree = 'r';
       o.editorialClassic = { kind: 'cor', x: cx.l, y: cy.l, r: q.r, ci: q.ci };
       o.raw = { r: q.r, se: q.se, p: q.p, df: q.df, lo: q.ci[0], hi: q.ci[1] };   // cifras sin formatear (verificación con R)
@@ -973,13 +1004,13 @@
       if(Number.isFinite(q.kish))o.more=(o.more||[]).concat([['n efectivo Kish (solo pesos)',f(q.kish,0)]]);
       o.svg = chartScatter(xs, ys, { a: q.a, b: q.b }, cx.l, cy.l, 'recta de mínimos cuadrados ponderados (anweight)');
       o.verdict = vdD(q.p, cx, cy, dirCor(cx, cy, q.r));
-      o.read = 'Por cada 10 ' + (cx.unit || 'unidades') + ' más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b * 10), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' (recta ponderada). «' + cx.l + '» explica el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').' + planning(effD, q.p, cx.l, cy.l, true);
-      o.three = [['Evidencia', 'r ponderada = ' + f(q.r, 3) + ', EE = ' + f(q.se, 3) + ', t(' + f(q.df, 0) + ') = ' + f(tD, 2) + ', p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '; IC 95 % (delta, escala de Fisher): ' + f(q.ci[0], 2) + ' a ' + f(q.ci[1], 2) + '.'],
-        ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'aumenta' : 'disminuye') + ' en promedio ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
+      o.read = slopeRead(cx, cy, q.b, xs) + ' (recta ponderada). La relación lineal con «' + cx.l + '» da cuenta del ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada de «' + cy.l + '» (r², efecto ' + effD + '); es una asociación, no una causa.' + planning(effD, q.p, cx.l, cy.l, true);
+      o.three = [['Evidencia', 'r ponderada = ' + f(q.r, 3) + ', EE = ' + f(q.se, 3) + ', t(' + f(q.df, 0) + ') = ' + f(tD, 2) + ' (escala de Fisher), p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '; IC 95 % (delta, escala de Fisher): ' + f(q.ci[0], 2) + ' a ' + f(q.ci[1], 2) + '.'],
+        ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
         ['Relevancia', relevance(q.p, effD, 'esta relación', true) + ' Correlación no implica causalidad.']];
       dsgDone(o, D, 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)));
-      o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na(datos$'+rn(cx.k)+')&!is.na(datos$'+rn(cy.k)+')))\nif(dfs>0&&se>0&&abs(r)<1){q<-qt(.975,dfs)*se/(1-r^2);print(c(df=dfs,lo=tanh(atanh(r)-q),hi=tanh(atanh(r)+q),p=2*pt(-abs(r/se),dfs)))}else print("Sensibilidad no estimable")';
-      return dsgFinish(o, D, code, dsgSetup() + 'des <- update(des, XX = ' + rn(cx.k) + '^2, YY = ' + rn(cy.k) + '^2, XY = ' + rn(cx.k) + ' * ' + rn(cy.k) + ')\nm <- svymean(~' + rn(cx.k) + ' + ' + rn(cy.k) + ' + XX + YY + XY, des, na.rm = TRUE)\nrc <- svycontrast(m, quote((XY - ' + rn(cx.k) + ' * ' + rn(cy.k) + ') / sqrt((XX - ' + rn(cx.k) + '^2) * (YY - ' + rn(cy.k) + '^2))))   # r ponderada y su EE\nr <- as.numeric(coef(rc)); se <- as.numeric(SE(rc)); g <- degf(des)\nc(r = r, ee = se, p = 2 * pt(-abs(r / se), g), lo = tanh(atanh(r) - qt(.975, g) * se / (1 - r^2)), hi = tanh(atanh(r) + qt(.975, g) * se / (1 - r^2)))   # p de t con gl de diseño; IC delta en escala de Fisher');
+      o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na(datos$'+rn(cx.k)+')&!is.na(datos$'+rn(cy.k)+')))\nif(dfs>0&&se>0&&abs(r)<1){q<-qt(.975,dfs)*se/(1-r^2);print(c(df=dfs,lo=tanh(atanh(r)-q),hi=tanh(atanh(r)+q),p=2*pt(-abs(atanh(r)*(1-r^2)/se),dfs)))}else print("Sensibilidad no estimable")';
+      return dsgFinish(o, D, code, dsgSetup() + 'des <- update(des, XX = ' + rn(cx.k) + '^2, YY = ' + rn(cy.k) + '^2, XY = ' + rn(cx.k) + ' * ' + rn(cy.k) + ')\nm <- svymean(~' + rn(cx.k) + ' + ' + rn(cy.k) + ' + XX + YY + XY, des, na.rm = TRUE)\nrc <- svycontrast(m, quote((XY - ' + rn(cx.k) + ' * ' + rn(cy.k) + ') / sqrt((XX - ' + rn(cx.k) + '^2) * (YY - ' + rn(cy.k) + '^2))))   # r ponderada y su EE\nr <- as.numeric(coef(rc)); se <- as.numeric(SE(rc)); g <- degf(des)\nc(r = r, ee = se, p = 2 * pt(-abs(atanh(r) * (1 - r^2) / se), g), lo = tanh(atanh(r) - qt(.975, g) * se / (1 - r^2)), hi = tanh(atanh(r) + qt(.975, g) * se / (1 - r^2)))   # p e IC delta en la misma escala (z de Fisher), con gl de diseño');
     }
     return dsgFinish(o, D, code);
   };
@@ -1118,10 +1149,10 @@
       var sig0 = list.filter(function (q) { return q.e.p < .05; }).length, sig0b = window.Resultado.familia(S.holmAdjust(list.map(function (q) { return q.e.p; }))).significativos;
       o.stats = [['Brecha en ' + bs.toLowerCase(), fm(eu.m)], ['Países con brecha significativa (Holm)', sig0b + ' / ' + K], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: la brecha varía entre países', 'No se rechaza H₀: compatible con una brecha común');
-      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Holm). <strong>Para el planificador</strong>: ' + window.Resultado.elige(wd.p, 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.', 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.', 'el contraste de heterogeneidad no es estimable; no extrapole sin comprobación.');
+      o.read = CNAME(ref) + ': brecha de ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '; p ' + (R0.e.p < .001 ? '< 0,001' : '= ' + f(R0.e.p, 3)) + '), posición puntual ' + rank + ' de ' + K + '. En ' + (subset ? 'el conjunto' : 'el conjunto ESS11') + ' la brecha es ' + fm(eu.m) + ' y es distinta de cero en ' + sig0 + ' países (' + sig0b + ' con Holm). <strong>Implicación práctica</strong>: ' + window.Resultado.elige(wd.p, 'la asociación entre «' + gcol.l.toLowerCase() + '» y este rasgo difiere entre países; no extrapole los resultados de ' + CNAME(ref) + ' sin comprobarla allí.', 'no se detecta heterogeneidad; esto no demuestra equivalencia ni justifica trasladar una segmentación.', 'el contraste de heterogeneidad no es estimable; no extrapole sin comprobación.');
       o.three = [['Evidencia', 'Wald de homogeneidad de la brecha entre los ' + K + ' países: ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '. Cada brecha se contrasta con t de diseño (gl = conglomerados − estratos del país).'],
         ['Tamaño', 'Las brechas van de ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '). ' + CNAME(ref) + ' difiere de ' + (up + dn) + ' de ' + (K - 1) + ' países (Holm).'],
-        ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1]],
+        ['Relevancia', o.read.split('<strong>Implicación práctica</strong>: ')[1]],
         ['Diseño', 'Las estimaciones ponderan con anweight y sus errores típicos incorporan estratos y conglomerados. Los contrastes clásicos del modo docente suponen muestreo aleatorio simple sin ponderar y, con conglomeración y ponderación desiguales, suelen subestimar la incertidumbre (no siempre); aquí no se aplican.']];
     } else {
       var tv = 0, tw = 0; (eix || y.map(function (_, i) { return i; })).forEach(function (i) { if (y[i] !== null && isFinite(y[i]) && w[i] > 0) { tw += w[i]; tv += w[i] * (y[i] - eu.m) * (y[i] - eu.m); } });
@@ -1130,10 +1161,10 @@
       o.eff = eff;
       o.stats = [[bs + ' (ponderada)', fm(eu.m)], ['η² entre países', f(eta2, 3)], [wd.kind === 'F' ? 'Wald F (gl ' + wd.df + '; ' + f(wd.ddf, 0) + ')' : 'Wald χ² (gl ' + wd.df + ')', f(wd.kind === 'F' ? wd.F : wd.stat, 1)]];
       o.verdict = vd(wd.p, 'Se rechaza H₀: los países difieren', 'No se rechaza H₀: compatible con un mismo valor en todos los países');
-      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Holm); las diferencias entre medias nacionales representan el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Para el planificador</strong>: ' + (!isFinite(wd.p) ? 'el contraste global entre países no es estimable; no concluya sobre diferencias.' : wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'se detectan diferencias entre países, pero una pequeña proporción de la variabilidad individual está asociada con el país; no demuestra equivalencia ni valida una estrategia común.' : 'se observan diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': no extrapole sin comprobación el perfil de ' + CNAME(ref) + '.');
+      o.read = CNAME(ref) + ': ' + fm(R0.e.m) + ' (IC 95 % ' + fm(R0.e.ci[0]) + ' a ' + fm(R0.e.ci[1]) + '), posición puntual ' + rank + ' de ' + K + '; ' + bs + ': ' + fm(eu.m) + '. ' + CNAME(ref) + ' queda por debajo de ' + up + (up === 1 ? ' país' : ' países') + ' y por encima de ' + dn + ' (Holm); las diferencias entre medias nacionales representan el ' + f(eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). <strong>Implicación práctica</strong>: ' + (!isFinite(wd.p) ? 'el contraste global entre países no es estimable; no concluya sobre diferencias.' : wd.p >= .05 ? 'no hay evidencia de diferencias entre países en este rasgo.' : (eff === 'despreciable' || eff === 'pequeño') ? 'se detectan diferencias entre países, pero una pequeña proporción de la variabilidad individual está asociada con el país; no demuestra equivalencia ni valida una estrategia común.' : 'se observan diferencias de magnitud ' + (eff === 'moderado' ? 'moderada' : eff) + ': no extrapole sin comprobación el perfil de ' + CNAME(ref) + '.');
       o.three = [['Evidencia', 'Wald de igualdad entre los ' + K + ' países (muestras independientes): ' + (wd.kind === 'F' ? 'Wald F = ' + f(wd.F, 2) + ', gl = ' + wd.df + ' y ' + f(wd.ddf, 0) : 'χ² = ' + f(wd.stat, 2) + ', gl = ' + wd.df) + ', p ' + (wd.p < .001 ? '< 0,001' : '= ' + f(wd.p, 3)) + '.'],
         ['Tamaño', 'De ' + fm(list[K - 1].e.m) + ' (' + CNAME(list[K - 1].c) + ') a ' + fm(list[0].e.m) + ' (' + CNAME(list[0].c) + '); rango de ' + f(spread * kk, 2) + unit + '. η² entre países = ' + f(eta2, 3) + ' (' + eff + ').'],
-        ['Relevancia', o.read.split('<strong>Para el planificador</strong>: ')[1].replace(/<[^>]+>/g, '')],
+        ['Relevancia', o.read.split('<strong>Implicación práctica</strong>: ')[1].replace(/<[^>]+>/g, '')],
         ['Diseño', 'Efecto de diseño mediano ' + f(dmed, 2) + ': la varianza real es ' + f(dmed, 1) + ' veces la de una muestra aleatoria simple del mismo tamaño (n efectiva ≈ n / deff).']];
     }
     o.three[2][1] = o.three[2][1].replace(/<[^>]+>/g, '');
@@ -1413,7 +1444,7 @@
 
   // ------------------------------------------------------------------ salida
   var TREE = [['¿Qué contraste?', 'Y escala', 'Y categ.'], ['X 2 grupos', 't', 'chi'], ['X ≥ 3 grupos', 'anova', 'chi'], ['X numérica', 'r', 'anovaX']];
-  var TNAME = { t: 't de Student', chi: 'χ²', anova: 'ANOVA + Holm', r: 'r de Pearson', anovaX: 'ANOVA' };
+  var TNAME = { t: 'prueba t', chi: 'χ²', anova: 'ANOVA + Holm', r: 'r de Pearson', anovaX: 'ANOVA' };
   function renderTree(kind, row) {
     var h = '';
     TREE.forEach(function (r, i) { r.forEach(function (c, j) {
@@ -1706,18 +1737,6 @@
       '<p><strong>Datos:</strong> European Social Survey European Research Infrastructure (ESS ERIC) (2026), <em>ESS11 integrated file, edition 4.2</em> [Data set], Sikt, doi:10.21338/ess11e04_2; 30 países y 50.116 personas, variables recodificadas según el codebook, con pesos y diseño muestral («Adapted from ESS11 e04.2»). Datos CC BY-NC-SA 4.0; documentación CC BY-SA 4.0. El ESS ERIC y Sikt no son responsables del análisis ni de su interpretación.</p>' +
       '<p><strong>Método:</strong> descriptivos, contrastes clásicos, estimaciones e inferencia para encuestas complejas, regresión y segmentación, evolución entre rondas y valores de Schwartz (PVQ-21). Motor propio contrastado en pruebas específicas con R, SciPy, statsmodels y scikit-learn. Los métodos sin diseño son exploratorios para ESS; consulte la documentación y los límites.</p>' +
       '<p><strong>Licencias:</strong> código bajo MIT; datos bajo las condiciones de su fuente. Todos los cálculos se ejecutan en su navegador; ningún dato sale de su equipo.</p>', true);
-  }
-  var PROMPTS = {};
-  function openPrompt(file, title, eye, hint) {
-    var shell = '<div class="pbar"><span>' + hint + '</span><button type="button" class="lnk" id="pcopy">Copiar prompt</button></div><pre class="pre" id="ptxt">Cargando…</pre>';
-    openModal(eye, title, shell, true);
-    function show(t) { PROMPTS[file] = t; $('ptxt').textContent = t; }
-    function sel() { var r = document.createRange(); r.selectNodeContents($('ptxt')); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }
-    $('pcopy').addEventListener('click', function () {
-      var b = this, done = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar prompt'; }, 1800); };
-      if (navigator.clipboard && PROMPTS[file]) navigator.clipboard.writeText(PROMPTS[file]).then(done, sel); else sel();
-    });
-    var src = window.MEDIAESS_PROMPTS && window.MEDIAESS_PROMPTS[file]; if (src) show(src); else $('ptxt').innerHTML = 'No se pudo cargar el prompt. Consúltelo en <a href="' + file + '">' + file + '</a>.';
   }
   $('credits').addEventListener('click', openCredits);
   // modal «residuo tipificado»

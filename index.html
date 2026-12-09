@@ -95,7 +95,7 @@
 <section class="panel d" id="survey2" hidden>
   <div class="overline">Investigación y periodismo · diseño ESS</div>
   <h2>Inferencia avanzada</h2>
-  <p class="hint">Elija una pregunta de ejemplo o configure su propio análisis. Se utilizan los países seleccionados y el diseño de la encuesta. Los resultados son exploratorios salvo confirmación independiente. Para asociación categórica (Rao–Scott), medias por grupos con intervalos simultáneos y correlación de Pearson, utilice las pestañas 02, 05 y 07, respectivamente.</p>
+  <p class="hint">Elija una pregunta de ejemplo o configure su propio análisis. Se utilizan los países seleccionados y el diseño de la encuesta. Los resultados son exploratorios salvo confirmación independiente. Para asociación categórica (Rao–Scott), medias por grupos con intervalos simultáneos y correlación de Pearson, utilice las pestañas 02, 05 y 06, respectivamente.</p>
   <div class="sv2-layout"><aside class="panel" id="sv2-controls" aria-label="Configuración de inferencia avanzada"></aside>
   <div id="sv2-result" aria-live="polite"></div></div>
   <details><summary>Guía y límites</summary><p>Medias y contrastes de Wald con ajuste Holm de los valores p e IC simultáneos de Bonferroni; posiciones nacionales mediante diferencias simultáneas; comparación de brechas brutas y estandarizadas por país. El promedio de países asigna igual masa a cada país; el promedio de personas usa anweight. No se estiman estratos solitarios.</p><p>Los intervalos describen incertidumbre muestral, no errores de medición, no respuesta ni comparabilidad de escalas. Consulte la pregunta original, el universo y la licencia antes de publicar.</p></details>
@@ -118,7 +118,7 @@
   <details><summary>Cómo se calculan las puntuaciones</summary><p>Se invierten los ítems (7 − respuesta) y se exige respuesta válida 1–6 en los 21. Los valores brutos representan identificación absoluta; los centrados restan a cada valor la media individual de los 21 ítems (MRAT), expresando prioridad relativa: positivo, por encima de la media personal; negativo, por debajo (menor prioridad, no rechazo). Los índices superiores son medias de sus ítems; hedonismo se asigna a apertura al cambio. No se reconstruyen ítems ausentes.</p><p>Se usa anweight. «Todos los países» estima un único perfil con el conjunto de entrevistas de cada ronda y edición, ponderado por población; las rondas o países sin diseño muestral completo solo ofrecen descriptivos ponderados; los IC se calculan por Taylor cuando el diseño es estimable. Comparar ediciones, traducciones y modos exige revisar comparabilidad; los datos históricos no son panel.</p><p><a href="https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_core_questionnaire_human_values.pdf">Metodología ESS: escala de valores humanos</a>.</p></details>
 </section>
 
-<div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
+<div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Holm)</h3><div id="bm-body"></div></div></div>
 
 <p class="src" id="src"></p>
 <footer class="pie"><span>mediaESS · github.com/majesus/mediaESS</span><span class="pl"><button type="button" class="lnk" id="credits">Créditos</button> · <a href="https://github.com/majesus/mediaESS#aviso-legal-y-condiciones-de-uso-de-los-datos-ess">Condiciones de uso ESS</a></span><span>Datos ESS CC BY-NC-SA 4.0 · cite la fuente en sus análisis · cálculos locales</span><span class="ai-credit">Desarrollo técnico: Manuel Jesús Sánchez Franco, con asistencia de inteligencia artificial en tareas de programación y edición de textos.</span></footer>
@@ -127,7 +127,6 @@
 <script src="assets/js/resultado.js"></script>
 <script src="assets/js/manifiesto.js"></script>
 <script src="assets/js/perdidos.js"></script>
-<script src="assets/js/prompts.js"></script>
 <script src="assets/js/ml.js"></script>
 <script src="assets/js/consola.js"></script>
 <script src="assets/js/analisis.js"></script>

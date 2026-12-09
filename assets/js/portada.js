@@ -48,11 +48,11 @@
         P('chi', 'Asociación entre categorías', 'Estudios y uso diario de Internet', 'Nivel de estudios × usa Internet a diario.', { x: 'estudios', y: 'netdia' }),
         P('chi', 'Asociación entre categorías', 'Edad y consumo de tabaco', 'Tramos de edad × fumar actualmente.', { x: 'edad_t', y: 'fuma' })],
       bin: [
-        P('bin', 'Proporción frente a la mitad', '¿Usa Internet a diario la mayoría?', 'Contraste exacto de la proporción que usa Internet a diario frente a p₀ = 50 %.', { v: 'netdia', lv: 'Sí', p0: .5 }),
-        P('bin', 'Proporción frente a la mitad', '¿Tiene estudios superiores la mitad?', 'Proporción con estudios superiores frente a p₀ = 50 %.', { v: 'estudios', lv: 'Superiores', p0: .5 }),
-        P('bin', 'Proporción frente a la mitad', '¿Fuma la mitad?', 'Proporción de fumadores actuales frente a p₀ = 50 %.', { v: 'fuma', lv: 'Sí', p0: .5 })],
+        P('bin', 'Proporción frente a la mitad', '¿Usa Internet a diario la mayoría?', 'Proporción ponderada que usa Internet a diario frente a p₀ = 50 %, con el diseño muestral del ESS.', { v: 'netdia', lv: 'Sí', p0: .5 }),
+        P('bin', 'Proporción frente a la mitad', '¿Tiene estudios superiores la mitad?', 'Proporción ponderada con estudios superiores frente a p₀ = 50 %.', { v: 'estudios', lv: 'Superiores', p0: .5 }),
+        P('bin', 'Proporción frente a la mitad', '¿Fuma la mitad?', 'Proporción ponderada de fumadores actuales frente a p₀ = 50 %.', { v: 'fuma', lv: 'Sí', p0: .5 })],
       t: [
-        P('t', 'Dos grupos', 'Gusto por el riesgo: hombres y mujeres', 'Prueba t de Welch para la diferencia de medias entre sexos.', { y: 'likrisk', x: 'sexo', l1: 'Hombre', l2: 'Mujer' }),
+        P('t', 'Dos grupos', 'Gusto por el riesgo: hombres y mujeres', 'Diferencia de medias ponderadas entre sexos, con el diseño muestral del ESS.', { y: 'likrisk', x: 'sexo', l1: 'Hombre', l2: 'Mujer' }),
         P('t', 'Dos grupos', 'Ideología: hombres y mujeres', 'Posición izquierda–derecha (0–10) según el sexo.', { y: 'lrscale', x: 'sexo', l1: 'Hombre', l2: 'Mujer' }),
         P('t', 'Dos grupos', 'Salud percibida: fumadores y no fumadores', 'Salud percibida (1–5) según fume o no actualmente.', { y: 'health', x: 'fuma', l1: 'No', l2: 'Sí' })],
       anova: [

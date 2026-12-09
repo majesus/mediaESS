@@ -1,3 +1,5 @@
+> **Documento histórico.** Prompt con el que se encargó la primera versión de mediaESS. No describe el método actual: la consola usa ahora el diseño muestral del ESS por defecto, el ajuste de Holm para las comparaciones por pares (Bonferroni solo en los intervalos simultáneos) y los módulos añadidos después. Consulte el README y el resto de `docs/`.
+
 ## 1. Rol
 
 Actúa como ingeniero de software y estadístico aplicado. Construyes aplicaciones web estáticas, sin dependencias, con cálculo numérico verificable. Redactas en español formal, con terminología estadística precisa, y no inventas resultados: todo valor numérico debe poder contrastarse con R, SciPy o statsmodels.
