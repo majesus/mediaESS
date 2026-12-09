@@ -209,10 +209,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.match(regSubset.post,/país: IT<\/td><td class="r">-0,767/);assert.match(regSubset.post,/país: PT<\/td><td class="r">-0,935/);
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
     // Contrastes 01–05 con el diseño del ESS; cifras idénticas a R survey (tests/disenio-reference.R) y código R coherente.
+    // p de la correlación y de la proporción en la escala de su IC (z de Fisher y logit), como en tests/disenio-reference.R.
     const dis=await page.evaluate(()=>{const A=window.__ess,o={};o.chi=A.calc.chi({x:'sexo',y:'fuma',yates:true,gof:false});o.cor=A.calc.cor({x:'edad',y:'ppltrst'});o.t=A.calc.t({y:'stflife',x:'sexo',l1:'Mujer',l2:'Hombre',welch:true});o.an=A.calc.anova({y:'stflife',x:'estudios'});o.bin=A.calc.bin({v:'fuma',lv:'Sí',p0:.25,alt:'two.sided'});o.two=A.calc.two({y:'stflife',a:'estudios',b:'sexo',inter:false});o.gof=A.calc.chi({x:'sexo',gof:true});
       return Object.fromEntries(Object.entries(o).map(([k,v])=>[k,{dsg:!!v.dsg,p:v.p,fail:v.dsgFail||null,code:v.code||'',test:v.test}]));});
     for(const k of ['chi','cor','t','an','bin','two'])assert(dis[k].dsg&&!dis[k].fail,k+' '+dis[k].fail);
-    assert(Math.abs(dis.chi.p-5.495880251424092e-7)<1e-12&&Math.abs(dis.cor.p-0.6321104681794742)<1e-9&&Math.abs(dis.t.p-0.4642449519205112)<1e-9&&Math.abs(dis.bin.p-0.004816813139395169)<1e-9);
+    assert(Math.abs(dis.chi.p-5.495880251424092e-7)<1e-12&&Math.abs(dis.cor.p-0.6321404081022184)<1e-9&&Math.abs(dis.t.p-0.4642449519205112)<1e-9&&Math.abs(dis.bin.p-0.00689418472781007)<1e-9);
     assert(/svychisq\(~sexo \+ fuma, des, statistic = "F"\)/.test(dis.chi.code)&&/regTermTest\(fit, ~estudios, df = degf\(des\)\)/.test(dis.an.code)&&/svyciprop/.test(dis.bin.code)&&/survey.lonely.psu = "fail"/.test(dis.t.code));
     // La bondad de ajuste y el control por una tercera variable (t, ANOVA, correlación) también usan el diseño.
     const gz=await page.evaluate(()=>{const A=window.__ess,st=A.st;const g=A.calc.chi({x:'estudios',gof:true});A.st.mode='manual';A.st.tab='anova';Object.assign(st.sel,{y:'stflife',x:'estudios',z:'sexo',zi:false});A.renderAll();return {g:{dsg:!!g.dsg,p:g.p,code:g.code},post:document.getElementById('post').innerText,code:document.getElementById('rcode').textContent};});

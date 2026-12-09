@@ -69,15 +69,15 @@ for(nm in setdiff(names(j),"nested")){
   des2 <- update(des, e2=ifelse(okc,edad^2,NA), p2=ifelse(okc,ppltrst^2,NA), ep=ifelse(okc,edad*ppltrst,NA), ed=ifelse(okc,edad,NA), pp=ifelse(okc,ppltrst,NA))
   m <- svymean(~ed+pp+e2+p2+ep,des2,na.rm=TRUE); cr <- svycontrast(m,quote((ep-ed*pp)/sqrt((e2-ed^2)*(p2-pp^2))))
   near(as.numeric(coef(cr)),o$cor$r,what=paste(nm,"cor r")); near(as.numeric(SE(cr)),o$cor$se,what=paste(nm,"cor se"))
-  dfs<-support(okc);rho<-as.numeric(coef(cr));see<-as.numeric(SE(cr));q<-qt(.975,dfs)*see/(1-rho^2);near(dfs,o$cor$sensitivity$df,what="gl correlación soporte");near(tanh(atanh(rho)-q),o$cor$sensitivity$lo,what="IC correlación soporte");near(2*pt(-abs(rho/see),dfs),o$cor$sensitivity$p,what="p correlación soporte")
-  # Proporción frente a p0 = 0,25: IC logit (svyciprop) y t de Wald con gl de diseño
+  dfs<-support(okc);rho<-as.numeric(coef(cr));see<-as.numeric(SE(cr));q<-qt(.975,dfs)*see/(1-rho^2);near(dfs,o$cor$sensitivity$df,what="gl correlación soporte");near(tanh(atanh(rho)-q),o$cor$sensitivity$lo,what="IC correlación soporte");tz<-atanh(rho)*(1-rho^2)/see;near(2*pt(-abs(tz),dfs),o$cor$sensitivity$p,what="p correlación soporte");near(2*pt(-abs(tz),df),o$cor$p,what=paste(nm,"cor p (z de Fisher)"))
+  # Proporción frente a p0 = 0,25: IC logit (svyciprop) y t de Wald en escala logit con gl de diseño
   d2 <- update(des, ind=ifelse(is.na(fuma),NA,as.numeric(fuma=="S\u00ed")))
   mp <- svymean(~ind,d2,na.rm=TRUE); pe <- as.numeric(coef(mp)); sp <- as.numeric(SE(mp))
   near(pe,o$bin$est,what=paste(nm,"bin est")); near(sp,o$bin$se,what=paste(nm,"bin se"))
-  near(2*pt(-abs((pe-.25)/sp),df),o$bin$p,what=paste(nm,"bin p"))
+  tl <- (qlogis(pe)-qlogis(.25))*pe*(1-pe)/sp; near(2*pt(-abs(tl),df),o$bin$p,what=paste(nm,"bin p (logit)"))
   ci <- svyciprop(~ind,d2,method="logit",na.rm=TRUE); cc <- as.numeric(confint(ci))
   near(cc[1],o$bin$ci[[1]],what=paste(nm,"bin lo")); near(cc[2],o$bin$ci[[2]],what=paste(nm,"bin hi"))
-  dfs<-support(!is.na(d$fuma));q<-qt(.975,dfs)*sp/(pe*(1-pe));near(dfs,o$bin$sensitivity$df,what="gl proporción soporte");near(plogis(qlogis(pe)-q),o$bin$sensitivity$lo,what="IC proporción soporte");near(2*pt(-abs((pe-.25)/sp),dfs),o$bin$sensitivity$p,what="p proporción soporte")
+  dfs<-support(!is.na(d$fuma));q<-qt(.975,dfs)*sp/(pe*(1-pe));near(dfs,o$bin$sensitivity$df,what="gl proporción soporte");near(plogis(qlogis(pe)-q),o$bin$sensitivity$lo,what="IC proporción soporte");near(2*pt(-abs(tl),dfs),o$bin$sensitivity$p,what="p proporción soporte")
 }
 if(!is.null(j$nested)){
   a <- do.call(rbind,lapply(j$nested$data,as.data.frame)); des <- svydesign(ids=~psu,strata=~interaction(cntry,stratum,drop=TRUE),weights=~w,nest=TRUE,data=a); fit <- svyglm(y~x,des)

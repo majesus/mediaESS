@@ -13,7 +13,7 @@ const num=t=>Number(String(t).replace(/\s|%/g,'').replace('−','-').replace(','
     await page.goto('http://localhost/index.html');
     await page.waitForFunction(()=>window.__ess?.st?.full&&document.querySelector('#headline:not([hidden])'));
     const run=sel=>page.evaluate(sel=>{const A=window.__ess,st=A.st;A.setCountries(sel.cs);st.mode='manual';st.tab=sel.tab;A.setDefaults();Object.assign(st.sel,sel.s);A.renderAll();
-      const o=window.__mediaESS.result,svg=document.querySelector('#chart svg, #chart')?.innerHTML||'';return {err:o.error||null,test:o.test,kind:o.chartKind,svg:o.svg||svg,dsg:o.dsg?{cells:o.dsg.cells,props:o.dsg.props,levels:o.dsg.levels,est:o.dsg.est,ci:o.dsg.ci}:null};},sel);
+      const o=window.__mediaESS.result,svg=document.querySelector('#chart svg, #chart')?.innerHTML||'';return {err:o.error||null,post:o.post||'',three:(o.three||[]).map(t=>t.join(' ')).join(' '),read:String(o.read||''),test:o.test,kind:o.chartKind,svg:o.svg||svg,dsg:o.dsg?{cells:o.dsg.cells,props:o.dsg.props,levels:o.dsg.levels,est:o.dsg.est,ci:o.dsg.ci}:null};},sel);
     // 1. χ² sexo × fuma en Alemania: la muestra sin ponderar da 25 % de fumadores varones; la estimación ponderada, 29 %.
     let r=await run({cs:['DE'],tab:'chi',s:{x:'sexo',y:'fuma',gof:false}});
     assert(!r.err,r.err);assert.match(r.test,/Rao–Scott/);assert.equal(r.kind,'stack');
@@ -21,7 +21,8 @@ const num=t=>Number(String(t).replace(/\s|%/g,'').replace('−','-').replace(','
     const want=Math.round(cell('Hombre','Sí').rowProp*100);
     const labels=[...r.svg.matchAll(/>(\d+) %</g)].map(m=>Number(m[1]));
     assert(labels.includes(want),'el gráfico debe mostrar el '+want+' % ponderado de fumadores varones; etiquetas: '+labels.join(', '));
-    assert.match(r.svg,/% ponderados \(anweight\) de cada fila/);assert(!/▲|▼/.test(r.svg),'sin marcas de residuos de la muestra sin ponderar');
+    assert.match(r.svg,/% ponderados \(anweight\) de cada fila/);
+    assert(!/Residuos tipificados/.test(r.post),'con diseño no se listan residuos sin ponderar');assert.match(r.three,/umbrales de Cohen para una tabla 2 × 2/);assert(!/planificador/i.test(r.read));assert(!/▲|▼/.test(r.svg),'sin marcas de residuos de la muestra sin ponderar');
     // 2. Bondad de ajuste con diseño: proporciones ponderadas.
     r=await run({cs:['DE'],tab:'chi',s:{x:'estudios',gof:true}});
     assert(!r.err,r.err);assert.match(r.svg,/% ponderados \(anweight\)/);

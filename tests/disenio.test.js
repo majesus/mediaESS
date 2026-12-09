@@ -48,6 +48,16 @@ assert.throws(()=>D.test('xx',{}),/sin versión/);
   for(let c=0;c<2;c++)for(let h=0;h<3;h++)for(let p=0;p<4;p++)for(let i=0;i<3;i++){const x=i+p/3+h/7;data.push({cntry:c?'PT':'ES',stratum:h,psu:p,x,y:2+1.3*x+c*.4+Math.sin((p+1)*(h+2)+i+c),w:1+i*.2});}
   const col=k=>data.map(r=>r[k]),fit=ML.glm(col('y'),col('x').map(x=>[1,x]),{family:'gaussian',w:col('w'),strata:S.countryStrata(col('stratum'),col('cntry')),psu:col('psu')});assert(!fit.error);assert.equal(fit.dinfo.nStrata,6);assert.equal(fit.dinfo.nPsu,24);out.nested={data,df:fit.df,V:fit.V};
 }
+// Decisión e intervalo en la misma escala: p < 0,05 si y solo si el IC 95 % excluye p₀ (logit) o 0 (z de Fisher), en una rejilla de p₀ y países.
+{
+  let checked=0;
+  for(const c of ['ES','DE','PL','IS','CY']){const v=view([c]),ind=v.cv('fuma').map(x=>x===null?null:Number(x==='Sí'));
+    const pe=D.bin({...v.base,ind,p0:.5,alt:'two.sided'}).est;
+    for(let k=-40;k<=40;k++){const p0=Math.min(.99,Math.max(.01,pe*(1+k/100))),r=D.bin({...v.base,ind,p0,alt:'two.sided'}),out=p0<r.ci[0]||p0>r.ci[1];
+      if(Math.abs(r.p-.05)>1e-9){assert.equal(r.p<.05,out,c+' p₀ = '+p0+': p = '+r.p+', IC '+r.ci);checked++;}}
+    const rc=D.cor({...v.base,x:v.nv('edad'),y:v.nv('ppltrst')});assert.equal(rc.p<.05,rc.ci[0]>0||rc.ci[1]<0,c+' correlación');checked++;}
+  assert(checked>300);
+}
 const di=process.argv.indexOf('--dump');
 if(di>0)fs.writeFileSync(process.argv[di+1],JSON.stringify(out));
 console.log('Contrastes con diseño muestral: comprobaciones superadas');

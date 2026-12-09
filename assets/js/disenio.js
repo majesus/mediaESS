@@ -53,15 +53,16 @@
     mx/=sw;my/=sw;let sxy=0,sxx=0;
     for(let i=0;i<d.n;i++) if(num(c.x[i])&&num(c.y[i])){sxy+=c.w[i]*(c.x[i]-mx)*(c.y[i]-my);sxx+=c.w[i]*(c.x[i]-mx)**2;}
     const b=sxy/sxx;
-    return {kind:'cor',r:r.m,m:r.m,se:r.se,ci:[r.lo,r.hi],p:r.p,sensitivity:r.sensitivity,n:r.n,kish:r.kish,df:d.df,b,a:my-b*mx,mx,my};
+    return {kind:'cor',r:r.m,m:r.m,se:r.se,t:r.t,ci:[r.lo,r.hi],p:r.p,sensitivity:r.sensitivity,n:r.n,kish:r.kish,df:d.df,b,a:my-b*mx,mx,my};
   }
 
-  /* Proporción frente a p0: estimación ponderada con IC logit (svyciprop) y t de Wald con gl de diseño. */
+  /* Proporción frente a p0: estimación ponderada con IC logit (svyciprop) y t de Wald en la misma escala logit, con gl de diseño:
+     t = (logit p̂ − logit p0) / [EE / (p̂(1 − p̂))]. Así p < 0,05 si y solo si el IC 95 % excluye p0. */
   function bin(c){
     const d=des(c), m=M.means(d,[c.ind]), e=M.contrast(m,[1]), p=e.m, se=e.se;
     if(!(p>0&&p<1)) fail('Proporción en el límite: intervalo no estimable.');
     const q=S.qt(.975,d.df), l=Math.log(p/(1-p)), dl=q*se/(p*(1-p));
-    const t=(p-c.p0)/se;
+    const t=(l-Math.log(c.p0/(1-c.p0)))*p*(1-p)/se;
     let pv=S.pT2(t,d.df);
     if(c.alt==='greater') pv=t>0?pv/2:1-pv/2; else if(c.alt==='less') pv=t<0?pv/2:1-pv/2;
     const inv=z=>1/(1+Math.exp(-z));

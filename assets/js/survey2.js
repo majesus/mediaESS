@@ -75,8 +75,10 @@
     let rho=c/Math.sqrt(a*b);if(Math.abs(rho)>=1-1e-12)fail('Correlación perfecta: intervalo no estimable.');
     const grad=[-rho/(2*a),-rho/(2*b),1/Math.sqrt(a*b)], v=sum(grad.map((g,i)=>g*sum(grad.map((h,j)=>h*m.V[i][j])))), se=Math.sqrt(v);
     const e=estimate(rho,se,d.df),z=Math.atanh(rho), q=S.qt(.975,d.df)*se/(1-rho*rho);
-    const df=Math.min(d.df,...m.supportDf),sc=safe(()=>estimate(rho,se,df),rho,df);if(!sc.noInference){const qs=S.qt(.975,df)*se/(1-rho*rho);sc.lo=Math.tanh(z-qs);sc.hi=Math.tanh(z+qs);}
-    return {...e,lo:Math.tanh(z-q),hi:Math.tanh(z+q),sensitivity:sc,n:m.n[0],kish:m.kish[0]};
+    // Contraste e IC en la misma escala (z de Fisher, EE delta = se/(1 − r²)): la decisión y el intervalo no pueden contradecirse.
+    const tz=z*(1-rho*rho)/se;
+    const df=Math.min(d.df,...m.supportDf),sc=safe(()=>estimate(rho,se,df),rho,df);if(!sc.noInference){const qs=S.qt(.975,df)*se/(1-rho*rho);sc.lo=Math.tanh(z-qs);sc.hi=Math.tanh(z+qs);sc.p=S.pT2(tz,df);}
+    return {...e,p:S.pT2(tz,d.df),t:tz,lo:Math.tanh(z-q),hi:Math.tanh(z+q),sensitivity:sc,n:m.n[0],kish:m.kish[0]};
   }
   // Holm único del proyecto (S.holmAdjust): m = familia planificada; p no estimable → NaN.
   const holm=p=>S.holmAdjust(p);
