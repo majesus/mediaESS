@@ -55,13 +55,24 @@
     if (k === 'k') s.k = Math.max(2, Math.min(10, Math.round(v) || 3));
     if ((k === 'mcs' || k === 'mcsP') && !(v >= 2)) s[k] = 3;
   };
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); }, 6000);
+  }
   EXT.click.clu = function (b) {
     var x = b.getAttribute('data-x'); if (!x) return false;
     if (x === 'unit') { st.sel.unit = b.getAttribute('data-v'); A.renderAll(); return true; }
-    if (x === 'selc') { var cs = b.getAttribute('data-g').split(','); A.setCountries(cs); return true; }
-    if (x === 'cmp') { st.mode = 'cty'; st.saved = st.saved || {}; var cs2 = b.getAttribute('data-g').split(','); A.setCountries(cs2); A.setDefaults(); A.renderAll(); return true; }
+    // Cada botón lleva a donde se ve su efecto y lo anuncia: el ámbito (barra superior) o la pestaña de comparación.
+    if (x === 'selc') { var cs = b.getAttribute('data-g').split(','); A.setCountries(cs); var tb = document.querySelector('.toolbar'), box = document.getElementById('ctybox'); if (tb) tb.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (box) { box.classList.remove('flash-hint'); void box.offsetWidth; box.classList.add('flash-hint'); } toast('Ámbito: ' + cs.length + ' países (' + cs.map(CNAME).join(', ') + '). La clusterización se recalcula solo con ellos.'); return true; }
+    if (x === 'cmp') { st.mode = 'cty'; st.saved = st.saved || {}; var cs2 = b.getAttribute('data-g').split(','); A.setCountries(cs2); A.setDefaults(); A.renderAll(); var nav = document.getElementById('mtabs'); if (nav) nav.scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Comparando ' + cs2.length + ' países en «Países · diseño muestral»: elija la variable y la brecha en el panel de configuración.'); return true; }
     return false;
   };
+
+  // Los botones de «Países de cada grupo» están en el panel de resultados, fuera de #controls (único contenedor con manejador de clics).
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#post button[data-x]'); if (b && st.mode === 'clu') EXT.click.clu(b);
+  });
 
   function wmeanByCountry(codes, vars) { // media ponderada por país: filas = países con datos en todas las variables
     var F = st.full, w = weightCols(), IX = A.ctyIndex(), M = [], keep = [], lost = [];
@@ -131,7 +142,7 @@
     groups.forEach(function (g, i) { h += '<tr><td><b style="color:' + (g.k < 0 ? '#777' : CL[g.k % CL.length]) + '">' + (g.k < 0 ? 'Ruido' : 'Grupo ' + (g.k + 1)) + '</b></td><td>' + f(g.n, 0) + '</td>' + vars.map(function (k, j) { return '<td' + zcell(cenZ[i][j]) + '>' + f(cen[i][j], Math.abs(cen[i][j]) >= 100 ? 0 : 2) + '</td>'; }).join('') + '</tr>'; });
     h += '</tbody></table></div></div>';
     if (obsRows && obsRows.length) { h += '<div class="ctlcard"><b class="post-h">Perfil sociodemográfico (variables observables, no usadas para formar los grupos)</b><div class="datawrap" style="max-height:220px"><table><thead><tr><th>Grupo</th>' + obsRows[0].cells.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '</tr></thead><tbody>' + obsRows.map(function (r) { return '<tr><td><b style="color:' + (r.k < 0 ? '#777' : CL[r.k % CL.length]) + '">' + (r.k < 0 ? 'Ruido' : 'Grupo ' + (r.k + 1)) + '</b></td>' + r.cells.map(function (c) { return '<td>' + c.v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; }
-    if (unit === 'cty') h += '<div class="ctlcard"><b class="post-h">Países de cada grupo · usar como selección</b>' + members.map(function (m) { return '<div style="margin:0 0 6px"><b style="color:' + (m.k < 0 ? '#777' : CL[m.k % CL.length]) + '">' + (m.k < 0 ? 'Ruido' : 'Grupo ' + (m.k + 1)) + '</b> · ' + m.codes.map(function (c) { return esc(CNAME(c)); }).join(', ') + '<div class="chips" style="margin-top:3px"><button type="button" data-x="selc" data-g="' + m.codes.join(',') + '">Seleccionar estos ' + m.codes.length + '</button><button type="button" data-x="cmp" data-g="' + m.codes.join(',') + '">Comparar entre ellos (diseño muestral)</button></div></div>'; }).join('') + '</div>';
+    if (unit === 'cty') h += '<div class="ctlcard"><b class="post-h">Países de cada grupo · qué hacer con ellos</b><p class="hint" style="margin:2px 0 6px"><b>Usar como ámbito</b> acota la consola a esos países y le lleva al selector de ámbito. <b>Comparar</b> le lleva a «Países · diseño muestral» con ellos ya seleccionados.</p>' + members.map(function (m) { return '<div style="margin:0 0 6px"><b style="color:' + (m.k < 0 ? '#777' : CL[m.k % CL.length]) + '">' + (m.k < 0 ? 'Ruido' : 'Grupo ' + (m.k + 1)) + '</b> · ' + m.codes.map(function (c) { return esc(CNAME(c)); }).join(', ') + '<div class="chips" style="margin-top:3px"><button type="button" data-x="selc" data-g="' + m.codes.join(',') + '">Usar estos ' + m.codes.length + ' como ámbito</button><button type="button" data-x="cmp" data-g="' + m.codes.join(',') + '">Comparar estos países (diseño muestral)</button></div></div>'; }).join('') + '</div>';
     return h;
   }
   function describe(vars, labs, cenZ, groups, unit, members) {
