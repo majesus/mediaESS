@@ -375,6 +375,17 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.waitForTimeout(300);assert.equal(chooser,false,'un clic fuera del botón abrió el explorador');page.off('filechooser',onChooser);
     const [fc]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.click('#pvq-import')]);assert(fc.isMultiple());
     assert((await page.locator('#pvq-file').boundingBox()).x<0,'el selector nativo «Elegir archivos» queda oculto');
+    // Elección con el desplegable real (radio de selectores.js): la selección debe conservarse
+    const pick=async(id,label)=>{const d=page.locator('#pvq-controls .ctl:has(#'+id+') details.ssel');await d.locator('summary').click();await d.locator('label',{hasText:label}).first().click();await page.waitForTimeout(600);};
+    await pick('pvq-filter','Hombres');
+    assert.equal(await page.inputValue('#pvq-filter'),'m');
+    assert((await page.locator('#pvq-result').textContent()).includes('hombres'),'el perfil no se recalculó para hombres');
+    await pick('pvq-view','Mujeres frente');
+    assert.equal(await page.inputValue('#pvq-view'),'sexage');
+    await page.waitForFunction(()=>document.querySelectorAll('#pvq-result .pvq-chart').length===3);
+    await pick('pvq-view','Perfil de valores');
+    assert.equal(await page.inputValue('#pvq-view'),'profile');
+    await pick('pvq-filter','Todas las personas');
     // Comparación mujeres/hombres por edad con el ESS11
     await page.selectOption('#pvq-view','sexage');
     await page.waitForFunction(()=>document.querySelectorAll('#pvq-result .pvq-chart').length===3);
