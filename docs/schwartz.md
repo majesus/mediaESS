@@ -31,3 +31,20 @@ Invertir 7−x; los 21 ítems deben estar completos y dentro de 1–6. Puntuaci�
 Los perfiles nacionales se ponderan por anweight. Los IC se calculan por Taylor cuando el diseño está completo y hay variación; si no, se presentan exclusivamente descriptivos. Se conserva el diseño fuera de la subpoblación elegida. No se mezclan ediciones, ni se reconstruyen diseños. Las comparaciones longitudinales son exploratorias; no verifican invariancia internacional de medida.
 
 Fuente metodológica: [ESS Human Values Scale](https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_core_questionnaire_human_values.pdf).
+
+## Interfaz y lectura (dic. 2026)
+
+Al abrir la pestaña se carga `data/ess11_europa_pvq.csv` y se calcula el perfil de «Todos los países · conjunto ponderado» (un único dominio por ronda y edición, ponderado con anweight y diseño de cada país). Cada cambio de control recalcula sin botón. «Cada país por separado» compara un valor entre países con IC individuales. Los gráficos usan las primitivas de la consola (barras divergentes con IC; puntos e intervalos; líneas por tramo de edad) y se descargan en SVG o PNG con la ficha técnica.
+
+Se eligen barras horizontales y no un radar: el radar codifica por área y por ángulo, depende del orden de los ejes, deforma visualmente las diferencias y no representa bien valores negativos ni intervalos. Las barras divergentes en torno a 0 muestran el signo de la puntuación centrada y su incertidumbre. El orden circular de Schwartz se conserva agrupando los diez valores por dimensión superior.
+
+En puntuación centrada, un valor positivo está por encima de la media personal de los 21 ítems (prioridad) y uno negativo por debajo (menor prioridad relativa, no rechazo).
+
+## Mujeres frente a hombres por tramo de edad
+
+Es metodológicamente defendible como análisis descriptivo-exploratorio si se cumplen estas condiciones, que el módulo aplica:
+
+- Puntuaciones centradas (MRAT), recomendadas para comparar prioridades entre grupos porque eliminan el estilo de respuesta. Son ipsativas: las brechas de los diez valores se compensan y no deben sumarse.
+- Estimación por dominios (mujeres, hombres y tramos 15–29, 30–44, 45–59, 60–74, 75+) dentro del diseño completo: anweight, linealización de Taylor con estratos y PSU por país.
+- Comparaciones múltiples: IC simultáneos de Bonferroni por familia (14 valores e índices; 5 tramos) y p de Holm; heterogeneidad de la brecha entre tramos mediante un único Wald.
+- Límites declarados: la comparación de medias supone invariancia escalar del PVQ-21 entre sexos y edades (respaldada solo parcialmente); los tramos de edad confunden edad y cohorte; asociaciones, no causas.

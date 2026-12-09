@@ -1,8 +1,8 @@
 /* PVQ-21 scoring. No imputation; raw values 1=very much like me, 6=not at all. */
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory(require('./survey2.js'));
-  else root.Schwartz=factory(root.Survey2);
-})(typeof self!=='undefined'?self:this,function(S){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./survey2.js'),require('./ml.js'));
+  else root.Schwartz=factory(root.Survey2,root.ML);
+})(typeof self!=='undefined'?self:this,function(S,ML){
   'use strict';
   const defs=[
     ['self_direction','Autodirección',['ipcrtiv','impfree']],
@@ -84,5 +84,44 @@
     }catch(e){reason=e.message;}
     return {n,eligible,total:rows.length,kish,centered,design:!!inference,reason,values:labels.map((l,i)=>({...l,m:means[i],se:inference?.[i]?.se??null,lo:inference?.[i]?.lo??null,hi:inference?.[i]?.hi??null}))};
   }
-  return {defs,high,items,labels,score,parseCSV,profile};
+  // Mujeres frente a hombres: estimación de dominios dentro del diseño completo (no se recorta la muestra),
+  // anweight y linealización de Taylor. Familias de comparaciones con IC simultáneos de Bonferroni y p de Holm.
+  const BANDS=[['15–29',15,29],['30–44',30,44],['45–59',45,59],['60–74',60,74],['75+',75,110]];
+  const sexOf=r=>Number(r.sex)===2?'F':Number(r.sex)===1?'M':null;
+  const bandOf=r=>Number.isFinite(r.age)?BANDS.findIndex(b=>r.age>=b[1]&&r.age<=b[2]):-1;
+  function sexAge(rows,centered,focus){
+    if(!rows.length)throw Error('Sin registros.');
+    if(!(focus>=0&&focus<labels.length))throw Error('Valor no válido.');
+    const scored=rows.map(r=>score(r.raw,centered));
+    const ok=rows.map((r,i)=>!!scored[i]&&Number.isFinite(r.weight)&&r.weight>0&&!!sexOf(r));
+    const n=ok.filter(Boolean).length,col=j=>scored.map((s,i)=>ok[i]?s.values[j]:null);
+    const isF=rows.map((r,i)=>ok[i]&&sexOf(r)==='F'),isM=rows.map((r,i)=>ok[i]&&sexOf(r)==='M');
+    const inBand=b=>rows.map(r=>bandOf(r)===b);
+    const K=labels.length,values=[],domains=[];
+    for(let j=0;j<K;j++){const c=col(j);values.push(c,c);domains.push(isF,isM);}
+    const fc=col(focus);
+    for(let b=0;b<BANDS.length;b++){const ib=inBand(b);values.push(fc,fc);domains.push(isF.map((v,i)=>v&&ib[i]),isM.map((v,i)=>v&&ib[i]));}
+    const counts=domains.map(d=>d.filter(Boolean).length);
+    if(counts.slice(0,2).some(c=>c<2))throw Error('Se necesitan respuestas completas de mujeres y de hombres.');
+    let r=null,reason='';
+    try{const d=S.design(rows.map(x=>x.weight),rows.map(x=>x.stratum),rows.map(x=>x.psu),rows.map(x=>x.country));r=S.means(d,values,domains);}catch(e){reason=e.message;}
+    const w=rows.map(x=>x.weight),wm=k=>{let a=0,b=0;for(let i=0;i<rows.length;i++)if(domains[k][i]){a+=w[i]*values[k][i];b+=w[i];}return b>0?a/b:NaN;};
+    const m=r?r.m:domains.map((_,k)=>wm(k)),df=r?r.df:NaN;
+    const none={se:null,lo:null,hi:null,p:null};
+    const one=k=>{if(!r||counts[k]<2)return {m:counts[k]?m[k]:NaN,n:counts[k],...none};try{return {...S.estimate(m[k],Math.sqrt(r.V[k][k]),df),n:counts[k]};}catch(e){return {m:m[k],n:counts[k],...none};}};
+    const gap=(a,b,family)=>{const g=m[a]-m[b];if(!r||counts[a]<2||counts[b]<2)return {m:g,...none};const L=Array(values.length).fill(0);L[a]=1;L[b]=-1;try{const e=S.contrast(r,L,.05/family),p=S.contrast(r,L).p;return {m:g,se:e.se,lo:e.lo,hi:e.hi,p};}catch(e){return {m:g,...none};}};
+    const holm=list=>{const p=list.map(x=>x.gap.p??NaN),h=S.holm(p);list.forEach((x,i)=>{x.gap.pHolm=Number.isFinite(h[i])?h[i]:null;});};
+    const overall=labels.map((l,j)=>({...l,f:one(2*j),m:one(2*j+1),gap:gap(2*j,2*j+1,K)}));holm(overall);
+    const base=2*K,bands=BANDS.map((b,i)=>({label:b[0],f:one(base+2*i),m:one(base+2*i+1),gap:gap(base+2*i,base+2*i+1,BANDS.length)}));holm(bands);
+    // Heterogeneidad de la brecha por edad: H0 = brecha igual en todos los tramos (Wald con gl de diseño).
+    let hetero=null;
+    const usable=bands.map((b,i)=>i).filter(i=>counts[base+2*i]>=2&&counts[base+2*i+1]>=2);
+    if(r&&usable.length>=2&&ML){
+      const Ls=usable.slice(1).map(i=>{const L=Array(values.length).fill(0),i0=usable[0];L[base+2*i]=1;L[base+2*i+1]=-1;L[base+2*i0]-=1;L[base+2*i0+1]+=1;return L;});
+      const est=Ls.map(L=>L.reduce((s,v,k)=>s+v*m[k],0)),V=Ls.map(A=>Ls.map(B=>A.reduce((s,a,i)=>a?s+a*B.reduce((t,b,j)=>b?t+b*r.V[i][j]:t,0):s,0)));
+      const t=ML.wald(est,V,est.map((_,i)=>i),df);if(!t.error&&Number.isFinite(t.p))hetero={stat:t.stat,df1:t.q,df2:df,p:t.p};
+    }
+    return {n,nF:counts[0],nM:counts[1],centered,design:!!r,reason,df,focus:labels[focus],overall,bands,hetero,family:{overall:K,bands:BANDS.length}};
+  }
+  return {defs,high,items,labels,score,parseCSV,profile,sexAge,BANDS,bandOf};
 });

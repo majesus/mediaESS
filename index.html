@@ -54,7 +54,7 @@
     <div id="headline" class="headline" hidden></div>
     <figure class="chart panel chartcard" id="chartCard">
       <div class="panelhead"><span class="overline">Visualización</span><span><button type="button" class="link" id="svgx">SVG ↓</button> <button type="button" class="link" id="pngx">PNG ↓</button></span></div>
-      <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><p class="scope" id="chart-scope"></p><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg>
+      <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><p class="scope" id="chart-scope"></p><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg><div id="chartEmpty" class="chart-empty" hidden></div>
       <div id="chartsKey" class="charts-key"></div>
       <div id="chartsMore" class="charts-more" hidden></div>
       <p class="hint zoom-hint" id="zoomHint" hidden>Pulse un gráfico para ampliarlo y ver qué tipo de gráfico es y cómo se lee.</p>
@@ -104,12 +104,18 @@
 <section class="panel d" id="schwartz" hidden>
   <div class="overline">Valores humanos · PVQ-21</div>
   <h2>Schwartz · prioridades motivacionales</h2>
-  <p>Cargue el ESS11 4.2 (30 países, 21 ítems con códigos originales) o importe CSV de otras rondas con los 21 ítems. Las puntuaciones se calculan en su navegador. No se mezclan ediciones.</p>
-  <button type="button" class="btn red" id="pvq-repo">Cargar ESS11 e04.2 · 30 países</button> <label class="btn outline" for="pvq-file">Importar CSV PVQ (uno o varios)</label><input id="pvq-file" type="file" accept=".csv,text/csv" multiple>
-  <p class="hint" id="pvq-status" aria-live="polite">Los CSV deben llevar los códigos originales de la ESS (edición, ronda, país, peso y los 21 ítems); el CSV recodificado ess11_europa.csv no sirve para este módulo.</p>
-  <div id="pvq-controls" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end"></div>
-  <div id="pvq-result" aria-live="polite"></div>
-  <details><summary>Cómo se calculan las puntuaciones</summary><p>Se invierten los ítems (7 − respuesta) y se exige respuesta válida 1–6 en los 21. Los valores brutos representan identificación absoluta; los centrados restan a cada valor la media individual de los 21 ítems (MRAT), expresando prioridad relativa. Los índices superiores son medias de sus ítems; hedonismo se asigna a apertura al cambio. No se reconstruyen ítems ausentes.</p><p>Se usa anweight. Las rondas o países sin diseño muestral completo solo ofrecen descriptivos ponderados; los IC se calculan por Taylor cuando el diseño es estimable. Comparar ediciones, traducciones y modos exige revisar comparabilidad; los datos históricos no son panel.</p><p><a href="https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_core_questionnaire_human_values.pdf">Metodología ESS: escala de valores humanos</a>.</p></details>
+  <p class="hint">Al abrir la pestaña se carga el ESS11 4.2 (30 países, 21 ítems con códigos originales) y se calcula el perfil europeo. Puede importar CSV de otras rondas con los 21 ítems; las puntuaciones se calculan en su navegador y no se mezclan ediciones. El resultado se actualiza al cambiar cualquier control.</p>
+  <div class="sv2-layout pvq-layout">
+    <aside class="panel" id="pvq-side" aria-label="Datos y configuración de Schwartz">
+      <div class="panelhead"><span class="overline">Datos</span></div>
+      <div class="pvq-src"><button type="button" class="btn red" id="pvq-repo">Cargar ESS11 e04.2</button><button type="button" class="btn" id="pvq-import">Importar CSV PVQ</button><input id="pvq-file" class="sr" type="file" accept=".csv,text/csv" multiple tabindex="-1" aria-hidden="true"></div>
+      <p class="hint" id="pvq-status" aria-live="polite">Los CSV importados deben llevar los códigos originales de la ESS (edición, ronda, país, peso y los 21 ítems); el CSV recodificado ess11_europa.csv no sirve para este módulo.</p>
+      <div class="panelhead pvq-confhead"><span class="overline">Configuración</span></div>
+      <div id="pvq-controls"></div>
+    </aside>
+    <div id="pvq-result" aria-live="polite"></div>
+  </div>
+  <details><summary>Cómo se calculan las puntuaciones</summary><p>Se invierten los ítems (7 − respuesta) y se exige respuesta válida 1–6 en los 21. Los valores brutos representan identificación absoluta; los centrados restan a cada valor la media individual de los 21 ítems (MRAT), expresando prioridad relativa: positivo, por encima de la media personal; negativo, por debajo (menor prioridad, no rechazo). Los índices superiores son medias de sus ítems; hedonismo se asigna a apertura al cambio. No se reconstruyen ítems ausentes.</p><p>Se usa anweight. «Todos los países» estima un único perfil con el conjunto de entrevistas de cada ronda y edición, ponderado por población; las rondas o países sin diseño muestral completo solo ofrecen descriptivos ponderados; los IC se calculan por Taylor cuando el diseño es estimable. Comparar ediciones, traducciones y modos exige revisar comparabilidad; los datos históricos no son panel.</p><p><a href="https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS_core_questionnaire_human_values.pdf">Metodología ESS: escala de valores humanos</a>.</p></details>
 </section>
 
 <div id="bmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bm-t"><div class="eb-box"><button type="button" class="eb-x" aria-label="Cerrar">×</button><div class="eb-eye" id="bm-e">Laboratorio ESS · ANOVA · comparaciones post hoc</div><h3 id="bm-t">Comparaciones por pares (Bonferroni)</h3><div id="bm-body"></div></div></div>
