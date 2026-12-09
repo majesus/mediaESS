@@ -42,6 +42,8 @@ jobs:
           LC_ALL=C.UTF-8 Rscript tests/disenio-reference.R /tmp/mediaess-disenio.json
           node tests/cuantiles.test.js --dump /tmp/mediaess-cuantiles.json
           Rscript tests/cuantiles-reference.R /tmp/mediaess-cuantiles.json
+          node tests/schwartz-dump.js /tmp/mediaess-schwartz.json
+          LC_ALL=C.UTF-8 Rscript tests/schwartz-reference.R /tmp/mediaess-schwartz.json
   browser:
     runs-on: ubuntu-24.04
     steps:

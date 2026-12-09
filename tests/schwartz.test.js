@@ -51,7 +51,11 @@ console.log('Schwartz: puntuación, alias, cobertura y diseño comprobados.');
   const e=r.bands[0].gap;assert.ok(e.hi-e.lo>2*1.96*e.se);
   r.overall.forEach(o=>assert.ok(o.gap.pHolm>=o.gap.p-1e-12));
   assert.equal(r.nF+r.nM,r.n);assert.equal(r.bands.length,5);
+  // Criterio único de decisión: la brecha es concluyente si y solo si su p de Holm < 0,05 (no el IC de Bonferroni).
+  [...r.overall,...r.bands].forEach(o=>assert.equal(o.gap.sig,o.gap.pHolm!=null&&o.gap.pHolm<.05));
   // Sin diseño: estimaciones puntuales, sin intervalos.
   const nod=S.sexAge(rows.map(x=>({...x,psu:''})),true,j);assert.ok(!nod.design);assert.equal(nod.overall[0].gap.lo,null);near(nod.overall[j].gap.m,r.overall[j].gap.m);
 }
+// Edad 999 (no sabe/no responde en el ESS) no pertenece a ningún tramo ni se cuenta como «75+».
+{const csv='essround,edition,cntry,anweight,stratum,psu,gndr,agea,'+P.items.join(',')+'\n11,4.2,ES,1,1,1,1,999,'+P.items.map(()=>3).join(',');const x=P.parseCSV(csv)[0];assert.ok(Number.isNaN(x.age));assert.equal(P.bandOf(x),-1);assert.equal(P.bandOf({age:97}),4);}
 console.log('Schwartz: brecha mujeres/hombres por dominios, Bonferroni y Holm comprobados.');
