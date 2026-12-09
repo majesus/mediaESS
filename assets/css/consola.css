@@ -499,3 +499,4 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ms-list label:has(input:checked){background:rgba(200,16,46,.12);box-shadow:inset 3px 0 0 var(--accent)}
 .ms-list label:has(input:checked) span{color:var(--dark)}
 .ms-list label.dis:has(input:checked){background:transparent;box-shadow:none}
+.ms-act button.on,.ms-act button[data-ms].on{background:rgba(200,16,46,.14);border-color:var(--accent);color:var(--accent)}
