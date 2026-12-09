@@ -483,3 +483,6 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chart-empty b{font:800 17px/1.25 'Inter',sans-serif;color:var(--dark)}
 .chart-empty p{margin:0;font-size:13px;line-height:1.5;color:var(--slate);max-width:560px}
 #chartCard .chart-empty{margin:4px 0 6px}
+/* Desplegables de «Datos y ámbito»: relleno rojo tenue para que no pasen inadvertidos */
+.toolbar details.msel>summary,.toolbar details.ssel>summary{background:rgba(200,16,46,.07)}
+.toolbar details.msel>summary:hover,.toolbar details.ssel>summary:hover,.toolbar details.msel[open]>summary,.toolbar details.ssel[open]>summary{background:rgba(200,16,46,.12)}
