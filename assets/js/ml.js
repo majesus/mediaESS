@@ -203,15 +203,26 @@
     return lab;
   }
 
+  /** k-ésimo menor valor (0-based) de a, que se reordena en el sitio. Equivale a ordenar y tomar a[k]. */
+  function quickselect(a, k) {
+    var lo = 0, hi = a.length - 1;
+    while (lo < hi) {
+      var pv = a[(lo + hi) >> 1], i = lo, j = hi;
+      while (i <= j) { while (a[i] < pv) i++; while (a[j] > pv) j--; if (i <= j) { var t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+      if (k <= j) hi = j; else if (k >= i) lo = i; else return a[k];
+    }
+    return a[k];
+  }
   // ------------------------------------------------------------ HDBSCAN (Campello, Moulavi y Sander; selección «excess of mass»)
   function hdbscan(Z, o) {
     o = o || {}; var n = Z.length, mcs = o.minClusterSize || 5, ms = o.minSamples || mcs, i, j;
     if (n < Math.max(mcs, 3)) return { labels: new Array(n).fill(-1), k: 0, noise: n };
-    var D = []; for (i = 0; i < n; i++) D.push(new Float64Array(n));
-    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { var d = Math.sqrt(d2(Z[i], Z[j])); D[i][j] = D[j][i] = d; }
-    var core = new Float64Array(n); // distancia al ms-ésimo vecino contando el propio punto
-    for (i = 0; i < n; i++) { var row = Array.prototype.slice.call(D[i]).sort(function (a, b) { return a - b; }); core[i] = row[Math.min(ms - 1, n - 1)]; }
-    function mr(a, b) { return Math.max(core[a], core[b], D[a][b]); }
+    // Sin matriz n×n: las distancias se recalculan al vuelo (memoria O(n), no O(n²)), de modo que el tamaño solo lo limita el tiempo.
+    function dist2(a, b) { return Math.sqrt(d2(Z[a], Z[b])); }
+    var core = new Float64Array(n), row = new Float64Array(n); // distancia al ms-ésimo vecino contando el propio punto
+    var kth = Math.min(ms - 1, n - 1);
+    for (i = 0; i < n; i++) { for (j = 0; j < n; j++) row[j] = j === i ? 0 : dist2(i, j); core[i] = quickselect(row, kth); }
+    function mr(a, b) { return Math.max(core[a], core[b], dist2(a, b)); }
     // árbol generador mínimo (Prim) sobre la distancia de alcanzabilidad mutua
     var inT = new Uint8Array(n), best = new Float64Array(n).fill(Infinity), from = new Int32Array(n).fill(-1), edges = [];
     best[0] = 0; for (var it = 0; it < n; it++) {

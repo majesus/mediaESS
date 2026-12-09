@@ -30,21 +30,23 @@
   EXT.defaults.clu = function () {
     var L = cluList().map(function (c) { return c.k; }), v = CLU_DEF.filter(function (k) { return L.indexOf(k) >= 0; });
     if (v.length < 2) v = L.slice(0, Math.min(6, L.length));
-    return { unit: 'pers', algo: 'kmeans', k: 3, auto: true, vars: v, na: 'listwise', maxNA: 40, mcs: 3, mcsP: 60 };
+    return { unit: 'pers', algo: 'kmeans', k: 3, auto: true, vars: v, na: 'listwise', maxNA: 40, mcs: 3, mcsP: 60, capH: 2000 };
   };
   EXT.controls.clu = function (s) {
     var L = cluList(), cty = !!(st.full && st.full.byK.cntry), h = '';
     if (cty) h += '<div class="ctl"><span><em>01</em>Unidad de análisis</span><div class="seg" role="group"><button type="button" data-x="unit" data-v="cty" class="' + (s.unit === 'cty' ? 'on' : '') + '">Países</button><button type="button" data-x="unit" data-v="pers" class="' + (s.unit === 'pers' ? 'on' : '') + '">Personas</button></div></div>';
     var isC = s.unit === 'cty';
-    h += '<div class="ctl"><span><em>02</em>Algoritmo</span><select data-k="algo"><option value="kmeans"' + (s.algo === 'kmeans' ? ' selected' : '') + '>k-means (k-means++, 25 reinicios)</option><option value="ward"' + (s.algo === 'ward' ? ' selected' : '') + '>Jerárquico de Ward' + (isC ? '' : ' (submuestra de 500)') + '</option><option value="hdbscan"' + (s.algo === 'hdbscan' ? ' selected' : '') + '>HDBSCAN (densidad, sin fijar k)' + (isC ? '' : ' (submuestra de 2.000)') + '</option></select></div>';
+    h += '<div class="ctl"><span><em>02</em>Algoritmo</span><select data-k="algo"><option value="kmeans"' + (s.algo === 'kmeans' ? ' selected' : '') + '>k-means (k-means++, 25 reinicios)</option><option value="ward"' + (s.algo === 'ward' ? ' selected' : '') + '>Jerárquico de Ward' + (isC ? '' : ' (submuestra de 500)') + '</option><option value="hdbscan"' + (s.algo === 'hdbscan' ? ' selected' : '') + '>HDBSCAN (densidad, sin fijar k)' + (isC ? '' : ' (hasta ' + (s.capH || 2000).toLocaleString('es-ES') + ' personas)') + '</option></select></div>';
     if (s.algo === 'hdbscan') h += '<div class="ctl"><span><em>03</em>Tamaño mínimo del grupo</span><input type="number" data-k="' + (isC ? 'mcs' : 'mcsP') + '" min="2" max="500" step="1" value="' + (isC ? s.mcs : s.mcsP) + '"></div><p class="hint">HDBSCAN decide cuántos grupos hay y deja como <b>ruido</b> a los casos que no pertenecen a ninguno.</p>';
+    var offH = (s.algo === 'hdbscan' && !isC) ? 1 : 0;
+    if (offH) h += '<div class="ctl"><span><em>04</em>Personas que se agrupan (máx.)</span><input type="number" data-k="capH" min="200" max="12000" step="100" value="' + (s.capH || 2000) + '"></div><p class="hint">HDBSCAN compara cada persona con todas las demás, así que su coste crece con el cuadrado de N. Si el ámbito tiene más personas que este tope, se agrupa una <b>submuestra aleatoria reproducible</b> (semilla fija). Con 2 000 es casi instantáneo y con 12 000 tarda unos segundos. Súbalo para no submuestrear.</p>';
     else {
       h += '<div class="ctl"><span><em>03</em>Número de grupos k</span><input type="number" data-k="k" min="2" max="10" step="1" value="' + s.k + '"' + (s.auto ? ' disabled' : '') + '></div>' + A.chk('auto', 'Elegir k por la silueta media (2–8)', s.auto) + (s.auto ? '<p class="hint">Con esta casilla marcada, <b>k lo decide el algoritmo</b> (el valor con mayor silueta entre 2 y 8) y el número de arriba no se usa. Desmárquela para fijar k.</p>' : '');
     }
-    h += '<div class="ctl"><span><em>04</em>Variables para agrupar</span>' + msVars('clu-vars', L, s.vars, function (keys) { st.sel.vars = keys; A.renderAll(); }, cluBan(s.vars)) + '</div>';
+    h += '<div class="ctl"><span><em>' + (4 + offH) + '</em>Variables para agrupar</span>' + msVars('clu-vars', L, s.vars, function (keys) { st.sel.vars = keys; A.renderAll(); }, cluBan(s.vars)) + '</div>';
     h += '<p class="hint">Solo variables <b>numéricas</b> (la distancia euclídea no está definida para categorías)' + (hasObs() ? ' y <b>no observables</b>: sexo, edad o estudios se usan después para <i>perfilar</i> los grupos, no para formarlos' : '') + '. Un índice de Schwartz y sus ítems no pueden entrar juntos (doble recuento).</p>';
     if (!isC) {
-      h += '<div class="ctl"><span><em>05</em>Valores perdidos (NA)</span><select data-k="na"><option value="listwise"' + (s.na === 'listwise' ? ' selected' : '') + '>Eliminar casos con algún NA</option><option value="mean"' + (s.na === 'mean' ? ' selected' : '') + '>Imputar la media de la variable</option><option value="median"' + (s.na === 'median' ? ' selected' : '') + '>Imputar la mediana de la variable</option></select></div>';
+      h += '<div class="ctl"><span><em>' + (5 + offH) + '</em>Valores perdidos (NA)</span><select data-k="na"><option value="listwise"' + (s.na === 'listwise' ? ' selected' : '') + '>Eliminar casos con algún NA</option><option value="mean"' + (s.na === 'mean' ? ' selected' : '') + '>Imputar la media de la variable</option><option value="median"' + (s.na === 'median' ? ' selected' : '') + '>Imputar la mediana de la variable</option></select></div>';
       h += '<div class="ctl"><span>Descartar variables con más de (% NA)</span><input type="number" data-k="maxNA" min="5" max="100" step="5" value="' + s.maxNA + '"></div>';
     } else h += '<p class="hint"><b>NA:</b> cada país se resume con la media ponderada (<code>anweight</code>) de cada variable, ignorando los NA individuales. Un país solo se excluye si no tiene ningún dato válido en alguna variable.</p>';
     h += '<p class="hint">Todas las variables se <b>tipifican</b> (media 0, desviación 1) antes de agrupar. Se agrupan los países elegidos en el desplegable superior (si hay menos de 4, los 30).</p>';
@@ -54,6 +56,7 @@
     if (k === 'na' || k === 'algo') s[k] = v; else if (k === 'auto') s.auto = v; else s[k] = v;
     if (k === 'k') s.k = Math.max(2, Math.min(10, Math.round(v) || 3));
     if ((k === 'mcs' || k === 'mcsP') && !(v >= 2)) s[k] = 3;
+    if (k === 'capH') s.capH = Math.max(200, Math.min(12000, Math.round(v) || 2000));
   };
   function compareCountries(cs) {
     st.mode = 'cty'; st.saved = st.saved || {}; A.setCountries(cs); A.setDefaults(); A.renderAll();
@@ -200,7 +203,7 @@
     var mu = vars.map(function (_, j) { var a = 0; Z.forEach(function (z, i) { a += X[i][j]; }); return a / X.length; });
     // submuestras para algoritmos cuadráticos en personas
     var Zfit = Z, Xfit = X, sample = null, idxFit = null;
-    if (!isC && (s.algo === 'ward' || s.algo === 'hdbscan')) { var cap = s.algo === 'ward' ? 500 : 2000; if (Z.length > cap) { sample = ML.sampleIdx(Z.length, cap, 5); Zfit = sample.map(function (i) { return Z[i]; }); Xfit = sample.map(function (i) { return X[i]; }); idxFit = sample.map(function (i) { return idxRows[i]; }); } }
+    if (!isC && (s.algo === 'ward' || s.algo === 'hdbscan')) { var cap = s.algo === 'ward' ? 500 : Math.max(100, Math.round(s.capH) || 2000); if (Z.length > cap) { sample = ML.sampleIdx(Z.length, cap, 5); Zfit = sample.map(function (i) { return Z[i]; }); Xfit = sample.map(function (i) { return X[i]; }); idxFit = sample.map(function (i) { return idxRows[i]; }); } }
     var C = vclusters(Zfit, { algo: s.algo, k: s.k, auto: s.auto, mcs: isC ? s.mcs : s.mcsP });
     if (C.error) return A.err(C.error);
     lab = C.lab; var K = C.k, n = Zfit.length, ids = []; for (var q = 0; q < K; q++) ids.push(q); if (lab.some(function (l) { return l < 0; })) ids.push(-1);
