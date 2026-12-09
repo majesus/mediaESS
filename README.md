@@ -54,7 +54,7 @@ Consola interactiva (HTML, CSS y JavaScript, sin servidor ni dependencias) para 
 - **Reglas de compatibilidad:** una variable no puede ocupar dos roles ni acompañarse de otra que contenga la misma información (edad y tramos, un índice de Schwartz y sus ítems); una variable observable no puede ser la profunda. Las opciones incompatibles aparecen desactivadas con el motivo.
 - **Variable control o interacción** (04): siempre desplegada, con la misma etiqueta que las anteriores.
 - **Ficha técnica desplegable y resultados bajo cada gráfico**, con descarga editorial en **SVG** y **PNG** (1600 px de ancho, altura adaptada al contenido), ficha JSON y texto sugerido para X.
-- **Matriz de pares entre países** (Bonferroni, tonos de rojo) en el modo con diseño muestral.
+- **Matriz de pares entre países** (p ajustado por Holm, tonos de rojo) en el modo con diseño muestral.
 
 Validación: `node tests/ml.test.js` compara k-means, silueta, Calinski-Harabasz, Davies-Bouldin, PCA, Ward, HDBSCAN, MCO, logística, Poisson, ordinal y el sándwich de diseño con scikit-learn, SciPy y statsmodels (`python3 tests/ml_crosscheck.py` regenera las referencias). Hoja de ruta del paquete de R: `docs/paquete_R.md`.
 
@@ -106,7 +106,7 @@ El modo **«Países · con diseño muestral»** responde a la pregunta que un pl
 | IC 95 % | *t* con gl = conglomerados − estratos del país | `qt(0.975, degf(d))` |
 | Efecto de diseño | Varianza de diseño / varianza de muestreo aleatorio simple | `deff = "replace"` |
 | Igualdad entre países | Wald χ² con gl = países − 1; las muestras nacionales son independientes porque sus estratos son disjuntos | Suma ponderada por 1/EE² de las desviaciones a la media común |
-| País de referencia | Diferencia con cada país (z de dos muestras independientes) y corrección de Bonferroni | `pnorm()` |
+| País de referencia | Diferencia con cada país (z de dos muestras independientes) y ajuste de Holm sobre la familia de países | `pnorm()` |
 | Tamaño | η² entre países: varianza ponderada de las medias nacionales sobre la varianza total | — |
 
 Con la opción **«Brecha entre dos grupos»** la estimación de cada país es la diferencia ponderada entre dos categorías de una variable observable (por ejemplo, mujeres − hombres en gusto por el riesgo), con su error típico de diseño (`svyby()` y `svycontrast()`), su contraste frente a cero y un Wald de homogeneidad de la brecha entre países: indica si la capacidad de una variable observable para anticipar un rasgo profundo se mantiene de un mercado a otro.

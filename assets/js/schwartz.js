@@ -52,7 +52,7 @@
           if(present(a)&&present(b)&&Number(a)!==Number(b))throw Error('Dos versiones contradictorias del ítem '+k+' en línea '+line);
           return r===11&&present(b)?b:present(a)?a:b;
         });
-        records.push({round:r,edition:get('edition'),country:get('cntry'),weight:present(get('anweight'))?Number(get('anweight')):NaN,psu:get('psu'),stratum:get('stratum'),sex:get('gndr'),age:present(get('agea'))?Number(get('agea')):NaN,raw});
+        records.push({round:r,edition:get('edition'),country:get('cntry'),weight:present(get('anweight'))?Number(get('anweight')):NaN,psu:get('psu'),stratum:get('stratum'),sex:get('gndr'),age:present(get('agea'))&&Number(get('agea'))>=15&&Number(get('agea'))<=120?Number(get('agea')):NaN,raw});
       }
       row=[];
     }
@@ -86,7 +86,7 @@
   }
   // Mujeres frente a hombres: estimación de dominios dentro del diseño completo (no se recorta la muestra),
   // anweight y linealización de Taylor. Familias de comparaciones con IC simultáneos de Bonferroni y p de Holm.
-  const BANDS=[['15–29',15,29],['30–44',30,44],['45–59',45,59],['60–74',60,74],['75+',75,110]];
+  const BANDS=[['15–29',15,29],['30–44',30,44],['45–59',45,59],['60–74',60,74],['75+',75,120]];
   const sexOf=r=>Number(r.sex)===2?'F':Number(r.sex)===1?'M':null;
   const bandOf=r=>Number.isFinite(r.age)?BANDS.findIndex(b=>r.age>=b[1]&&r.age<=b[2]):-1;
   function sexAge(rows,centered,focus){
@@ -110,7 +110,7 @@
     const none={se:null,lo:null,hi:null,p:null};
     const one=k=>{if(!r||counts[k]<2)return {m:counts[k]?m[k]:NaN,n:counts[k],...none};try{return {...S.estimate(m[k],Math.sqrt(r.V[k][k]),df),n:counts[k]};}catch(e){return {m:m[k],n:counts[k],...none};}};
     const gap=(a,b,family)=>{const g=m[a]-m[b];if(!r||counts[a]<2||counts[b]<2)return {m:g,...none};const L=Array(values.length).fill(0);L[a]=1;L[b]=-1;try{const e=S.contrast(r,L,.05/family),p=S.contrast(r,L).p;return {m:g,se:e.se,lo:e.lo,hi:e.hi,p};}catch(e){return {m:g,...none};}};
-    const holm=list=>{const p=list.map(x=>x.gap.p??NaN),h=S.holm(p);list.forEach((x,i)=>{x.gap.pHolm=Number.isFinite(h[i])?h[i]:null;});};
+    const holm=list=>{const p=list.map(x=>x.gap.p??NaN),h=S.holm(p);list.forEach((x,i)=>{x.gap.pHolm=Number.isFinite(h[i])?h[i]:null;x.gap.sig=Number.isFinite(h[i])&&h[i]<.05;});};
     const overall=labels.map((l,j)=>({...l,f:one(2*j),m:one(2*j+1),gap:gap(2*j,2*j+1,K)}));holm(overall);
     const base=2*K,bands=BANDS.map((b,i)=>({label:b[0],f:one(base+2*i),m:one(base+2*i+1),gap:gap(base+2*i,base+2*i+1,BANDS.length)}));holm(bands);
     // Heterogeneidad de la brecha por edad: H0 = brecha igual en todos los tramos (Wald con gl de diseño).

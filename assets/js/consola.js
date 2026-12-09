@@ -1680,7 +1680,7 @@
   function buildCtyBonf() {
     var d = window.__ctyb; if (!d) return '';
     var L = d.list.slice().reverse(), K = d.K, big = K > 12, kk = d.kk, fmv = function (v) { return f(Math.abs(v) * kk, Math.abs(v * kk) >= 100 ? 0 : 2); };
-    var h = '<p class="eb-sum"><strong>' + esc(d.what) + '</strong>: ' + d.psig + ' de ' + d.m + ' pares de países difieren de forma significativa. Cada celda muestra <strong>Δ = estimación de la fila − estimación de la columna</strong>' + (d.pct ? ' (puntos porcentuales)' : '') + ' y, debajo, el valor p corregido (p<sub>Holm</sub> = p × ' + d.m + '). Los países están ordenados de menor a mayor estimación, de modo que la mayoría de las diferencias son positivas; las celdas en tonos de rojo marcan dónde están las diferencias significativas.</p>';
+    var h = '<p class="eb-sum"><strong>' + esc(d.what) + '</strong>: ' + d.psig + ' de ' + d.m + ' pares de países difieren de forma significativa. Cada celda muestra <strong>Δ = estimación de la fila − estimación de la columna</strong>' + (d.pct ? ' (puntos porcentuales)' : '') + ' y, debajo, el valor p ajustado por Holm (p<sub>Holm</sub>; el detalle del procedimiento figura al pie). Los países están ordenados de menor a mayor estimación, de modo que la mayoría de las diferencias son positivas; las celdas en tonos de rojo marcan dónde están las diferencias significativas.</p>';
     h += '<div class="eb-scroll"><table class="' + (big ? 'cmp' : '') + '"><thead><tr><th></th>';
     for (var c = 0; c < K - 1; c++) h += '<th title="' + esc(CNAME(L[c].c)) + '">' + (big ? esc(L[c].c) : esc(CNAME(L[c].c))) + '<small>' + (big ? '' : 'x̄ = ') + fmv(L[c].e.m) + '</small></th>';
     h += '</tr></thead><tbody>';
