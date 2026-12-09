@@ -57,6 +57,7 @@ jobs:
           node tests/perdidos-browser.js
           node tests/margenes-browser.js
           node tests/un-predictor-browser.js
+          node tests/clusterizacion-browser.js
 
   r-exportado:
     runs-on: ubuntu-24.04
