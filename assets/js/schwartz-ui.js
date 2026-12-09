@@ -199,7 +199,7 @@
     const charts=[],main=good[0],scope=scopeOf(good),pop='Subpoblación: '+filterLabel(s.filter);
     const groupOf=i=>{const d=M.high.findIndex(h=>h[2].includes(i));return M.high[d][1];};
     if(s.country===EACH){
-      const j=Number(s.value),lab=M.labels[j].label,rows=good.map(r=>({label:A.CNAME(r.country)+(new Set(good.map(x=>x.round)).size>1?' · '+r.round:''),...r.values[j]})).sort((a,b)=>b.m-a.m);
+      const j=Number(s.value),lab=M.labels[j].label,rows=good.map(r=>({...r.values[j],label:A.CNAME(r.country)+(new Set(good.map(x=>x.round)).size>1?' · '+r.round:'')})).sort((a,b)=>b.m-a.m);
       charts.push({title:lab+' por país',note:'Punto: media ponderada de cada país. Segmento: IC 95 % individual de diseño. Ordenado de mayor a menor; '+(centered?'valores por encima de 0 indican que ese valor se prioriza por encima de la media personal.':'escala 1–6.'),...dots(rows,{zero:centered,unit})});
     }else{
       const basic=main.values.slice(0,10),top=centered?null:basic.reduce((a,b)=>b.m>a.m?b:a);
@@ -214,7 +214,7 @@
       ?headline('Perfiles por país · análisis exploratorio',String(good.length),'perfiles calculados','Cada país se estima por separado con su propio diseño muestral; el gráfico compara «'+M.labels[Number(s.value)].label+'».',pop+'.',['Países: '+good.length,centered?'Puntuación centrada (MRAT)':'Puntuación bruta 1–6'])
       :headline('Resultado principal · '+domainName(main),centered?sign(hiV.m):f(hiV.m,2),hiV.label,'«'+hiV.label+'» es el valor con mayor '+(centered?'prioridad relativa':'identificación')+' y «'+loV.label+'» el de menor ('+(centered?sign(loV.m):f(loV.m,2))+').',(centered?'Un valor negativo no indica rechazo: significa que ese valor se sitúa por debajo de la media de los 21 ítems de cada persona. ':'')+pop+'.',chips);
     const host=document.createElement('div');host.className='sv2-charts';
-    const meta={n:main.n,title:s.country===EACH?M.labels[Number(s.value)].label+' por país':'«'+hiV.label+'» encabeza el perfil de valores · '+domainName(main),chips:[['Muestra','n = '+f(main.n,0)],['Puntuación',centered?'centrada (MRAT)':'bruta 1–6'],['Diseño',main.design?'anweight · Taylor':'anweight · descriptivo']],scope,universe:'Personas de 15 o más años residentes en hogares privados; '+pop.toLowerCase()+'; respuestas completas a los 21 ítems.',source:sourceLine(),results:s.country===EACH?[]:[interpretPlain(main,centered)]};
+    const totalN=s.country===EACH?good.reduce((a,r)=>a+r.n,0):main.n,meta={n:totalN,title:s.country===EACH?M.labels[Number(s.value)].label+' por país':'«'+hiV.label+'» encabeza el perfil de valores · '+domainName(main),chips:[['Muestra','n = '+f(totalN,0)+(s.country===EACH?' en '+good.length+' países':'')],['Puntuación',centered?'centrada (MRAT)':'bruta 1–6'],['Diseño',main.design?'anweight · Taylor':'anweight · descriptivo']],scope,universe:'Personas de 15 o más años residentes en hogares privados; '+pop.toLowerCase()+'; respuestas completas a los 21 ítems.',source:sourceLine(),results:s.country===EACH?[]:[interpretPlain(main,centered)]};
     charts.forEach((g,i)=>host.append(card(i,g,meta)));
     // detalle
     const multi=good.length>1,head=[['Ronda','c'],['Edición','c']].concat(multi||s.country!==ALL?[['País']]:[]).concat([['Valor'],['Media','r'],['IC 95 %','r'],['n válido / elegible','r'],['n Kish','r'],['Diseño']]);

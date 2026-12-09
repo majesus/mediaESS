@@ -386,6 +386,12 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await pick('pvq-view','Perfil de valores');
     assert.equal(await page.inputValue('#pvq-view'),'profile');
     await pick('pvq-filter','Todas las personas');
+    // «Cada país por separado»: las filas llevan el nombre del país, no el del valor
+    await pick('pvq-country','Cada país por separado');
+    await page.waitForFunction(()=>document.querySelector('#pvq-result .pvq-chart svg text')&&document.querySelectorAll('#pvq-result .pvq-chart svg text').length>30);
+    const rowLabels=await page.evaluate(()=>[...document.querySelectorAll('#pvq-result .pvq-chart svg text')].map(t=>t.textContent));
+    assert(rowLabels.includes('España')&&rowLabels.includes('Alemania'),'las filas del gráfico por país no muestran países');
+    await pick('pvq-country','Todos los países');
     // Comparación mujeres/hombres por edad con el ESS11
     await page.selectOption('#pvq-view','sexage');
     await page.waitForFunction(()=>document.querySelectorAll('#pvq-result .pvq-chart').length===3);
