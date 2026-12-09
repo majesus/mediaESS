@@ -55,6 +55,23 @@
     if (k === 'k') s.k = Math.max(2, Math.min(10, Math.round(v) || 3));
     if ((k === 'mcs' || k === 'mcsP') && !(v >= 2)) s[k] = 3;
   };
+  function compareCountries(cs) {
+    st.mode = 'cty'; st.saved = st.saved || {}; A.setCountries(cs); A.setDefaults(); A.renderAll();
+    var nav = document.getElementById('mtabs'); if (nav) nav.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('Comparando ' + cs.length + ' países en «Países · diseño muestral»: elija la variable y la brecha en el panel de configuración.');
+  }
+  // Aviso modal: no cambia el ámbito ni borra el resultado; ofrece la comparación, que sí admite pocos países.
+  function tooSmall(cs) {
+    var names = cs.map(CNAME).join(', '), n = cs.length, cur = st.ctys.length;
+    A.openModal('Laboratorio ESS · clusterización', 'Grupo demasiado pequeño para agrupar',
+      '<p class="eb-sum"><b>' + (n === 1 ? 'Este grupo tiene un solo país' : 'Este grupo tiene ' + n + ' países') + '</b> (' + esc(names) + '). Agrupar países exige al menos 4: si fuera el nuevo ámbito, la clusterización no podría calcularse y se perdería el resultado que está viendo.</p>' +
+      '<p class="eb-sum"><b>No se ha cambiado nada.</b> El ámbito sigue siendo de ' + cur + ' países y el análisis permanece tal como estaba, de modo que puede elegir otro grupo sin volver a ejecutarlo.</p>' +
+      '<p class="eb-sum">Sí puede <b>comparar ' + (n === 1 ? 'este país' : 'estos ' + n + ' países') + '</b> en «Países · diseño muestral», que admite cualquier número de países con ponderación y diseño muestral.</p>' +
+      '<div class="row" style="margin-top:12px;gap:8px"><button type="button" class="btn red" id="ts-cmp">Comparar en «Países · diseño muestral»</button><button type="button" class="btn" id="ts-ok">Seguir con la clusterización</button></div>', true);
+    var shut = function () { var x = document.querySelector('#bmodal .eb-x'); if (x) x.click(); };
+    document.getElementById('ts-ok').addEventListener('click', shut);
+    document.getElementById('ts-cmp').addEventListener('click', function () { shut(); compareCountries(cs); });
+  }
   var toastTimer = null;
   function toast(msg) {
     var t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
@@ -64,8 +81,13 @@
     var x = b.getAttribute('data-x'); if (!x) return false;
     if (x === 'unit') { st.sel.unit = b.getAttribute('data-v'); A.renderAll(); return true; }
     // Cada botón lleva a donde se ve su efecto y lo anuncia: el ámbito (barra superior) o la pestaña de comparación.
-    if (x === 'selc') { var cs = b.getAttribute('data-g').split(','); A.setCountries(cs); var tb = document.querySelector('.toolbar'), box = document.getElementById('ctybox'); if (tb) tb.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (box) { box.classList.remove('flash-hint'); void box.offsetWidth; box.classList.add('flash-hint'); } toast('Ámbito: ' + cs.length + ' países (' + cs.map(CNAME).join(', ') + '). La clusterización se recalcula solo con ellos.'); return true; }
-    if (x === 'cmp') { st.mode = 'cty'; st.saved = st.saved || {}; var cs2 = b.getAttribute('data-g').split(','); A.setCountries(cs2); A.setDefaults(); A.renderAll(); var nav = document.getElementById('mtabs'); if (nav) nav.scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Comparando ' + cs2.length + ' países en «Países · diseño muestral»: elija la variable y la brecha en el panel de configuración.'); return true; }
+    if (x === 'selc') {
+      var cs = b.getAttribute('data-g').split(',');
+      // Agrupar países exige al menos 4: un grupo menor no puede ser el nuevo ámbito sin borrar el análisis en curso.
+      if (st.sel.unit === 'cty' && cs.length < 4) { tooSmall(cs); return true; }
+      A.setCountries(cs); var tb = document.querySelector('.toolbar'), box = document.getElementById('ctybox'); if (tb) tb.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (box) { box.classList.remove('flash-hint'); void box.offsetWidth; box.classList.add('flash-hint'); } toast('Ámbito: ' + cs.length + ' países (' + cs.map(CNAME).join(', ') + '). La clusterización se recalcula solo con ellos.'); return true;
+    }
+    if (x === 'cmp') { compareCountries(b.getAttribute('data-g').split(',')); return true; }
     return false;
   };
 

@@ -19,6 +19,20 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.click('[data-x=unit][data-v=pers]');
     await page.waitForFunction(()=>document.getElementById('chartEmpty').hidden);
     const all=()=>page.evaluate(()=>{const A=window.__ess;A.setCountries(A.ctyAll());A.st.sel.unit='cty';A.renderAll();});
+    // un grupo de menos de 4 países no cambia el ámbito ni borra el resultado: abre un aviso modal
+    await all();await page.waitForSelector('#post [data-x=selc]');
+    const small=await page.evaluate(()=>[...document.querySelectorAll('#post [data-x=selc]')].findIndex(b=>b.dataset.g.split(',').length<4));
+    assert(small>=0,'no hay grupo pequeño en el ejemplo');
+    const before=await page.evaluate(()=>window.__ess.st.ctys.length);
+    await page.locator('#post [data-x=selc]').nth(small).click();
+    await page.waitForSelector('#bmodal.open');
+    assert.match(await page.locator('#bm-body').textContent(),/No se ha cambiado nada/);
+    assert.equal(await page.evaluate(()=>window.__ess.st.ctys.length),before,'el modal no debe cambiar el ámbito');
+    assert(await page.locator('#post [data-x=selc]').first().isVisible(),'el resultado debe seguir en pantalla');
+    await page.click('#ts-ok');await page.waitForFunction(()=>!document.getElementById('bmodal').classList.contains('open'));
+    await page.locator('#post [data-x=selc]').nth(small).click();await page.waitForSelector('#bmodal.open');
+    await page.click('#ts-cmp');await page.waitForFunction(()=>window.__ess.st.mode==='cty');
+    await page.locator('#mtabs button',{hasText:'Clusterización'}).click();
     await all();await page.waitForSelector('#post [data-x=selc]');
     const grp=(await page.locator('#post [data-x=selc]').first().getAttribute('data-g')).split(',').length;
     await page.locator('#post [data-x=selc]').first().click();
