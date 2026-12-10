@@ -34,6 +34,9 @@ for(const [name,cs] of Object.entries(sets)){
   assert(o.cor.ci[0]<o.cor.r&&o.cor.r<o.cor.ci[1]);
   assert(o.bin.ci[0]<o.bin.est&&o.bin.est<o.bin.ci[1]);
   near(o.binG.p,o.bin.est>.25?o.bin.p/2:1-o.bin.p/2,1e-12);
+  // A02: con alternativa unilateral, p < 0,05 si y solo si el límite unilateral del 95 % deja fuera p0; el IC bilateral no es el dual.
+  assert.strictEqual(o.bin.bound,null);assert.strictEqual(o.binG.bound.side,'lower');
+  for(const alt of ['greater','less'])for(let k=-30;k<=30;k++){const p0=Math.min(.95,Math.max(.02,o.bin.est*(1+k/100))),r=D.bin({...b,ind:v.cv('fuma').map(x=>x===null?null:Number(x==='Sí')),p0,alt}),out=alt==='greater'?r.bound.value>p0:r.bound.value<p0;assert.strictEqual(r.p<.05,out,alt+' p0='+p0);}
   assert(o.bin.df===o.chi.df);
 }
 // El diseño debe ser invariante a un reescalado de los pesos y exigir diseño completo.

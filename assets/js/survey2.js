@@ -155,6 +155,20 @@
     const countries=[...new Set(ix.map(i=>c[i]))].sort();
     if(countries.some(v=>[a,b].some(group=>!ix.some(i=>c[i]===v&&g[i]===group))))fail('Algún país carece de uno de los grupos.');
     const sw=sum(ix.map(i=>w[i])),mu=sum(ix.map(i=>w[i]*z[i]))/sw;
+    // A05: soporte común de la covariable. Las medias ajustadas predicen a cada grupo sobre la distribución de referencia de todos los casos;
+    // si un grupo no tiene datos en esa región, la predicción es extrapolación de la recta, no una comparación. Sin intersección de rangos, o
+    // con menos de la mitad de la masa ponderada de referencia dentro del rango común, no se publica el contraste.
+    const rng=group=>{const v=ix.filter(i=>g[i]===group).map(i=>z[i]);return [Math.min(...v),Math.max(...v)];}, ra=rng(a), rb=rng(b);
+    const lo=Math.max(ra[0],rb[0]), hi=Math.min(ra[1],rb[1]), mass=(l,u)=>sum(ix.filter(i=>z[i]>=l&&z[i]<=u).map(i=>w[i]))/sw;
+    const fmtR=r=>r[0]+'–'+r[1];
+    if(lo>hi)fail('Sin soporte común de la covariable: «'+a+'» se observa entre '+fmtR(ra)+' y «'+b+'» entre '+fmtR(rb)+'. Las medias ajustadas serían extrapolaciones y no se publican; use una covariable con rangos solapados o compare sin ajuste.');
+    const support={a:{label:a,min:ra[0],max:ra[1],mass:mass(ra[0],ra[1])},b:{label:b,min:rb[0],max:rb[1],mass:mass(rb[0],rb[1])},common:[lo,hi],massCommon:mass(lo,hi),referenceMean:mu};
+    if(support.massCommon<.5)fail('Soporte común insuficiente: solo el '+Math.round(100*support.massCommon)+' % de la población de referencia (ponderada) cae en el rango común '+lo+'–'+hi+'. Las medias ajustadas extrapolarían para la mayoría y no se publican.');
+    const warnings=[];
+    if(Math.min(support.a.mass,support.b.mass)<.9)warnings.push('Un grupo no tiene datos en parte de la distribución de referencia (cobertura '+Math.round(100*Math.min(support.a.mass,support.b.mass))+' %): esa parte es extrapolación lineal.');
+    const disjoint=countries.filter(cn=>{const f=group=>ix.filter(i=>c[i]===cn&&g[i]===group).map(i=>z[i]);const x=f(a),y2=f(b);return Math.max(Math.min(...x),Math.min(...y2))>Math.min(Math.max(...x),Math.max(...y2));});
+    support.countriesWithoutOverlap=disjoint;
+    if(disjoint.length)warnings.push('Sin solapamiento de la covariable dentro de: '+disjoint.join(', ')+'. En esos países la comparación se apoya en la pendiente común, no en datos de ambos grupos.');
     const row=(i,group)=>[1,Number(group===a),z[i]-mu,Number(group===a)*(z[i]-mu),...countries.slice(1).map(v=>Number(c[i]===v))];
     const X=ix.map(i=>row(i,g[i])), sh=h.map((v,i)=>JSON.stringify([c[i],v]));
     const fit=ML.glm(ix.map(i=>y[i]),X,{family:'gaussian',w:ix.map(i=>w[i]),strata:ix.map(i=>sh[i]),psu:ix.map(i=>p[i]),fullStrata:sh,fullPsu:p});
@@ -162,7 +176,7 @@
     const average=group=>X[0].map((_,j)=>sum(ix.map(i=>w[i]*row(i,group)[j]))/sw);
     const r={m:fit.coef.map(q=>q.b),V:fit.V,df:fit.df},u=average(a),v=average(b);
     const A=contrast(r,u),B=contrast(r,v),gap=contrast(r,u.map((q,j)=>q-v[j]));
-    return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,conditionalReference:true};
+    return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,conditionalReference:true,support,warnings};
   }
   // Oaxaca–Blinder agregado; referencia WLS conjunta con indicador de grupo.
   // D = media(A) − media(B) por las ecuaciones normales con intercepto.
@@ -225,15 +239,19 @@
     if(diagnostic.error||!num(diagnostic.p))fail('Diagnóstico ordinal no estimable.');
     return {...e,oddsRatio:Math.exp(e.m),orLo:Math.exp(e.lo),orHi:Math.exp(e.hi),levels,n:ix.length,sd,diagnostic,thresholdSlopes:b};
   }
+  // A09: la partición por PSU no depende del orden de las filas. Cada PSU recibe una clave pseudoaleatoria fija, función solo de la semilla y
+  // de su identidad (país, estrato, PSU); dentro de cada estrato se ordena por esa clave. Permutar o reordenar el CSV no cambia el reparto.
+  function fnv(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
   function splitPSU(d,seed=20261204){
-    const rng=ML.rng(seed), train=[],test=[], trainPSU=[];
-    for(const group of d.groups.values()){
-      const units=[...group.values()].map(rows=>({rows,key:rng()})).sort((a,b)=>a.key-b.key);
+    const train=[],test=[], trainPSU=[], trainKeys=[], testKeys=[];
+    for(const [stratum,group] of [...d.groups.entries()].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)){ // orden canónico de estratos: el sorteo del remuestreo tampoco depende del orden de las filas
+      const units=[...group.entries()].map(([psu,rows])=>({rows,id:stratum+'|'+psu,key:fnv(seed+'|'+stratum+'|'+psu)/4294967296})).sort((a,b)=>a.key-b.key||(a.id<b.id?-1:a.id>b.id?1:0));
       const nt=Math.max(1,Math.min(units.length-1,Math.round(units.length*.25)));
-      units.forEach((unit,i)=>{if(i<nt)test.push(...unit.rows);else train.push(...unit.rows);});
+      units.forEach((unit,i)=>{if(i<nt){test.push(...unit.rows);testKeys.push(unit.id);}else{train.push(...unit.rows);trainKeys.push(unit.id);}});
       trainPSU.push(units.slice(nt).map(u=>u.rows));
     }
-    return {train,test,trainPSU};
+    const psuTotal=trainKeys.length+testKeys.length;
+    return {train,test,trainPSU,psuTrain:trainKeys.length,psuTest:testKeys.length,psuTotal,psuFractionTest:testKeys.length/psuTotal,fingerprint:fnv(testKeys.slice().sort().join('\n')).toString(16).padStart(8,'0')};
   }
   function holdout(d,y,x,audit){
     const split=splitPSU(d), validRows=rs=>rs.filter(i=>num(x[i])&&num(y[i])),tr=validRows(split.train),te=validRows(split.test);
@@ -243,7 +261,7 @@
     const sw=sum(w),base=sum(tr.map(i=>d.w[i]*y[i]))/sw,tw=sum(te.map(i=>d.w[i])), b=fit.coef.map(q=>q.b);
     const pred=te.map(i=>b[0]+b[1]*x[i]),mse=sum(te.map((i,j)=>d.w[i]*(y[i]-pred[j])**2))/tw,baseMSE=sum(te.map(i=>d.w[i]*(y[i]-base)**2))/tw;
     if(typeof audit==='function')audit({train:tr.slice(),test:te.slice()}); // exclusivamente pruebas; no se incluye en el resultado público
-    return {train:tr.length,test:te.length,n:tr.length+te.length,rmse:Math.sqrt(mse),baselineRMSE:Math.sqrt(baseMSE),relativeRMSE:baseMSE>0?Math.sqrt(mse/baseMSE):null,seed:20261204,df:d.df};
+    return {train:tr.length,test:te.length,n:tr.length+te.length,rmse:Math.sqrt(mse),baselineRMSE:Math.sqrt(baseMSE),relativeRMSE:baseMSE>0?Math.sqrt(mse/baseMSE):null,seed:20261204,df:d.df,psuTotal:split.psuTotal,psuTest:split.psuTest,psuFractionTest:split.psuFractionTest,fingerprint:split.fingerprint,personsBeforeCompleteness:{train:split.train.length,test:split.test.length}};
   }
   function ari(a,b){
     let rows=new Map(),cols=new Map(),cells=new Map();const c2=n=>n*(n-1)/2;
@@ -259,7 +277,9 @@
     if(sd.some(v=>!(v>0)))fail('Variable constante.');
     const row=i=>[(x[i]-mu[0])/sd[0],(y[i]-mu[1])/sd[1]],dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
     const fit=(ix,seed)=>{
-      const rng=ML.rng(seed),points=ix.map(row),w=ix.map(i=>d.w[i]);let best=null;
+      // Orden canónico de los puntos (por coordenadas y peso): los centroides iniciales no dependen del orden de las filas.
+      const sorted=ix.map(i=>({p:row(i),w:d.w[i]})).sort((a,b)=>a.p[0]-b.p[0]||a.p[1]-b.p[1]||a.w-b.w);
+      const rng=ML.rng(seed),points=sorted.map(q=>q.p),w=sorted.map(q=>q.w);let best=null;
       for(let restart=0;restart<4;restart++){
         let cen=Array.from({length:k},()=>points[Math.floor(rng()*points.length)].slice()),assignment=[];
         for(let it=0;it<50;it++){
@@ -277,14 +297,19 @@
       return best.cen;
     };
     const labels=cen=>te.map(i=>{let v=row(i),a=0;for(let t=1;t<k;t++)if(dist(v,cen[t])<dist(v,cen[a]))a=t;return a;});
-    const base=labels(fit(tr,20261204)),rng=ML.rng(917),scores=[];
+    // A12: el remuestreo de PSU solo varía en estratos con al menos dos PSU de entrenamiento; con una sola, cada réplica la reutiliza.
+    const variable=split.trainPSU.filter(u=>u.length>=2).length, strataTotal=split.trainPSU.length;
+    if(!variable)fail('Estabilidad no estimable: cada estrato conserva una sola PSU de entrenamiento, de modo que el remuestreo reproduce siempre la misma muestra.');
+    const base=labels(fit(tr,20261204)),rng=ML.rng(917),scores=[],distinct=new Set();
     for(let b=0;b<12;b++){
-      let sample=[];for(const units of split.trainPSU)for(let j=0;j<units.length;j++)sample.push(...units[Math.floor(rng()*units.length)].filter(ok));
+      let sample=[],picks=[];for(const units of split.trainPSU)for(let j=0;j<units.length;j++){const u=Math.floor(rng()*units.length);picks.push(u);sample.push(...units[u].filter(ok));}
+      distinct.add(picks.join(','));
       const current=labels(fit(sample,917+b)),r=ari(base,current);if(num(r)){scores.push(r);if(typeof audit==='function'){const cells=Array.from({length:k},()=>Array(k).fill(0));base.forEach((v,i)=>cells[v][current[i]]++);audit({cells,ari:r});}}
     }
     if(!scores.length)fail('Estabilidad no estimable.');
+    if(distinct.size<2)fail('Estabilidad no estimable: los remuestreos no produjeron muestras de entrenamiento distintas.');
     scores.sort((a,b)=>a-b);
-    return {k,train:tr.length,test:te.length,n:tr.length+te.length,median:(scores[Math.floor((scores.length-1)/2)]+scores[Math.ceil((scores.length-1)/2)])/2,min:scores[0],max:scores.at(-1),scores,replicates:scores.length,df:d.df};
+    return {k,strataVariable:variable,strataTotal,strataDegenerate:strataTotal-variable,distinctSamples:distinct.size,psuTrain:split.psuTrain,psuTest:split.psuTest,fingerprint:split.fingerprint,train:tr.length,test:te.length,n:tr.length+te.length,median:(scores[Math.floor((scores.length-1)/2)]+scores[Math.ceil((scores.length-1)/2)])/2,min:scores[0],max:scores.at(-1),scores,replicates:scores.length,df:d.df};
   }
   function claim(e,threshold,margin,direction){
     if(!num(threshold)||!num(margin)||margin<0)fail('Introduzca umbral y margen válidos.');

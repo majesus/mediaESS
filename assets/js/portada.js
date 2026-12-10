@@ -37,9 +37,9 @@
   function defs() {
     var D = {
       auto: [
-        P('auto', 'Perfil · edad', '¿Cambian los valores con la edad?', 'Buscar diversión y placer (1–6) según el tramo de edad.', { x: 'edad_t', y: 'i_fun', mode: 'num' }),
+        P('auto', 'Perfil · edad', '¿Cambian los valores con la edad?', 'Buscar diversión y placer (ítem ordinal 1–6), en categorías con nombre, según el tramo de edad.', { x: 'edad_t', y: 'i_fun' }),
         P('auto', 'Perfil · estudios', '¿Se opina distinto según los estudios?', 'Valoración de la inmigración (0–10) según el nivel de estudios.', { x: 'estudios', y: 'imwbcnt', mode: 'num' }),
-        P('auto', 'Perfil · sexo', '¿Difiere el gusto por el riesgo entre sexos?', 'Gusto por el riesgo (0–6) según el sexo.', { x: 'sexo', y: 'likrisk', mode: 'num' }),
+        P('auto', 'Perfil · sexo', '¿Difiere el gusto por el riesgo entre sexos?', 'Gusto por el riesgo (ítem ordinal 0–6), en categorías con nombre, según el sexo.', { x: 'sexo', y: 'likrisk' }),
         P('auto', 'Perfil · edad', '¿Qué porcentaje valora la tradición?', 'Seguir la tradición, en categorías y porcentajes, según el tramo de edad.', { x: 'edad_t', y: 'i_tra', mode: 'cat' }),
         P('auto', 'Perfil · estudios', '¿Se informan igual según los estudios?', 'Minutos diarios dedicados a noticias según el nivel de estudios.', { x: 'estudios', y: 'nwspol', mode: 'num' }),
         P('auto', 'Perfil · ingresos', '¿Se vive mejor con más ingresos?', 'Satisfacción con la vida (0–10) según el nivel de ingresos.', { x: 'ingresos', y: 'stflife', mode: 'num' })],

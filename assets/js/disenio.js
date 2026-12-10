@@ -66,8 +66,11 @@
     let pv=S.pT2(t,d.df);
     if(c.alt==='greater') pv=t>0?pv/2:1-pv/2; else if(c.alt==='less') pv=t<0?pv/2:1-pv/2;
     const inv=z=>1/(1+Math.exp(-z));
-    const df=Math.min(d.df,m.supportDf[0]),q2=df>0?S.qt(.975,df):NaN,s2=q2*se/(p*(1-p));let p2=df>0?S.pT2(t,df):NaN;if(c.alt==='greater')p2=t>0?p2/2:1-p2/2;else if(c.alt==='less')p2=t<0?p2/2:1-p2/2;
-    return {kind:'bin',est:p,m:p,se,ci:[inv(l-dl),inv(l+dl)],t,p:pv,sensitivity:{m:p,se,df,lo:inv(l-s2),hi:inv(l+s2),p:p2,noInference:df<=0},df:d.df,n:m.n[0],kish:m.kish[0],h:2*Math.asin(Math.sqrt(p))-2*Math.asin(Math.sqrt(c.p0))};
+    // A02: con alternativa unilateral el p es unilateral y el intervalo dual es el límite unilateral del 95 % (t(0,95)), no el IC bilateral.
+    const one=c.alt==='greater'||c.alt==='less', q1=S.qt(.95,d.df), bound=one?{side:c.alt==='greater'?'lower':'upper',value:inv(l+(c.alt==='greater'?-1:1)*q1*se/(p*(1-p)))}:null;
+    const df=Math.min(d.df,m.supportDf[0]),q2=df>0?S.qt(one?.95:.975,df):NaN,s2=q2*se/(p*(1-p));let p2=df>0?S.pT2(t,df):NaN;if(c.alt==='greater')p2=t>0?p2/2:1-p2/2;else if(c.alt==='less')p2=t<0?p2/2:1-p2/2;
+    const sLo=c.alt==='less'?0:inv(l-s2), sHi=c.alt==='greater'?1:inv(l+s2);
+    return {kind:'bin',est:p,m:p,se,ci:[inv(l-dl),inv(l+dl)],alt:c.alt||'two.sided',bound,t,p:pv,sensitivity:{m:p,se,df,lo:sLo,hi:sHi,p:p2,noInference:df<=0},df:d.df,n:m.n[0],kish:m.kish[0],h:2*Math.asin(Math.sqrt(p))-2*Math.asin(Math.sqrt(c.p0))};
   }
 
   /* Dos factores categóricos con diseño: svyglm(Y ~ A + B [+ A:B]) y F de Wald por término (regTermTest, gl de

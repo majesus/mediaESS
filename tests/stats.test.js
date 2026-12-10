@@ -22,10 +22,21 @@ c = S.chisqTest(t22, true); near(c.stat, 23.117881641168363, 1e-9, 'yates'); nea
 // binomial 408/1843 (un NA excluido) frente a 0,25: p = 0,0043445; IC exacto [0,202608; 0,241040]
 const b = S.binomTest(408, 1843, 0.25);
 near(b.p, 0.004344518664650361, 1e-8, 'binom p'); near(b.ci[0], 0.20260754490983918, 1e-7, 'binom lo'); near(b.ci[1], 0.2410397356465278, 1e-7, 'binom hi');
+// colas extremas (A04): referencia R 4.6 binom.test; error relativo, no absoluto
+const rel = (a, b, msg) => { assert(Math.abs(a / b - 1) < 1e-8, `${msg}: ${a} vs ${b}`); ok++; };
+rel(S.binomTest(7500, 10000, .7, 'greater').p, 6.975367943577816e-29, 'binom cola 1');
+rel(S.binomTest(7500, 10000, .7).p, 1.2870386612214575e-28, 'binom bilateral extremo');
+rel(S.binomTest(190, 200, .5, 'greater').p, 1.4738538021486248e-44, 'binom cola 3');
+rel(S.binomTest(10, 200, .5, 'less').p, S.binomTest(190, 200, .5, 'greater').p, 'binom simetria');
 // t de Welch likrisk ~ sexo (Mujer − Hombre): t = −5,84952; gl = 1800,94; p = 5,8423e-09
 const lr = num('likrisk'), g = v => lr.filter((x, i) => sexo[i] === v && !isNaN(x));
 const t = S.tTest(g('Mujer'), g('Hombre'), false);
 near(t.t, -5.84951828618624, 1e-9, 't'); near(t.df, 1800.9423842500235, 1e-8, 't df'); near(t.p, 5.842332121529971e-09, 1e-6, 't p');
+// A06: datos constantes dentro de los grupos: la diferencia se describe, pero t, EE, IC, d y p no son estimables (t.test de R los rechaza)
+const k30 = n => Array(n).fill(1), k30b = n => Array(n).fill(2);
+for (const eqv of [true, false]) { const z = S.tTest(k30(30), k30b(30), eqv); assert.strictEqual(z.noInference, true); assert(Number.isNaN(z.p) && Number.isNaN(z.t) && Number.isNaN(z.d) && Number.isNaN(z.ci[0]) && Number.isNaN(z.se)); near(z.diff, -1, 1e-12, 'diff degenerada'); }
+{ const z = S.tTest([1, 1, 1, 1], [1, 2, 3, 4], true); assert.strictEqual(z.noInference, false); assert(z.p > 0 && z.p < 1); }   // una sola varianza nula: el EE agrupado sí existe
+{ const z = S.tTest([1e9, 1e9, 1e9], [1e9 + 1, 1e9 + 1, 1e9 + 1], true); assert.strictEqual(z.noInference, true); }   // casi constante a escala numérica
 // ANOVA i_fun ~ edad_t: F = 48,3931; p = 1,00857e-38
 const fun = num('i_fun'), el = lv(edt);
 const a = S.anovaOneWay(el.map(s => fun.filter((x, i) => edt[i] === s && !isNaN(x))));

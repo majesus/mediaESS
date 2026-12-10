@@ -9,6 +9,8 @@ const cases=[
   // ANOVA, IC simultáneos y sensibilidad: r-crosscheck2.js.
   {method:'countries',y:'stflife',countries:['ES','PT','IT'],r:'result <- unlist(lapply(order(by$cntry),function(i) c(coef(by)[i],SE(by)[i],rank(-coef(by),ties.method="min")[i],1+colSums(sig)[i],k-rowSums(sig)[i])))',expected:r=>r.rows.slice().sort((a,b)=>a.label.localeCompare(b.label)).flatMap(e=>[e.m,e.se,e.rank,e.best,e.worst])},
   {method:'gap',x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',countries:['ES','PT'],r:'e <- svycontrast(raw, ifelse(as.character(raw$G)=="Mujer",1,-1)); eq <- svycontrast(by,cc/K)\nresult <- c(coef(e),SE(e),coef(eq),SE(eq))',expected:r=>[r.raw.m,r.raw.se,r.equal.m,r.equal.se]},
+  // A05: medias ajustadas (con efectos fijos de país): A, B y A − B del R exportado frente a la ficha JSON.
+  {method:'adjusted',x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',z:'edad',countries:['ES','PT'],r:'result <- as.vector(t(res[,c("est","se","df","lo","hi","p")]))',expected:r=>[r.A,r.B,r.gap].flatMap(e=>[e.m,e.se,e.df,e.lo,e.hi,e.p]),tol:1e-6},
   {method:'ordinal',x:'edad',y:'polintr',r:'result <- c(coef(fit,intercepts=FALSE),sqrt(vcov(fit)[1,1]),slopes,Fw,q,gl,pdiag)',expected:r=>[r.m,r.se,...r.thresholdSlopes,r.diagnostic.stat,r.diagnostic.q,r.diagnostic.df,r.diagnostic.p],tol:1e-3},
   {method:'distribution',x:'sexo',y:'stflife',a:'Mujer',b:'Hombre',low:'2',high:'8',r:'result <- as.vector(t(cbind(res,p_holm=p.adjust(res[,"p"],"holm",n=3))))',expected:r=>r.pairs.flatMap(e=>[e.m,e.se,e.lo,e.hi,e.p,e.pHolm])},
   {method:'equivGap',x:'sexo',y:'fuma',a:'Mujer',b:'Hombre',event:'Sí',margin:'5',r:'result <- c(est,se,df,pL,pU,max(pL,pU),est-qt(.95,df)*se,est+qt(.95,df)*se)',expected:r=>[r.estimate.m,r.estimate.se,r.df,r.pL,r.pU,r.pTOST,r.lo,r.hi]},
@@ -24,7 +26,7 @@ const cases=[
   await page.goto('http://localhost/index.html');await page.waitForFunction(()=>window.__ess?.st?.full);await page.locator('#mtabs button[data-i="10"]').click();
   for(const C of cases){
     await page.evaluate(c=>window.__ess.setCountries(c),C.countries||['ES']);
-    for(const [key,value] of Object.entries({method:C.method,x:C.x,y:C.y,a:C.a,b:C.b,low:C.low,high:C.high,event:C.event,c1:C.c1,c2:C.c2}))if(value!==undefined)await page.selectOption('#sv2-'+key,value);
+    for(const [key,value] of Object.entries({method:C.method,x:C.x,y:C.y,a:C.a,b:C.b,low:C.low,high:C.high,event:C.event,c1:C.c1,c2:C.c2,z:C.z}))if(value!==undefined)await page.selectOption('#sv2-'+key,value);
     if(C.margin){await page.locator('#sv2-eqmargin').fill(C.margin);await page.locator('#sv2-eqmargin').press('Tab');}
     await page.click('#sv2-run');await page.waitForFunction(()=>!document.querySelector('#sv2-export').disabled||document.querySelector('#sv2-result .err'));
     assert.equal(await page.locator('#sv2-result .err').count(),0,C.method+': '+await page.locator('#sv2-result').innerText());

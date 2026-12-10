@@ -61,6 +61,7 @@ jobs:
           node tests/un-predictor-browser.js
           node tests/clusterizacion-browser.js
           node tests/graficos-ponderados-browser.js
+          node tests/auditoria-browser.js
 
   r-exportado:
     runs-on: ubuntu-24.04
@@ -84,6 +85,7 @@ jobs:
           node tests/r-crosscheck4.js
           node tests/r-crosscheck5.js
           node tests/r-crosscheck6.js
+          node tests/r-crosscheck7.js
 
   deploy:
     if: github.event_name != 'pull_request'

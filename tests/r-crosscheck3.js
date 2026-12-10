@@ -46,7 +46,7 @@ write.csv(rbind(cbind(t="aAlone", w(rtAs)), cbind(t="bGivenA", w(rtB)), cbind(t=
       await page.waitForFunction(()=>/Evolución en muestras independientes/.test(document.querySelector('#sv2-result').textContent));
       const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#sv2-export')]);
       const ficha=JSON.parse(fs.readFileSync(await dl.path(),'utf8')),r=ficha.result;
-      const code=ficha.referenceR.replace('data/ess11_europa.csv',csv.replace(/\\/g,'/'));
+      const code=ficha.referenceR.replace('data/rondas.csv',csv.replace(/\\/g,'/'));   // A07: la receta lee ya el archivo importado (data/<nombre>.csv), con su delimitador y tipos
       assert(/\nprint\(res\)/.test(code),'el R de tendencia imprime res');
       runR(code+`\nwrite.csv(res, file.path(Sys.getenv("OUT"), "trend.csv"), row.names=FALSE)\nwrite.csv(data.frame(cntry=by$cntry, round=by$essround, m=as.numeric(coef(by)), se=as.numeric(SE(by))), file.path(Sys.getenv("OUT"), "dom.csv"), row.names=FALSE)\n`,dir);
       runR(code+`\nwrite.csv(cbind(res[,c("cntry","desde","hasta")],sc,pHolm=p.adjust(sc[,"p"],"holm",n=m)),file.path(Sys.getenv("OUT"),"trend_sc.csv"),row.names=FALSE)\nwrite.csv(cbind(data.frame(cntry=by$cntry,round=by$essround),sc_domain),file.path(Sys.getenv("OUT"),"trend_domain_sc.csv"),row.names=FALSE)\n`,dir);
