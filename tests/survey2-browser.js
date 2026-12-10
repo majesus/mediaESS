@@ -160,6 +160,10 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.equal(await page.locator('#asCase + details.ssel').getAttribute('open'),null);
     await page.selectOption('#asCase','0');
     await page.waitForFunction(()=>document.querySelector('#asCase + details.ssel .ms-sum').textContent.includes('edad'));
+    // A01: el caso «Perfil · edad» parte de la distribución por categorías (sin aproximación métrica); la media solo por elección expresa.
+    assert(/Fiabilidad: estimable/.test(await page.locator('#headline').innerText()));
+    await page.locator('button[data-mode="num"]').click();
+    await page.waitForFunction(()=>window.__ess.st.sel.mode==='num'&&window.__mediaESS.result&&window.__mediaESS.result.metricApprox);
     // estado de fiabilidad de tres niveles en la tarjeta (ítem ordinal tratado como métrico → cautela)
     assert(/Fiabilidad: interpretar con cautela/.test(await page.locator('#headline').innerText()));
     // tercera variable: el titular y los textos editoriales deben mencionar el control y la interacción

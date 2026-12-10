@@ -87,6 +87,8 @@
     return Math.exp(lchoose(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p));
   }
   function pbinom(k, n, p) { var s = 0; for (var i = 0; i <= k; i++) s += dbinom(i, n, p); return Math.min(1, s); }
+  /** P(X >= k) sumando directamente la cola superior: 1 − pbinom(k − 1) pierde toda la precisión relativa en colas extremas. */
+  function pbinomUpper(k, n, p) { if (k <= 0) return 1; var s = 0; for (var i = n; i >= k; i--) s += dbinom(i, n, p); return Math.min(1, s); }
 
   // ---------------------------------------------------------------- utilidades
   function sum(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; }
@@ -148,16 +150,16 @@
     alt = alt || 'two.sided'; conf = conf || 0.95;
     var pv;
     if (alt === 'less') pv = pbinom(x, n, p0);
-    else if (alt === 'greater') pv = x === 0 ? 1 : 1 - pbinom(x - 1, n, p0);
+    else if (alt === 'greater') pv = pbinomUpper(x, n, p0);
     else {
       var relErr = 1 + 1e-7, d = dbinom(x, n, p0), m = n * p0, i, y = 0;
       if (x === m) pv = 1;
       else if (x < m) {
         for (i = Math.ceil(m); i <= n; i++) if (dbinom(i, n, p0) <= d * relErr) y++;
-        pv = pbinom(x, n, p0) + (y > 0 ? 1 - pbinom(n - y, n, p0) : 0);
+        pv = pbinom(x, n, p0) + (y > 0 ? pbinomUpper(n - y + 1, n, p0) : 0);
       } else {
         for (i = 0; i <= Math.floor(m); i++) if (dbinom(i, n, p0) <= d * relErr) y++;
-        pv = (y > 0 ? pbinom(y - 1, n, p0) : 0) + (1 - pbinom(x - 1, n, p0));
+        pv = (y > 0 ? pbinom(y - 1, n, p0) : 0) + pbinomUpper(x, n, p0);
       }
       pv = Math.min(1, pv);
     }
@@ -182,9 +184,13 @@
       var sa = A.v / A.n, sb = B.v / B.n; se = Math.sqrt(sa + sb);
       df = (sa + sb) * (sa + sb) / (sa * sa / (A.n - 1) + sb * sb / (B.n - 1));
     }
-    var diff = A.m - B.m, t = diff / se, q = qt(1 - (1 - conf) / 2, df);
-    var sp = Math.sqrt(((A.n - 1) * A.v + (B.n - 1) * B.v) / (A.n + B.n - 2));
-    return { t: t, df: df, p: pT2(t, df), diff: diff, ci: [diff - q * se, diff + q * se], se: se, g: s, d: diff / sp, varEqual: !!varEqual };
+    var diff = A.m - B.m, sp = Math.sqrt(((A.n - 1) * A.v + (B.n - 1) * B.v) / (A.n + B.n - 2));
+    // Datos esencialmente constantes (criterio de t.test de R: EE < 10·eps·max|media|): la diferencia se describe, pero t, p, IC y d
+    // no son estimables. Un EE nulo no es evidencia de una diferencia «infinita».
+    var scale = Math.max(Math.abs(A.m), Math.abs(B.m)), degenerate = !(se > 10 * 2.220446049250313e-16 * scale) || !isFinite(se) || !(df > 0);
+    if (degenerate) return { t: NaN, df: varEqual ? df : NaN, p: NaN, diff: diff, ci: [NaN, NaN], se: NaN, g: s, d: NaN, varEqual: !!varEqual, noInference: true };
+    var t = diff / se, q = qt(1 - (1 - conf) / 2, df);
+    return { t: t, df: df, p: pT2(t, df), diff: diff, ci: [diff - q * se, diff + q * se], se: se, g: s, d: diff / sp, varEqual: !!varEqual, noInference: false };
   }
 
   // ---------------------------------------------------------------- modelo lineal (anova secuencial, tipo I)
@@ -510,7 +516,7 @@
     }
     return out;
   }
-  /** Diferencia entre dos estimaciones independientes, contraste z bilateral. */
+  /** Diferencia entre dos estimaciones independientes, contraste t bilateral con el menor gl de diseño (z solo si no hay gl). */
   function diffIndep(a, b) {
     var d = a.m - b.m, se = Math.sqrt(a.se * a.se + b.se * b.se), z = d / se, df = Math.min(a.df, b.df);
     // H06: t con el menor gl de diseño de los dos países (conservador); z solo si no hay gl

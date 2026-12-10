@@ -45,6 +45,16 @@ assert.equal(tr.df,84);assert.equal(tr.pairs.length,2);tr.pairs.forEach(e=>near(
 const adj=M.adjustedMeans(v('w'),v('h'),v('p'),v('c'),v('y'),v('g'),'A','B',v('x'));
 near(adj.gap.m,adj.A.m-adj.B.m);
 assert(adj.gap.se>0&&adj.n===rows.length);
+// A05: sin soporte común de la covariable no se publican medias ajustadas (extrapolación); con soporte pleno se documentan rangos y masa.
+assert.throws(()=>M.adjustedMeans(v('w'),v('h'),v('p'),v('c'),v('y'),v('g'),'A','B',v('x').map((x,i)=>x+(v('g')[i]==='A'?0:1000))),/Sin soporte común/);
+assert(adj.support&&adj.support.massCommon>.5&&Array.isArray(adj.warnings));
+// A09: la partición por PSU no depende del orden de las filas, y se informa la fracción real de PSU retenida
+{const rv=Object.fromEntries(['w','h','p','c','x','y'].map(k=>[k,v(k).slice().reverse()])),da=M.design(rv.w,rv.h,rv.p,rv.c),h1=M.holdout(d,v('y'),v('x')),h2=M.holdout(da,rv.y,rv.x);
+ assert.strictEqual(h1.fingerprint,h2.fingerprint);near(h1.relativeRMSE,h2.relativeRMSE);assert(h1.psuFractionTest>0&&h1.psuFractionTest<=.5);assert.strictEqual(h1.train,h2.train);
+ const c1=M.clusterStability(d,v('x'),v('y'),3),c2=M.clusterStability(da,rv.x,rv.y,3);near(c1.median,c2.median);assert(c1.distinctSamples>=2&&c1.strataVariable>=1);}
+// A12: con una sola PSU de entrenamiento por estrato el remuestreo no varía y no se emite estabilidad
+{const n=[];for(let h=0;h<10;h++)for(let p=0;p<2;p++)for(let i=0;i<12;i++)n.push({w:1,h,p,c:'ES',x:(i<6?-3:3)+.2*Math.sin(i+h+p),y:(i<6?-2:2)+.3*Math.cos(i*h+p)});
+ const g=k=>n.map(r=>r[k]);assert.throws(()=>M.clusterStability(M.design(g('w'),g('h'),g('p'),g('c')),g('x'),g('y'),2),/una sola PSU de entrenamiento/);}
 const ob=M.decomposition(d,v('y'),v('g'),'A','B',[{name:'x',v:v('x')}]);
 near(ob.components[0].m,ob.components[1].m+ob.components[2].m);near(ob.V[0][0],ob.V[1][1]+ob.V[2][2]+2*ob.V[1][2]);
 const rev=M.decomposition(d,v('y'),v('g'),'B','A',[{name:'x',v:v('x')}]);ob.components.forEach((e,i)=>{near(e.m,-rev.components[i].m);near(e.se,rev.components[i].se);});
