@@ -866,11 +866,15 @@
       }
       var fa3 = A.factorOf(c), rf = s.refs && s.refs[k], lvR = rf && fa3.levels.indexOf(rf) >= 0 ? [rf].concat(fa3.levels.filter(function (l) { return l !== rf; })) : fa3.levels; if (mode !== 'lin' && mode !== 'noint') pre += 'datos$' + rn(k) + ' <- factor(datos$' + rn(k) + ', levels = ' + rv(lvR) + ')   # referencia: «' + lvR[0] + '»\n'; return rn(k);
     };
+    var jtF = {}, tmF = null, mtM = null;   // jtF[k]: términos de R del contraste conjunto de cada variable (con moderador, principal + interacción, como el panel)
     xs.forEach(function (k) {
       if (modK && k === M.k) { termFor(k); return; }
       var tm = termFor(k), tl = termFor(k, 'lin'), mt = modK && k === F.k ? termFor(M.k, 'noint') : null;
       fx.push(mt ? '(' + tm + ') * ' + mt : tm); fxLin.push(mt ? '(' + tl + ') * ' + mt : tl); fxNoInt.push(mt ? tm + ' + ' + mt : tm);
+      jtF[k] = tm; if (mt) { tmF = tm; mtM = mt; }
     });
+    if (modK) { var ixT = '(' + tmF + '):' + mtM; jtF[F.k] = '(' + tmF + ') + ' + ixT; jtF[M.k] = mtM + ' + ' + ixT; }
+    var jtList = xs.filter(function (k) { return jtF[k]; }).map(function (k) { return jtF[k]; }).concat(useFE ? ['factor(cntry)'] : []);
     if (useFE) { fx.push('factor(cntry)'); fxLin.push('factor(cntry)'); fxNoInt.push('factor(cntry)'); }
     var yv = rn(s.y), fml;
     var code = A.head() + pre + (form === 'rcs' && F.k ? 'library(rms)   # rcs(): spline cúbico restringido (nudos explícitos, los mismos del panel)\n' : '') + (form === 'poly2' || form === 'poly3' ? '# poly() usa una base ortogonal: mismo ajuste que el panel, coeficientes distintos\n' : '');
@@ -881,9 +885,10 @@
     else if (s.model === 'lm') code += 'mod <- lm(' + fml + ', data = datos)\nsummary(mod)\nconfint(mod)\nlibrary(car); vif(mod)   # colinealidad';
     else if (s.model === 'logit') code += 'mod <- glm(' + fml + ', data = datos, family = binomial)\nsummary(mod)\nexp(cbind(OR = coef(mod), confint.default(mod)))\nlibrary(pROC); auc(roc(datos$' + yv + '[complete.cases(datos[, c(' + rv([s.y].concat(xs)) + ')])], fitted(mod)))';
     else code += 'mod <- glm(' + fml + ', data = datos, family = quasipoisson)\nsummary(mod)   # φ = dispersión estimada\nexp(cbind(IRR = coef(mod), confint.default(mod)))';
-    var terml = rv(modK ? fxNoInt.filter(function (q, i) { return i >= 0; }) : fx);
-    if (s.model === 'ord') code += '\n\n# Contraste conjunto por variable (Wald)\nlibrary(car)\nAnova(mod, type = "II", test.statistic = "Wald")';
-    else if (design) code += '\n\n# Contraste conjunto por variable: F de Wald con los gl del diseño\nfor (t in ' + terml + ') print(regTermTest(mod, as.formula(paste("~", t))))';
+    var terml = rv(modK ? jtList : fx), jtNote = modK ? '; con interacción, el de «' + F.label + '» y el de «' + M.label + '» incluyen el término de interacción (principal + interacción), como el panel' : '';
+    if (s.model === 'ord') code += '\n\n# Contraste conjunto por variable (Wald)\nlibrary(car)\nAnova(mod, type = "II", test.statistic = "Wald")' + (modK ? '   # tipo II: con interacción, el efecto principal se contrasta sin el término de interacción (hipótesis distinta del bloque «principal + interacción» del panel)' : '');
+    else if (design) code += '\n\n# Contraste conjunto por variable: F de Wald con los gl del diseño' + jtNote + '\nfor (t in ' + terml + ') print(regTermTest(mod, as.formula(paste("~", t))))';
+    else if (modK) code += '\n\n# Contraste conjunto por variable (Wald' + (s.model === 'lm' ? ', F con los gl residuales' : ', χ²') + ')' + jtNote + '\nlibrary(survey)   # regTermTest() admite también lm y glm\nfor (t in ' + terml + ') print(regTermTest(mod, as.formula(paste("~", t))' + (s.model === 'logit' ? ', df = Inf' : '') + '))';
     else code += '\n\n# Contraste conjunto por variable (tipo II)\nlibrary(car)\nAnova(mod, type = "II", test.statistic = "' + (s.model === 'logit' ? 'Wald' : 'F') + '")';
     var callFor = function (name, rhs) {
       var fm = yv + ' ~ ' + rhs;
