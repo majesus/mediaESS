@@ -22,6 +22,10 @@ donde *g* es la inversa del enlace y *w* el peso `anweight`. Es el estimador de 
 
 **Interacción.** Con moderador, los márgenes y las diferencias se calculan dentro de cada grupo del moderador (cada categoría, o −1 DE, media y +1 DE si es numérico).
 
+**Diferencia entre grupos (11-dic-2026).** Con moderador se añade la diferencia de diferencias: el Δ de cada grupo menos el Δ del grupo de referencia, en la escala de la respuesta (puntos porcentuales en la logística), con la covarianza conjunta de los márgenes y Holm como familia propia (`f2` en el JSON, `diferenciaEntreGrupos`). En la regresión lineal tiene el mismo t que el término de interacción. En logit y Poisson no equivale al contraste de interacción del modelo, que está en escala de log-odds o log-tasa, y la consola lo dice.
+
+**Coeficientes con interacción.** El focal y el moderador numéricos se centran en la media ponderada de la base de estimación (la de los escenarios «Media»), también cuando no se tipifica. La tabla, la ficha y el JSON (`interaction`) indican que sus coeficientes son efectos condicionales: el de cada variable en la media, o en la categoría de referencia, de la otra. Prueba: `tests/r-crosscheck8.js`.
+
 ## Incertidumbre
 
 - **EE principal (como `svypredmeans`)**: V = D V_β D′ + V_comp, donde D_k = Σ w_i g′(η_ik) x_ik / Σ w_i (método delta sobre la matriz de covarianzas de diseño de β) y V_comp es la varianza de diseño de la media ponderada de las predicciones (linealización de último conglomerado, `survey.lonely.psu = "fail"`). Incluye la covarianza entre márgenes, de modo que las diferencias usan c′Vc.

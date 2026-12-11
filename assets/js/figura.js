@@ -161,7 +161,7 @@
   $('dlrecipe').addEventListener('click', function () {
     if (!cur) return;
     var mi = cur.o.missing || null;
-    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, commonResult: cur.o.resultadoComun || null, reliability: cur.o.reliab || null, predictiveMargins: cur.o.margenes || null, universe: universeNotes(), missingByReason: mi ? { scope: mi.scope, variables: mi.data } : null, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
+    var payload = { analysis: cur.o.recipe, results: cur.results, methodology: cur.ficha, commonResult: cur.o.resultadoComun || null, reliability: cur.o.reliab || null, predictiveMargins: cur.o.margenes || null, interaction: cur.o.interaccion || null, universe: universeNotes(), missingByReason: mi ? { scope: mi.scope, variables: mi.data } : null, codeR: cur.o.code, exploration: { uniqueConfigurations: searches.size, history: Array.from(searches.values()), note:'Análisis exploratorio interactivo; la búsqueda múltiple no queda corregida automáticamente.' } };
     download(new Blob([JSON.stringify(payload,null,2)], {type:'application/json'}), slug() + '-ficha.json');
   });
   function say(t) { var h = $('fxhint'); h.textContent = t; setTimeout(function () { h.textContent = 'Imagen editorial con gráfico, ámbito y fuente. Consulte la ficha técnica completa antes de publicar.'; }, 3500); }
