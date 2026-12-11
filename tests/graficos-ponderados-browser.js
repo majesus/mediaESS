@@ -34,7 +34,7 @@ const num=t=>Number(String(t).replace(/\s|%/g,'').replace('−','-').replace(','
     assert(shown.some(t=>t.includes(pct)),'el gráfico debe rotular '+pct+' %: '+shown.join(' '));assert(!/Distribución B\(n/.test(r.svg));
     // 4. Guía de interpretación: pestañas reales, Holm como criterio y glosario.
     await page.click('#showMethod');const g=await page.evaluate(()=>document.getElementById('bmodal').innerText);
-    assert.match(g,/pestañas 02 a 07/);assert.match(g,/p de Holm es inferior a 0,05/);assert.match(g,/Glosario para la redacción/i);assert.match(g,/Puntos porcentuales/);
+    assert.match(g,/contrastes 01 a 07/);assert.match(g,/No estimable/);assert.match(g,/ess11e04_2/);assert.match(g,/p de Holm es inferior a 0,05/);assert.match(g,/Glosario para la redacción/i);assert.match(g,/Puntos porcentuales/);
     const tabs=await page.evaluate(()=>[...document.querySelectorAll('#mtabs button')].map(x=>x.innerText.replace(/\s+/g,' ').trim()));
     assert(tabs.some(t=>/^06 correlación$/i.test(t)),'la pestaña de correlación es la 06: '+tabs.join(' | '));
     const s2=await page.evaluate(()=>document.querySelector('#survey2').innerText);assert.match(s2,/pestañas 02, 05 y 06/);
