@@ -488,7 +488,13 @@
     o = o || {};
     return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '"' + (o.a ? ' text-anchor="' + o.a + '"' : '') + ' font-size="' + (o.s || 11) + '" font-weight="' + (o.w || 600) + '" fill="' + (o.c || DARK) + '"' + (o.op ? ' fill-opacity="' + o.op + '"' : '') + ' font-family="Inter, Arial, sans-serif">' + esc(s) + '</text>';
   }
-  function ticks(lo, hi, n) { var span = hi - lo || 1, stp = Math.pow(10, Math.floor(Math.log10(span / n))), e = span / n / stp; stp *= e >= 5 ? 5 : e >= 2 ? 2 : 1; var out = []; for (var v = Math.ceil(lo / stp) * stp; v <= hi + 1e-9; v += stp) out.push(+v.toFixed(8)); return out; }
+  function ticks(lo, hi, n) { var span = hi - lo || 1, stp = Math.pow(10, Math.floor(Math.log10(span / n))), e = span / n / stp; stp *= e >= 5 ? 5 : e >= 2 ? 2 : 1; var out = []; if (!(stp > 0) || !isFinite(stp)) return out;
+    var start = Math.ceil(lo / stp);
+    for (var j=0; j<4*n+4; j++) {
+      var v=(start+j)*stp;
+      if (v>hi+stp*1e-8) break;
+      out.push(stp<1e-7 ? +v.toPrecision(12) : +v.toFixed(8));
+    } return out; }
   function tf(v, span) { return f(v, span >= 20 ? 0 : span >= 2 ? 1 : 2); }
 
   function chartMeans(labels, groups, gm, note) {
@@ -620,6 +626,7 @@
 
   // ------------------------------------------------------------------ textos de lectura
   function relevance(p, eff, what, dz) {
+    if (!Number.isFinite(p)) return 'No se puede evaluar la evidencia estadística con estos datos.';
     if (p >= .05) return 'No hay evidencia suficiente para actuar sobre ' + what + '. Antes de concluir que «no hay diferencia», recuerde que una muestra pequeña puede no detectarla: no significativo no equivale a igual.';
     if (eff === 'despreciable' || eff === 'pequeño') return 'La diferencia es estadísticamente detectable pero ' + (eff === 'despreciable' ? 'mínima' : 'pequeña') + ': valore si compensa el coste de actuar sobre ' + what + ' antes de tomar una decisión.';
     if (dz) return 'La diferencia es detectable con el diseño muestral del ESS y con un efecto ' + eff + '. Evalúe su relevancia práctica y recuerde que describe una asociación, no una causa.';
@@ -992,13 +999,14 @@
         svg: sampleFactorProfile(y, A, B, grid), h: curH };
     }
     var pAlone = mB.rows[0].p, FA = mB.rows[0].F;
-    o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» no aporta tras «' + ca.k + '»');
+    o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» sin evidencia suficiente tras «' + ca.k + '»');
     o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + (pAlone < .001 ? '< 0,001' : '= ' + f(pAlone, 4)) + '. Tras controlar «' + ca.k + '»: F = ' + f(rowB.F, 2) + ', p ' + (rowB.p < .001 ? '< 0,001' : '= ' + f(rowB.p, 3)) + (rowI ? '. Interacción: p ' + (rowI.p < .001 ? '< 0,001' : '= ' + f(rowI.p, 3)) + '.' : '.')],
       ['Tamaño', 'η² parcial de «' + cb.k + '» = ' + f(rowB.eta2p, 3) + ' (' + S.magnitude(rowB.eta2p, [.01, .06, .14]) + '); de «' + ca.k + '» = ' + f(m.rows[0].eta2p, 3) + '.'],
       ['Relevancia', rowI&&rowI.p<.05?'La interacción aporta evidencia de que la asociación varía entre niveles; examine efectos simples con ajuste de multiplicidad.':(rowB.p<.05?'El contraste secuencial detecta asociación de «'+cb.k+'» tras incluir «'+ca.k+'», no en cada nivel por separado.':'No se detecta asociación en el contraste secuencial tras incluir «'+ca.k+'»; no demuestra ausencia de relación.')+' El cambio de significación no prueba confusión ni causalidad; depende del orden de entrada.']];
     var rowsH = m.rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="r">' + r.df + '</td><td class="r">' + f(r.F, 2) + '</td><td class="r ' + (r.p < .05 ? 's' : '') + '">' + fp(r.p) + '</td></tr>'; }).join('') + '<tr><td>Residuos</td><td class="r">' + m.res.df + '</td><td class="r">—</td><td class="r">—</td></tr>';
     o.post = '<table class="res"><thead><tr><th>Término</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsH + '</tbody></table><p class="hint" style="margin-top:6px">anova(Y ~ A) → anova(Y ~ A + B): Pr(&gt;F) = ' + fp(cmp.p) + ' (¿merece la pena añadir «' + esc(cb.k) + '»?).</p>';
-    var code = head() + rFactor(fa) + '\n' + rFactor(fb) + '\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fb) + ', data = datos))                      # B sola\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + (s.inter ? ' + ' + fname(fa) + ':' + fname(fb) : '') + ', data = datos))\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ', data = datos),\n      aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', data = datos))';
+    var code = head() + rFactor(fa) + '\n' + rFactor(fb) +
+      '\ndatos <- droplevels(datos[complete.cases(datos[, c(' + [rn(cy.k),fname(fa),fname(fb)].map(function(k){return rs(k.replace(/^`|`$/g,''));}).join(', ') + '), drop=FALSE]), , drop=FALSE])\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fb) + ', data = datos))                      # B sola\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + (s.inter ? ' + ' + fname(fa) + ':' + fname(fb) : '') + ', data = datos))\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ', data = datos),\n      aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', data = datos))';
     var D = dsg('anova2', { y: cy.v, a: lab(fa), b: lab(fb), la: A.levels, lb: B.levels, inter: !!s.inter });
     if (D && D.ok) {
       var r = D.r, rB = r.bGivenA, eB = S.magnitude(r.eta2B, [.01, .06, .14]), eA = S.magnitude(r.eta2A, [.01, .06, .14]), pf = function (p) { return p < .001 ? '< 0,001' : '= ' + f(p, 3); };
@@ -1009,7 +1017,7 @@
       o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rB.q + '; ' + f(rB.df, 0) + ')', f(rB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rB.p)], ['R² ponderado', f(r.r2, 3)]];
       var cellOf = function (x, z) { return r.cells.filter(function (q) { return q.a === x && q.b === z; })[0] || { n: 0 }; };
       o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: A.levels.map(function (x) { return cellOf(x, l); }) }; }), { note: 'Media ponderada por cruce de grupos · barras: IC 95 % de diseño · líneas no paralelas sugieren interacción' });
-      o.verdict = vd(rB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» no aporta tras «' + ca.k + '»');
+      o.pLabel = 'p de ' + cb.l + ' tras ' + ca.l + ' (modelo aditivo)'; o.verdict = vd(rB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» sin evidencia suficiente tras «' + ca.k + '»');
       o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(r.bAlone.F, 2) + ', p ' + pf(r.bAlone.p) + '. Tras controlar «' + ca.k + '»: F(' + rB.q + '; ' + f(rB.df, 0) + ') = ' + f(rB.F, 2) + ', p ' + pf(rB.p) + (r.inter ? '. Interacción: F(' + r.inter.q + '; ' + f(r.inter.df, 0) + ') = ' + f(r.inter.F, 2) + ', p ' + pf(r.inter.p) + '.' : '.')],
         ['Tamaño', 'η² parcial ponderado de «' + cb.k + '» = ' + f(r.eta2B, 3) + ' (' + eB + '); de «' + ca.k + '» = ' + f(r.eta2A, 3) + ' (' + eA + ').'],
         ['Relevancia', r.inter && r.inter.p < .05 ? 'La interacción aporta evidencia de que la asociación varía entre niveles; examine efectos simples con ajuste de multiplicidad.' : (rB.p < .05 ? 'Con el diseño del ESS se detecta asociación de «' + cb.k + '» tras incluir «' + ca.k + '», no necesariamente en cada nivel por separado.' : 'Con el diseño del ESS no se detecta asociación tras incluir «' + ca.k + '»; no demuestra ausencia de relación.') + ' El cambio de significación no prueba confusión ni causalidad.']];
@@ -1419,7 +1427,9 @@
     var cx = st.ds.byK[b.x], cy = st.ds.byK[b.y], zc = Z.col, idx = dupes([cx.v, cy.v, zc.v]);
     var xs = idx.map(function (i) { return cx.v[i]; }), ys = idx.map(function (i) { return cy.v[i]; }), zv = idx.map(function (i) { return zc.v[i]; });
     if (xs.length < 6) return err('Se necesitan al menos 6 casos completos.');
-    var pc = S.partialCor(xs, ys, zv), biv = S.corTest(xs, ys), mm = null, ri = null;
+    var partial = S.partialCor(xs,ys,zv);
+    if (![partial.rxz,partial.ryz].every(v=>Number.isFinite(v)&&1-v*v>1e-12)) return err('La variable de control es constante o redundante. Elija otra variable.');
+    var pc = partial, biv = S.corTest(xs, ys), mm = null, ri = null;
     if (s.zi) { mm = S.lmSequential(ys, [{ name: 'x', cols: [xs] }, { name: 'z', cols: [zv] }, { name: 'xz', cols: [xs.map(function (v, i) { return v * zv[i]; })] }]); ri = mm.rows[2]; }
     var cl = classify({ pB: biv.p, pA: pc.p, pI: ri ? ri.p : NaN, eB: Math.abs(biv.r), eA: Math.abs(pc.r), xl: cx.l, zl: zc.l });
     var rows = [{ c: ['r de «' + esc(cx.k) + '» e «' + esc(cy.k) + '»', f(biv.r, 3), fp(biv.p)], sig: { 2: biv.p < .05 } },
@@ -1649,6 +1659,12 @@
       $('svg').style.display = 'none'; $('cap').textContent = 'Sin gráfico para esta configuración';
       $('chartEmpty').innerHTML = '<span class="overline">No se puede dibujar el gráfico</span><b>' + esc(emptyTitle(o.error)) + '</b><p>' + esc(o.error) + '</p>'; $('chartEmpty').hidden = false; return;
     }
+    if (o.editorialClassic && ['anova','cor'].includes(o.editorialClassic.kind) &&
+        !Number.isFinite(o.editorialClassic.kind==='cor'?o.editorialClassic.r:o.editorialClassic.eta2)) {
+      var reason='No se puede calcular la magnitud. Revise si alguna variable es constante en los '+o.n+' casos válidos.';
+      o.noInference=true; o.noP=true; o.read=reason; o.verdict=reason;
+      o.three=[['Tamaño',reason]]; o.leadKey='Tamaño'; o.post='';
+    }
     // Conservar el contraste de origen antes de restringir la inferencia poblacional.
     // Un p clásico no es un p ajustado por diseño; solo sirve como evidencia condicional.
     o.editorialInference={p:!o.noP&&Number.isFinite(o.p)?o.p:null,n:o.n,controlled:false,design:!!o.dsg||!!(st.mode==='reg'&&o.editorial&&o.editorial.design)};
@@ -1806,7 +1822,7 @@
       h += '<table class="zex"><thead><tr><th>Categoría</th><th>O</th><th>E</th><th>z tipificado</th></tr></thead><tbody>' + d.lv.map(function (l, i) { return '<tr><td>' + esc(l) + '</td><td>' + d.O[i] + '</td><td>' + f(d.E[i], 1) + '</td><td>' + f(d.z[i], 2) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     h += '<div class="zcols"><div><h4>Cómo se lee</h4><p>Bajo independencia, z sigue aproximadamente una <strong>distribución normal estándar</strong>. Por eso |z| &gt; 1,96 señala una celda que se desvía más de lo que permite el azar al 5 %.</p><p><strong>▲</strong> (z positivo): hay más casos de los esperados. <strong>▼</strong> (z negativo): hay menos. El signo indica la dirección; el valor, la intensidad.</p><p>Se «tipifica» (corrige) dividiendo por la varianza que realmente tiene el residuo, que es menor que E porque los totales de fila y columna están fijados; el residuo simple (O − E)/√E <em>subestima</em> la desviación y no sigue una N(0, 1).</p></div>';
-    h += '<div><h4>Qué no dice</h4><p><strong>Comparaciones múltiples.</strong> Con ' + k + ' celdas se espera que alrededor del 5 % supere 1,96 por azar. Un umbral conservador (Holm) es |z| &gt; ' + f(thr, 2) + '.</p><p><strong>Tamaño.</strong> Un z grande puede deberse a una muestra grande; la magnitud de la asociación la da la V de Cramér, no z.</p><p><strong>Validez.</strong> Exige frecuencias esperadas razonables (E ≥ 5 aprox.).</p><p><strong>No es un error estándar.</strong> El error estándar mide la precisión de un estimador (la variabilidad de una media o una proporción entre muestras); el residuo tipificado mide la discrepancia de una celda respecto del modelo de independencia.</p></div></div>';
+    h += '<div><h4>Qué no dice</h4><p><strong>Comparaciones múltiples.</strong> Con ' + k + ' celdas se espera que alrededor del 5 % supere 1,96 por azar. Un umbral común (Bonferroni) es |z| &gt; ' + f(thr, 2) + '.</p><p><strong>Tamaño.</strong> Un z grande puede deberse a una muestra grande; la magnitud de la asociación la da la V de Cramér, no z.</p><p><strong>Validez.</strong> Exige frecuencias esperadas razonables (E ≥ 5 aprox.).</p><p><strong>No es un error estándar.</strong> El error estándar mide la precisión de un estimador (la variabilidad de una media o una proporción entre muestras); el residuo tipificado mide la discrepancia de una celda respecto del modelo de independencia.</p></div></div>';
     h += '<p class="eb-note">En R: <code>chisq.test(tabla)$stdres</code> (residuos tipificados) frente a <code>$residuals</code> (residuos de Pearson, sin corregir). Esc o clic fuera para cerrar.</p>';
     return h;
   }

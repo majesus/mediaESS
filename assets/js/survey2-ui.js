@@ -68,9 +68,9 @@
       for(let j=1;j<=3;j++)h+=sel('sv2-c'+j,'Característica '+j,choices,read('sv2-c'+j,''));
       h+='<p class="hint">Selecciona de una a tres características antes de explorar. El análisis es asociativo, no causal.</p>';
     }
-    if(m==='claim')h+=sel('sv2-dir','Afirmación', [['gt','Media mayor que umbral + margen'],['lt','Media menor que umbral − margen'],['equiv','Equivalencia con margen (TOST)']],dir)+inp('sv2-threshold','Umbral',Number(t)||0)+inp('sv2-margin','Margen sustantivo',Number(margin)||0);
+    if(m==='claim')h+=sel('sv2-dir','Afirmación', [['gt','Media mayor que umbral + margen'],['lt','Media menor que umbral − margen'],['equiv','Equivalencia con margen (TOST)']],dir)+inp('sv2-threshold','Umbral',esc(t))+inp('sv2-margin','Margen sustantivo',esc(margin));
     if(m==='distribution'){const choices=[['','Seleccione un corte']].concat([...new Set((st.full.byK[y]?.v||[]).filter(Number.isFinite))].sort((a,b)=>a-b).map(v=>[v,v]));h+=sel('sv2-low','Extremo inferior (≤)',choices,read('sv2-low',''))+sel('sv2-high','Extremo superior (≥)',choices,read('sv2-high',''))+'<p class="hint">Fija los cortes según el significado de la pregunta antes de explorar. No se calcula un índice de polarización.</p>';}
-    if(m==='equivGap'){const cat=st.ds.byK[y]?.type==='cat';if(cat){const lv=[...new Set(st.ds.byK[y].v.filter(v=>v!=null))].sort().map(v=>[v,v]);h+=sel('sv2-event','Respuesta que se compara',lv,read('sv2-event',''));}h+=inp('sv2-eqmargin','Margen ±Δ ('+(cat?'puntos porcentuales':'unidades de Y')+')',Number(read('sv2-eqmargin','0'))||0)+'<p class="hint">Justifica y fija el margen antes de explorar. No demostrar diferencia no demuestra equivalencia.</p>';}
+    if(m==='equivGap'){const cat=st.ds.byK[y]?.type==='cat';if(cat){const lv=[...new Set(st.ds.byK[y].v.filter(v=>v!=null))].sort().map(v=>[v,v]);h+=sel('sv2-event','Respuesta que se compara',lv,read('sv2-event',''));}h+=inp('sv2-eqmargin','Margen ±Δ ('+(cat?'puntos porcentuales':'unidades de Y')+')',esc(read('sv2-eqmargin','0')))+'<p class="hint">Justifica y fija el margen antes de explorar. No demostrar diferencia no demuestra equivalencia.</p>';}
     if(m==='trend')h+='<label><input id="sv2-comparable" type="checkbox"> He verificado comparabilidad de pregunta, escala, universo, fechas y modo con los codebooks.</label>';
     ctl.innerHTML='<div class="panelhead"><span class="overline">Configuración</span></div>'+h+'<div class="row"><button type="button" class="btn red" id="sv2-run">Calcular</button><button type="button" class="btn" id="sv2-export" disabled>Ficha JSON</button></div>';
   }
@@ -144,6 +144,13 @@
     last=null;out.textContent='';$('sv2-export').disabled=true;
     try{
       let method=val('sv2-method'),x=val('sv2-x',''),y=val('sv2-y'),a=val('sv2-a',''),b=val('sv2-b',''),z=val('sv2-z','');
+      if(!y||!st.ds.byK[y])throw Error('Declare una variable de resultado apta en Tipos de variables importadas.');
+      for(const field of ctl.querySelectorAll('input[type=number]')){
+        if(!field.value.trim()||!Number.isFinite(field.valueAsNumber)){
+          field.focus();
+          throw Error(field.validity.badInput?'Introduzca un número válido.':field.id==='sv2-threshold'?'Indique con qué valor quiere comparar la media.':'Indique el margen explícitamente.');
+        }
+      }
       const col=k=>st.ds.byK[k]?.v,d=method==='trend'?{n:st.ds.n}:M.design(col('anweight'),col('stratum'),col('psu'),col('cntry'));
       let r,h='';
       if(method==='countries'){
@@ -189,7 +196,7 @@
       }
       {const rs=[...(r.rows||[]),...(r.pairs||[]),...(r.components||[])],thin=rs.filter(e=>e.thin).length,noInf=rs.filter(e=>e.noInference).length;
         if(rs.some(e=>e.pHolm!==undefined))h+='<p class="hint"><b>Comparaciones múltiples</b>: el p ajustado es el de Holm (control del error global por familia; uniformemente menos conservador que Bonferroni). Los intervalos simultáneos son de Bonferroni, de modo que un intervalo puede incluir el cero cuando el p de Holm es inferior a 0,05.</p>';
-        if(thin)h+='<p class="hint"><b>⚠ Base escasa</b> en '+thin+' fila(s): menos de '+M.MIN_N+' casos válidos o menos de '+M.MIN_PSU+' PSU con datos en el dominio. Los grados de libertad son los del diseño completo; trate esas estimaciones como inestables.</p>';
+        if(thin)h+='<p class="hint"><b>⚠ Base escasa</b> en '+thin+' fila(s): menos de '+M.MIN_N+' casos válidos o menos de '+M.MIN_PSU+' PSU con datos en el dominio o sin grados de libertad de soporte. Los grados de libertad son los del diseño completo; trate esas estimaciones como inestables.</p>';
         if(noInf)h+='<p class="hint"><b>Sin inferencia</b> en '+noInf+' fila(s): el error típico no es estimable (por ejemplo, variable constante en el dominio). La media se muestra, sin intervalo ni p, y el resto de filas se calcula con normalidad.</p>';}
       {const un=[y,x,z].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(c=>c&&c.universe).map(c=>'«'+c.l+'»: '+c.universe+'.');
         if(un.length)h+='<p class="hint"><b>Universo de la variable</b>. '+esc(un.join(' '))+' Las cifras describen a esas personas y no a todas las residentes.</p>';
@@ -242,6 +249,7 @@
       const context={fiabilidad:estado.fiabilidad,x:label(x),y:label(y),a,b,z:label(z),ess:!!st.meta.ess,countries:cs,name:A.CNAME,scope:(st.meta.ess?'Personas de 15 o más años residentes en hogares privados de '+cs+'; ESS11 (2023–24)':'Archivo importado; países '+cs+(method==='trend'?'; rondas '+r.rounds.join(', '):'')+'; universo por verificar'),source:st.meta.ess?'Fuente: European Social Survey ERIC (2026), ESS11 integrated file, edición 4.2 (trabajo de campo 2023–24), Sikt. DOI: 10.21338/ess11e04_2. Elaboración: mediaESS.':'Fuente: archivo importado '+st.meta.name+'; procedencia por verificar.'};
       context.sensitivity=sensitivity;const editorial=window.MediaESSContarlo.advanced(method,r,context);
       out.innerHTML=summaryCard(method,r,context,editorial);
+      if(sensitivity.unavailable)out.insertAdjacentHTML('afterbegin','<p class="err">En algunos resultados hay muy pocos grupos independientes para confirmar diferencias. Sus intervalos son de referencia. Consulte los grados de libertad de soporte.</p>');
       out.append(window.MediaESSAdvancedCharts.render(method,r,context,editorial,last));
       out.append(detailSections(h+'<h3>Base y alcance</h3><p><b>Base válida:</b> '+f(r.n,0)+' de '+f(d.n,0)+(commonResult.diseno?' · gl de diseño '+d.df:'')+' · '+esc(A.ctyLabel())+'.</p><p class="hint">Encuesta con pesos fijos. Ronda y tabla seleccionadas; revise las bases, comparabilidad y multiplicidad antes de citar.</p><details><summary>Referencia R (reproducibilidad)</summary><pre class="code">'+esc(code)+'</pre></details>'));
       out.querySelector('.contarlo-btn').addEventListener('click',()=>window.MediaESSContarlo.open(A,editorial));
@@ -249,22 +257,30 @@
     }catch(e){last=null;$('sv2-export').disabled=true;out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
   }
   // Ejecuta el ejemplo del método elegido: fija sus países y variables, calcula y añade la lectura guiada.
+  let prior=null;
   function runExample(){
     const method=val('sv2-method'),ex=examples[method];if(!st.meta.ess||!ex||!A.hasDesign())return false;
+    if(!prior)prior={countries:st.ctys.slice(),preset:Object.fromEntries([...ctl.querySelectorAll('select,input[type=number]')].filter(el=>el.id).map(el=>[el.id.slice(4),el.value]))};
     A.setCountries(ex.countries||['ES']);draw({...ex,method});calculate();
+    if(prior)ctl.insertAdjacentHTML('afterbegin','<button class="btn" id="sv2-return">Volver a mi análisis</button>');
     if(last)out.querySelector('.sv2-headline').insertAdjacentHTML('afterend','<div class="panel d sv2-reading"><div class="overline">Cómo interpretar este ejemplo</div><p>'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
     return true;
   }
-  ctl.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
-    last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();if(e.target.id==='sv2-method')runExample();});
+  ctl.addEventListener('input',e=>{
+    if(e.target.type==='number'){ last=null;out.textContent='';$('sv2-export').disabled=true; }
+  });
+  ctl.addEventListener('change',e=>{
+    if(e.target.type==='number')return;if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
+    last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();});
   ctl.addEventListener('click',e=>{
+    if(e.target.id==='sv2-return'&&prior){const back=prior;prior=null;A.setCountries(back.countries);draw(back.preset);calculate();return;}
     if(e.target.id==='sv2-example')runExample();
     if(e.target.id==='sv2-run')calculate();
     if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   });
   function update(){let s=JSON.stringify([st.meta&&st.meta.id,st.ctys,st.full&&st.full.n]);if(s!==signature){signature=s;last=null;out.textContent='';draw();}}
-  // Al abrir la sección (y tras cambiar de método) se muestra ya el resultado del ejemplo, sin pulsar «Calcular».
+  // Mantener la población elegida al abrir la sección.
   let autoFor=null;
-  new MutationObserver(()=>{const sec=$('survey2'),key=st.meta&&st.meta.id;if(sec&&!sec.hidden&&autoFor!==key&&!out.innerHTML){autoFor=key;runExample();}}).observe($('survey2'),{attributes:true,attributeFilter:['hidden']});
-  A.EXT.after.push(update);A.EXT.onData.push(()=>{signature='';update();});A.EXT.reset.push(update);update();
+  new MutationObserver(()=>{const sec=$('survey2'),key=st.meta&&st.meta.id;if(sec&&!sec.hidden&&autoFor!==key&&!out.innerHTML){autoFor=key;if(st.meta.ess && st.ctys.length===1)draw({method:'claim',threshold:'5',margin:'0'});if(st.meta.ess)calculate();}}).observe($('survey2'),{attributes:true,attributeFilter:['hidden']});
+  A.EXT.after.push(update);A.EXT.onData.push(()=>{prior=null;signature='';update();});A.EXT.reset.push(update);update();
 })();

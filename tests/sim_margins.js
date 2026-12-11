@@ -39,5 +39,6 @@ for(const omitInteraction of [false,true]) for(const family of ['gaussian','bino
   }
   const result={family,omitInteraction,H,P,N,df,nrep,failed,truth,methods:counts.map((c,k)=>({method:k?'joint':'svypredmeans',n:valid[k],coverage:c.map(x=>x/valid[k]),mcse:c.map(x=>Math.sqrt((x/valid[k])*(1-x/valid[k])/valid[k]))}))};
   assert(valid.every(n=>n>.95*nrep),'demasiadas réplicas no estimables');
+  for(const method of result.methods)assert(method.coverage.every(x=>x>.91&&x<.99),'Cobertura de márgenes fuera de la banda de regresión');
   console.log(JSON.stringify(result));
 }

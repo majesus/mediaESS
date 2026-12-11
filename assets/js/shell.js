@@ -23,8 +23,12 @@
     $('variable-types').hidden = special === 'schwartz' || st.meta.id !== 'up';
     $('survey2').hidden = special !== 'survey2'; $('schwartz').hidden = special !== 'schwartz';
   }
+  const views=new Map();
+  EXT.onData.push(()=>views.clear());
+  function viewKey(){return st.mode==='manual'?st.tab:st.mode;}
   nav.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return; var t = TABS[+b.getAttribute('data-i')];
+    if(!special) views.set(viewKey(), {sel:JSON.parse(JSON.stringify(st.sel)),scope:JSON.stringify(st.ctys)});
     if (t.special) { special = t.special; sync(); return; }
     special = null;
     if (window.__essCards) window.__essCards.reset();
@@ -33,7 +37,11 @@
       if (st.mode !== 'manual') document.querySelector('#modeseg [data-m=manual]').click();
       if (st.tab !== t.t) { var tb = document.querySelector('#tabs [data-t=' + t.t + ']'); if (tb) tb.click(); }
     }
-    sync(); if (window.__essCards) window.__essCards.enter();
+    sync();
+    const saved=views.get(viewKey());
+    if(saved && saved.scope===JSON.stringify(st.ctys)){st.sel=saved.sel;A.renderAll();}
+    else if (window.__essCards) window.__essCards.enter();
+    if(matchMedia('(max-width: 700px)').matches) document.querySelector('.toolbar').scrollIntoView();
   });
   EXT.after.push(sync); EXT.reset.push(sync); sync();
 
@@ -43,7 +51,7 @@
   $('showMethod').addEventListener('click', function () {
     A.openModal('Laboratorio ESS · guía de lectura', 'Cómo interpretar los resultados',
       '<p class="eb-sum"><b>Cómo leer un resultado.</b> Cada análisis responde a tres preguntas, en este orden: <b>¿cuánto?</b> (la cifra y su magnitud), <b>¿con qué seguridad?</b> (intervalo de confianza y valor p) y <b>¿importa?</b> (tamaño del efecto y contexto). Una diferencia puede ser estadísticamente detectable y, sin embargo, demasiado pequeña para ser noticia.</p>' +
-      '<p class="eb-sum"><b>Ponderación y diseño muestral.</b> Con los datos del ESS, los contrastes 01 a 07 y la comparación de países (08) ponderan con <code>anweight</code> y calculan los errores típicos por linealización de Taylor con estratos y conglomerados (<code>stratum</code>, <code>psu</code>): es la inferencia que se publica y se refiere a la población de 15 o más años en hogares privados de los países seleccionados. El contraste clásico sin ponderar se conserva solo como referencia docente. No todo pondera igual: el control por una tercera variable en tablas χ² (CMH) y sus gráficos, la clusterización de personas (09) y la regresión ordinal de la pestaña 10 no ponderan; la regresión lineal, logística y cuasi-Poisson (10) usa el diseño solo con la casilla «Con diseño muestral»; la regresión ordinal con diseño está en Inferencia avanzada (11), cuya estabilidad de segmentos es exploratoria; Schwartz (12) puede ofrecer solo descriptivos ponderados si el diseño no es estimable. Con archivos importados sin columnas de diseño, el análisis describe la muestra, lo que no acredita un muestreo aleatorio simple.</p>' +
+      '<p class="eb-sum"><b>Ponderación y diseño muestral.</b> Con los datos del ESS, los contrastes 01 a 06 y la comparación de países (07) ponderan con <code>anweight</code> y calculan los errores típicos por linealización de Taylor con estratos y conglomerados (<code>stratum</code>, <code>psu</code>): es la inferencia que se publica y se refiere a la población de 15 o más años en hogares privados de los países seleccionados. El contraste clásico sin ponderar se conserva solo como referencia docente. No todo pondera igual: el control por una tercera variable en tablas χ² (CMH) y sus gráficos, la clusterización de personas (08) y la regresión ordinal de la pestaña 09 no ponderan; la regresión lineal, logística y cuasi-Poisson (09) usa el diseño solo con la casilla «Con diseño muestral»; la regresión ordinal con diseño está en Inferencia avanzada (10), cuya estabilidad de segmentos es exploratoria; Schwartz (11) puede ofrecer solo descriptivos ponderados si el diseño no es estimable. Con archivos importados sin columnas de diseño, el análisis describe la muestra, lo que no acredita un muestreo aleatorio simple.</p>' +
       '<p class="eb-sum"><b>Comparaciones múltiples.</b> Cuando se comparan muchos pares (países, grupos de edad), la probabilidad de que alguno resulte «significativo» sin diferencia real aumenta con el número de pares. Por eso los valores p de las familias de pares se ajustan por Holm, y un par se declara <b>concluyente</b> si su p de Holm es inferior a 0,05; los intervalos simultáneos, cuando se muestran, usan Bonferroni y describen la magnitud. Ambos protegen la familia declarada por procedimientos distintos, de modo que un intervalo de Bonferroni puede incluir el cero en un par que Holm declara concluyente: la decisión la da el p de Holm. Los tonos de rojo de las matrices señalan los pares concluyentes tras el ajuste.</p>' +
       '<p class="eb-sum"><b>Asociación no es causalidad.</b> Son actitudes declaradas en 2023-24 por personas de 15 o más años residentes en hogares privados; las cifras no se extienden a otros grupos ni años. Una regresión «ajustada» compara personas parecidas en las variables incluidas, pero no elimina la influencia de las omitidas.</p>' +
       '<p class="eb-sum"><b>Clusterización y regresión.</b> Los agrupamientos dependen de las variables y del algoritmo; compruebe la silueta y la estabilidad, y no presente el tamaño de un grupo de personas como un porcentaje de la población. En regresión, un coeficiente describe una asociación condicionada, no un efecto causal.</p>' +

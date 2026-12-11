@@ -31,7 +31,7 @@
       if (g !== grp) { grp = g; if (g) h += '<div class="ms-grp">' + esc(g) + '</div>'; }
       var dis = o.disabled, why = dis && / — /.test(o.textContent) ? o.textContent.split(' — ').slice(1).join(' — ') : '';
       var txt = why ? o.textContent.split(' — ')[0] : o.textContent;
-      h += '<label' + (dis ? ' class="dis"' : '') + ' data-t="' + esc((o.textContent + ' ' + o.value).toLowerCase()) + '"><input type="radio" name="ssel" data-i="' + i + '"' + (i === cur ? ' checked' : '') + (dis ? ' disabled' : '') + '><span>' + esc(txt) + (why ? '<small class="why-dis">' + esc(why) + '</small>' : '') + '</span></label>';
+      h += '<label class="'+(dis?'dis ':'')+(i===cur?'selected':'')+'"' + ' data-t="' + esc((o.textContent + ' ' + o.value).toLowerCase()) + '"><input type="radio" name="ssel" data-i="' + i + '"' + (i === cur ? ' checked' : '') + (dis ? ' disabled' : '') + '><span>' + esc(txt) + (why ? '<small class="why-dis">' + esc(why) + '</small>' : '') + '</span></label>';
     });
     pop.innerHTML = h + '</div>';
     var c = pop.querySelector('input:checked'); if (c && c.scrollIntoView) { var l = pop.querySelector('.ms-list'); l.scrollTop = Math.max(0, c.parentNode.offsetTop - 60); }
