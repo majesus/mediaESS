@@ -21,7 +21,7 @@ const tests=out=>[...out.matchAll(/(?:F =\s+|Chisq =\s+)([\d.e+-]+)\s+on\s+(\d+)
   // 2) regresión con moderador, con y sin diseño: contraste conjunto «principal + interacción» de focal y moderador
   for(const C of [{design:true,model:'lm'},{design:true,model:'logit',y:'fuma',lv:'Sí'},{design:false,model:'lm'},{design:false,model:'logit',y:'fuma',lv:'Sí'}]){
     r=await run({mode:'reg',sel:Object.assign({y:'stflife',xs:['edad','sexo','ingresos'],focal:'edad',form:'lin',mod:'sexo'},C)});assert(!r.err,r.err);
-    out=rscript(r.code.slice(0,r.code.indexOf('# ---- Márgenes')>0?r.code.indexOf('# ---- Márgenes'):undefined));
+    out=rscript(r.code.slice(0,r.code.indexOf('# ---- Márgenes')>0?r.code.indexOf('# ---- Márgenes'):undefined).split('\n').filter(l=>!/library\((car|pROC)\)/.test(l)).join('\n'));   // VIF y AUC no forman parte de esta comprobación (car y pROC no están en la CI)
     const rt=tests(out),jt=r.joint.filter(j=>j.tag!=='int'&&j.tag!=='nl');
     assert(rt.length>=jt.length,JSON.stringify(C)+': faltan contrastes en R\n'+out);
     jt.forEach((j,q)=>{assert.equal(rt[q].q,j.q,JSON.stringify(C)+' gl del contraste '+q);close(j.kind==='F'||C.model==='lm'||C.design?j.stat:j.stat,rt[q].stat,2e-3,JSON.stringify(C)+' contraste conjunto '+q+' (tag '+j.tag+')');});
