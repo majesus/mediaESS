@@ -368,7 +368,7 @@
   }
 
   /** magnitud verbal del efecto según umbrales convencionales de Cohen */
-  function magnitude(v, cuts) { var a = Math.abs(v); return a < cuts[0] ? 'despreciable' : a < cuts[1] ? 'pequeño' : a < cuts[2] ? 'moderado' : 'grande'; }
+  function magnitude(v, cuts) { if (!Number.isFinite(v)) return "no estimable"; var a = Math.abs(v); return a < cuts[0] ? 'despreciable' : a < cuts[1] ? 'pequeño' : a < cuts[2] ? 'moderado' : 'grande'; }
 
   // ---------------------------------------------------------------- diseño muestral complejo (ESS)
   /* Estimador de Taylor de último conglomerado «with replacement», el de

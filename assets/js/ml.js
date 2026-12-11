@@ -327,7 +327,7 @@
     } else { V = Ainv.map(function (r) { return r.map(function (x) { return x * phi; }); }); df = (o.family === 'gaussian' || (o.family === 'poisson' && o.quasi)) ? dfRes : Infinity; }
     var useT = isFinite(df), tq = useT ? S.qt(.975, df) : 1.959963984540054;
     var coef = beta.map(function (b0, j2) {
-      var se = Math.sqrt(V[j2][j2]), t = b0 / se, pv = useT ? S.pT2(t, df) : 2 * (1 - S.pnorm(Math.abs(t)));
+      var se = Math.sqrt(V[j2][j2]), t = b0 / se, pv = useT ? S.pT2(t, df) : 2 * S.pnorm(-Math.abs(t));
       return { b: b0, se: se, t: t, p: pv, lo: b0 - tq * se, hi: b0 + tq * se };
     });
     var res = { Ainv: Ainv, coef: coef, n: n, p: p, df: df, dfRes: dfRes, deviance: dev, nullDeviance: nullDev, phi: phi, converged: conv, iter: it + 1, family: o.family || 'gaussian', design: design, dinfo: dinfo, fitted: mu, quasi: !!o.quasi, pearsonDisp: pearson / dfRes, V: V };

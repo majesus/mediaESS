@@ -529,7 +529,7 @@
       var X1 = Xm.map(function (r) { return [1].concat(r); });
       res = ML.glm(y, X1, { family: fam, quasi: s.model === 'pois', w: design ? idx.map(function (i) { return Wt[i]; }) : null, strata: design ? idx.map(function (i) { return Sh[i]; }) : null, psu: design ? idx.map(function (i) { return Ps[i]; }) : null, fullStrata: Sh, fullPsu: Ps });
       if (res.error) return A.err(res.error);
-      if (s.model === 'logit' && res.coef.some(function (c) { return !isFinite(c.se) || Math.abs(c.b) > 15; })) return A.err('El modelo logístico no converge de forma fiable (separación casi perfecta): quite predictores con muy pocos casos en alguna categoría.');
+      if (s.model === 'logit' && res.coef.some(function (c) { return !isFinite(c.se) || !res.converged; })) return A.err('El modelo logístico no converge de forma fiable. Revise la separación de clases y los predictores redundantes.');
       terms = res.coef.slice(1).map(function (c, q) { return { name: names[q], b: c.b, se: c.se, p: c.p, est: expo ? Math.exp(c.b) : c.b, lo: expo ? Math.exp(c.lo) : c.lo, hi: expo ? Math.exp(c.hi) : c.hi, vif: res.vif ? res.vif[q] : NaN }; });
     }
     if (!res.converged || res.coef.some(function (c) { return !isFinite(c.b) || !isFinite(c.se) || !(c.se > 0); })) return A.err('El modelo no converge o su incertidumbre no es estimable. Simplifique el modelo.');
@@ -801,7 +801,7 @@
     // lectura
     var okT = function (q) { var r = roles[q]; return !r || r.t === 'base' || (!modK && (r.t === 'mod' || (r.t === 'focal' && form === 'lin'))); }, top = terms.map(function (t, q) { t.q = q; return t; }).filter(function (t) { return t.info && okT(t.q); }).sort(function (u, v) { return Math.abs(v.b / v.se) - Math.abs(u.b / u.se); }).slice(0, 3);
     function sent(t) {
-      var unit = t.info && t.info.kind === 'num' ? (s.std ? 'cada +1 DE (' + f(t.info.sd, 1) + ' unid.) de «' + t.info.k + '»' : 'cada unidad más de «' + t.info.k + '»') : '«' + t.name + '» frente a la categoría de referencia';
+      var unit = t.info && t.info.kind === 'num' ? (s.std ? 'cada +1 DE (' + (t.info.sd < .1 ? t.info.sd.toPrecision(3).replace('.', ',') : f(t.info.sd, 1)) + ' unid.) de «' + t.info.k + '»' : 'cada unidad más de «' + t.info.k + '»') : '«' + t.name + '» frente a la categoría de referencia';
       if (!t.info) return '';
       if (s.model === 'lm') return unit + ': ' + (t.b >= 0 ? '+' : '−') + f(Math.abs(t.b), 2) + ' en «' + cy.l + '» (IC 95 % ' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '; ' + pTxt(t.p) + ')';
       return unit + ': ' + (s.model === 'pois' ? 'tasa ×' : 'odds ×') + f(t.est, 2) + ' (' + (t.est >= 1 ? '+' : '−') + f(Math.abs(t.est - 1) * 100, 0) + ' %; IC 95 % ' + f(t.lo, 2) + ' a ' + f(t.hi, 2) + '; ' + pTxt(t.p) + ')';

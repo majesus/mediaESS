@@ -16,5 +16,7 @@ for(const scenario of [{H:4,P:5,keep:2},{H:4,P:8,keep:3},{H:10,P:4,keep:2},{H:6,
     const df=e.nPsuValid-active;if(df>0){validDomain++;const q2=S.qt(.975,Math.min(df,e.df))*e.se;if(Math.abs(e.m-truth)<=q2)coverDomain++;if(Math.abs(e.m-truth+.3)>q2)powerDomain++;}
   }
   const rate=(c,n)=>n?{coverage:c/n,mcse:Math.sqrt((c/n)*(1-c/n)/n)}:null;
+  if(keep===1)assert.equal(validDomain,0);
+  else assert(coverDomain/validDomain>.92&&coverDomain/validDomain<.99,'Cobertura de soporte fuera de la banda de regresión');
   assert(n>.99*R);console.log(JSON.stringify({scenario,R,n,fullDf:rate(cover,n),domainDf:rate(coverDomain,validDomain),domainNotEstimable:R-validDomain,powerShift03:{full:power/n,domain:validDomain?powerDomain/validDomain:null}}));
 }

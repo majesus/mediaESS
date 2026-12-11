@@ -13,8 +13,11 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       return r.fulfill({status:200,contentType:types[path.extname(p)]||'text/plain',body:fs.readFileSync(p)});
     });
     await page.goto('http://localhost/index.html');
-    await page.waitForFunction(()=>window.__ess?.st?.full && document.querySelector('#asCase')?.value==='-1' && document.querySelector('#headline:not([hidden])'));
-    // análisis por defecto: ANOVA de la valoración de la inmigración por tramo de edad, con sexo como control e interacción
+    await page.waitForFunction(()=>window.__ess?.st?.full && document.querySelector('#asCase')?.value==='0' && document.querySelector('#headline:not([hidden])'));
+    assert.equal(await page.evaluate(()=>window.__ess.st.mode),'auto');
+    await page.click('#mtabs [data-i="4"]');
+    await page.click('#reset');
+    // Comprobar ANOVA de la valoración de la inmigración por tramo de edad, con sexo como control e interacción
     assert.deepEqual(await page.evaluate(()=>{const s=window.__ess.st;return [s.mode,s.tab,s.sel.y,s.sel.x,s.sel.z,!!s.sel.zi];}),['manual','anova','imwbcnt','edad_t','sexo',true]);
     // El recorrido unificado debe conservar las salidas efectivas del formulario factorial.
     async function downloadFile(selector) {
@@ -103,6 +106,15 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // D3: el módulo avanzado muestra el estado de fiabilidad y la familia Holm con el contrato único
     await page.locator('#mtabs button[data-i="10"]').click();
     await page.waitForSelector('#sv2-method');
+    assert.deepEqual(await page.evaluate(()=>window.__ess.st.ctys),['ES']);
+    await page.selectOption('#sv2-method','claim');
+    await page.fill('#sv2-threshold','');
+    await page.click('#sv2-run');
+    assert.match(await page.locator('#sv2-result').innerText(),/Indique con qué valor/);
+    assert(await page.isDisabled('#sv2-export'));
+    await page.fill('#sv2-threshold','0');
+    await page.click('#sv2-run');
+    assert(await page.isEnabled('#sv2-export'));
     // Regresión (selector móvil): cada método debe poder elegirse con el desplegable real, no solo el primero
     for(const v of (await page.$$eval('#sv2-method option',o=>o.map(x=>[x.value,x.textContent]))).slice(1)){
       await page.locator('#sv2-method + details.ssel > summary').click();

@@ -17,7 +17,7 @@
 </header>
 <div class="eyebrow" id="lab">Laboratorio / Actitudes y valores · European Social Survey, ronda 11</div>
 <h1>Actitudes y valores en Europa</h1>
-<p class="sub">Microdatos de <strong>50.116 entrevistas en 30 países</strong> (ESS11, 2023-24) con su ponderación y diseño muestral oficiales. Elija un análisis propuesto o construya el suyo: la consola <strong>calcula en su navegador</strong>, redacta el titular, dibuja un gráfico con ficha técnica y población indicada, listo para citar, y entrega el código en <strong>R</strong> para reproducirlo.</p>
+<p class="sub">Microdatos de <strong>50.116 entrevistas en 30 países</strong> (ESS11, 2023-24) con su ponderación y diseño muestral oficiales. Elija un análisis propuesto o construya el suyo: la consola <strong>calcula en su navegador</strong>, redacta el titular, dibuja un gráfico con ficha técnica y población indicada, que debe revisar antes de citar, y entrega el código en <strong>R</strong> para reproducirlo.</p>
 <nav class="tabs tabs10" id="mtabs" aria-label="Módulo de análisis"></nav>
 <div id="legacy" hidden>
   <div id="modeseg"><button type="button" data-m="auto" class="on"></button><button type="button" data-m="manual"></button><button type="button" data-m="cty"></button><button type="button" data-m="clu"></button><button type="button" data-m="reg"></button></div>
@@ -39,7 +39,7 @@
     <div class="panelhead"><span class="overline">Configuración</span><button type="button" class="link" id="reset">Restablecer</button></div>
     <div class="step"><label class="overline" for="asCase">Pregunta de ejemplo</label><p class="hint">Puede usarla, adaptarla o cambiarla por completo.</p><select id="asCase"></select><p class="small" id="caseWhy"></p></div>
     <div class="step"><span class="overline">Personalice el análisis</span><p class="hint">Los controles siguientes ya vienen ajustados a la pregunta; modifíquelos para explorar otras combinaciones.</p></div>
-    <div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
+    <a class="jump" href="#headline">Ver resultado ↓</a><div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
     <p class="hint" id="modehint"></p>
     <div class="tree" id="tree" aria-label="Qué contraste corresponde a cada combinación de variables"></div>
     <button type="button" class="btn outline" id="showMethod">Guía de interpretación ↗</button>
@@ -51,7 +51,8 @@
   </section>
 
   <section class="mid">
-    <div id="headline" class="headline" hidden></div>
+    <a class="jump" href="#controls">Volver a configuración ↑</a>
+    <div id="headline"  class="headline" hidden></div>
     <figure class="chart panel chartcard" id="chartCard">
       <div class="panelhead"><span class="overline">Visualización</span><span><button type="button" class="link" id="svgx">SVG ↓</button> <button type="button" class="link" id="pngx">PNG ↓</button></span></div>
       <div class="cap"><span id="cap">—</span><span id="nn">—</span></div><p class="scope" id="chart-scope"></p><svg id="svg" viewBox="0 0 600 340" role="img" aria-label="Gráfico del cruce de variables"></svg><div id="chartEmpty" class="chart-empty" hidden></div>

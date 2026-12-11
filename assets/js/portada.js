@@ -172,7 +172,19 @@
     var body = sizeRow ? plain(sizeRow[1]) : hd && hd.body ? hd.body : '', fine = hd && hd.fine ? hd.fine : '';
     if (sizeRow && hd && hd.fine) fine = hd.fine;
     var tested = !o.noP && Number.isFinite(o.p), ns = tested && o.p >= .05;
-    if (ns) { chips.unshift(small + ': ' + big + ' (estimación puntual)'); big = 'No concluyente'; small = 'Evidencia insuficiente en el contraste global'; fine = (fine ? fine + ' ' : '') + 'No se demuestra ausencia de diferencia ni equivalencia.'; }
+    if (ns) { chips.unshift(small + ': ' + big + ' (estimación puntual)'); big = 'No concluyente'; small = 'Evidencia insuficiente en el contraste seleccionado'; fine = (fine ? fine + ' ' : '') + 'No se demuestra ausencia de diferencia ni equivalencia.'; }
+    var factorial=o.editorialClassic;
+    if(factorial?.kind==='two'){
+      small='Segundo factor tras el primero';
+      if(Number.isFinite(factorial.interactionP)){
+        chips.push('Interacción · p '+A.fp(factorial.interactionP));
+        if(factorial.interactionP<.05){
+          big='La asociación varía entre grupos';
+          small='Interacción · p '+A.fp(factorial.interactionP);
+          body='La asociación de '+factorial.b+' con la respuesta varía según '+factorial.a+'. Examine los efectos simples antes de identificar los grupos que difieren. '+body;
+        }
+      }
+    }
     if (o.exploratory) { chips.unshift(small + ': ' + big); big = 'Exploratorio'; small = 'Describe la muestra; no permite inferencia poblacional'; fine = 'No publicar como evidencia sobre la población.'; }
     chips.unshift('n = ' + f(o.n, 0));
     if (o.reliab) { chips.push('Fiabilidad: ' + o.reliab.label.toLowerCase()); if (o.reliab.why.length) fine = (fine ? fine + ' ' : '') + 'Cautela: ' + o.reliab.why.join('; ') + '.'; }
@@ -207,11 +219,11 @@
     build();
     if (!booted) {
       booted = true;
-      if (st.mode === 'auto' && list.length) { st.saved = {}; st.mode = 'manual'; st.tab = 'anova'; A.setDefaults(); A.renderAll(); loaded = null; snap = null; refresh(); }
+      if (st.mode === 'auto' && list.length) { load(0); }
       else refresh();
     } else refresh();
   });
   EXT.after.push(sync);
   EXT.reset.push(function () { var h = $('headline'); if (h) h.hidden = true; refresh(); });
-  window.__essCards = { load: load, enter: function () { render(); if (list.length) load(0); else refresh(); }, reset: function () {}, list: function () { return list; } };
+  window.__essCards = { load: load, enter: function () { render(); if (list.length && !(list[0].key==='clu' && list[0].sel.unit==='cty')) load(0); else refresh(); }, reset: function () {}, list: function () { return list; } };
 })();

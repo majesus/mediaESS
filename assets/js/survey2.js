@@ -48,7 +48,7 @@
     // H07: PSU con al menos una respuesta válida en cada dominio; base escasa = < 30 casos o < 2 PSU (aviso, no bloqueo)
     const psuN=Array(k).fill(0), strataN=Array(k).fill(0);
     for(const group of d.groups.values()) { const counts=Array(k).fill(0);for(const rows of group.values())for(let j=0;j<k;j++)if(rows.some(i=>num(values[j][i])&&(!domains||domains[j][i])))counts[j]++;counts.forEach((v,j)=>{psuN[j]+=v;if(v)strataN[j]++;}); }
-    const thin=n.map((c,j)=>c<MIN_N||psuN[j]<MIN_PSU);
+    const thin=n.map((c,j)=>c<MIN_N||psuN[j]<MIN_PSU||psuN[j]<=strataN[j]);
     const m=ss.map((s,j)=>s/sw[j]), z=Array.from({length:d.n},(_,i)=>m.map((v,j)=>num(values[j][i])&&(!domains||domains[j][i])?d.w[i]*(values[j][i]-v)/sw[j]:0));
     return {m,V:covariance(d,z),n,psu:psuN,strata:strataN,supportDf:psuN.map((v,j)=>v-strataN[j]),thin,kish:sw.map((s,j)=>s*s/sw2[j]),sw,df:d.df};
   }
@@ -350,7 +350,7 @@
   }
   function trend(w,h,p,c,round,y){
     if(round.some(r=>!valid(r)||!Number.isInteger(Number(r))))fail('Ronda ausente o inválida.');
-    const rounds=[...new Set(round.map(Number))].sort((a,b)=>a-b), countries=[...new Set(c)].sort();
+    round=round.map(Number); const rounds=[...new Set(round)].sort((a,b)=>a-b), countries=[...new Set(c)].sort();
     if(rounds.length<2||rounds.length>10)fail('Se necesitan entre dos y diez rondas armonizadas.');
     const common=countries.filter(a=>rounds.every(r=>c.some((v,i)=>v===a&&Number(round[i])===r&&num(y[i]))));
     if(!common.length)fail('No hay países comunes con respuestas válidas en todas las rondas.');
