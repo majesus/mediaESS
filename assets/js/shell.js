@@ -18,7 +18,7 @@
   function setOpen(open) { nav.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); toggle.querySelector('em').textContent = open ? '−' : '＋'; }
   toggle.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!nav.classList.contains('open')); if (nav.classList.contains('open')) { var first = nav.querySelector('button[data-i]:not(.on):not(:disabled)'); if (first && e.detail === 0) first.focus(); } });
   var ask = document.querySelector('main.layout aside .step'), askHome = ask && ask.parentNode, askNext = ask && ask.nextSibling, askFirst = document.createElement('section');
-  askFirst.className = 'panel ask-first'; askFirst.id = 'ask-first'; askFirst.setAttribute('aria-label', '¿Qué quieres averiguar?');
+  askFirst.className = 'panel ask-first'; askFirst.id = 'ask-first'; askFirst.setAttribute('aria-label', 'Ideas para empezar');
   nav.parentNode.insertBefore(askFirst, document.querySelector('.toolbar'));
   function placeAsk() {
     if (!ask) return; var narrow = matchMedia(MOBILE).matches;

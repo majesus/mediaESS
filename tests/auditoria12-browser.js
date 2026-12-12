@@ -109,8 +109,8 @@ const close=(a,b,tol=1e-9)=>Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b
       // U02: menú plegado (módulo activo + «Elegir técnica») y la pregunta en la primera pantalla, antes del ámbito.
       const home=await page.evaluate(()=>{const g=s=>document.querySelector(s).getBoundingClientRect();return {nav:g('#mtabs').bottom,ask:g('#ask-first').top,askB:g('#asCase').getBoundingClientRect?document.querySelector('#ask-first label').getBoundingClientRect().bottom:0,tool:g('.toolbar').top,visible:[...document.querySelectorAll('#mtabs button')].filter(x=>x.offsetParent).map(x=>x.textContent)};});
       ok(home.visible.length===2&&/Asistente/.test(home.visible[0])&&/Elegir técnica/.test(home.visible[1]),'U02 menú compacto '+vp.width+': '+home.visible);
-      ok(home.askB<vp.height&&home.ask<home.tool,'U02 «¿Qué quieres averiguar?» visible y antes del ámbito '+JSON.stringify(home));
-      ok(await page.locator('#ask-first label').innerText().then(t=>/¿Qué quieres averiguar\?/i.test(t)),'U02 rótulo');
+      ok(home.askB<vp.height&&home.ask<home.tool,'U02 «Ideas para empezar» visible y antes del ámbito '+JSON.stringify(home));
+      ok(await page.locator('#ask-first label').innerText().then(t=>/Ideas para empezar/i.test(t)),'U02 rótulo');
       // U01: cada módulo, desde arriba, con una sola pulsación (toque), deja su destino en la primera pantalla.
       for(const i of [1,2,3,4,6,7,8,9,10,11,0]){
         await page.evaluate(()=>window.scrollTo(0,0));

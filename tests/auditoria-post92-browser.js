@@ -83,6 +83,13 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     await page.close();
     // ---------- U2 y U3 a 360 × 740 con el ESS.
     page=await open(b,{width:360,height:740},{hasTouch:true,isMobile:true});
+    // Menú móvil: el botón ＋/− no cambia de celda al abrir; las técnicas se despliegan debajo.
+    const tb=()=>page.evaluate(()=>{const r=document.getElementById('mtabs-toggle').getBoundingClientRect();return [Math.round(r.x),Math.round(r.y+scrollY),Math.round(r.width)].join();});
+    const tb0=await tb();await page.tap('#mtabs-toggle');
+    ok(await tb()===tb0&&await page.locator('#mtabs-toggle em').innerText()==='−','menú móvil: el − ocupa la posición del ＋ ('+tb0+')');
+    ok(await page.evaluate(()=>{const t=document.getElementById('mtabs-toggle').getBoundingClientRect().bottom;return [...document.querySelectorAll('#mtabs button[data-i]:not(.on)')].every(b=>b.getBoundingClientRect().top>=t-1);}),'menú móvil: las demás técnicas aparecen debajo');
+    await page.tap('#mtabs-toggle');ok(await tb()===tb0,'menú móvil: al cerrar vuelve al mismo sitio');
+    ok(await page.evaluate(()=>/Ideas para empezar/i.test(document.querySelector('#ask-first label').textContent)&&/Algunos ejemplos entre muchas preguntas posibles/.test(document.querySelector('#ask-first').textContent)),'rótulo orientativo de las preguntas de ejemplo');
     const tab10=async()=>{if(await page.locator('#survey2').isHidden()){await page.click('#mtabs-toggle');await page.click('#mtabs button[data-i="10"]');}await page.waitForSelector('#sv2-method');};
     const where=()=>page.evaluate(()=>{const a=document.activeElement,h=document.querySelector('#sv2-result .sv2-headline'),r=h&&h.getBoundingClientRect();return {focus:a===h,tag:a.tagName,top:r?Math.round(r.top):null,back:!!document.querySelector('#sv2-result .sv2-back')};});
     await page.evaluate(()=>window.__ess.setCountries(['ES']));await tab10();
