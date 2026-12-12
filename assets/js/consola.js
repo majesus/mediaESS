@@ -192,17 +192,55 @@
     $('variable-types').addEventListener('change',function(e){var k=e.target.dataset.measure;if(!k||st.meta.id!=='up')return;var meta=st.meta, text=st.full.text;meta.measureTypes[k]=e.target.value;useDataset(buildDataset(parseCSV(text),null,meta.name,meta.measureTypes),meta,text,meta.name);});
     loadBuiltin(DATASETS[0]);
   }
+  // Registro de carga (verbose discreto): cada fase con su estado y la descarga con su avance real. Se ve bajo el menú de módulos
+  // mientras llegan los datos y se retira solo unos segundos después de terminar.
+  var loadLog = (function () {
+    var host = null, steps = [], t0 = 0, hideT = null, mb = function (n) { return (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
+    function paint() {
+      if (!host) return;
+      host.innerHTML = '<ol class="ll-steps">' + steps.map(function (x) { return '<li class="' + x.st + '"><span class="ll-mark" aria-hidden="true">' + (x.st === 'done' ? '✓' : x.st === 'active' ? '›' : x.st === 'fail' ? '✕' : '·') + '</span>' + esc(x.t) + '</li>'; }).join('') + '</ol>' +
+        '<div class="ll-bar" aria-hidden="true"><i' + (steps.some(function (x) { return x.st === 'active' && x.ind; }) ? ' class="ind"' : ' style="width:' + Math.round(100 * (steps.filter(function (x) { return x.st === 'done'; }).length + (steps.find(function (x) { return x.st === 'active'; }) || { p: 0 }).p) / steps.length) + '%"') + '></i></div>';
+    }
+    return {
+      start: function (meta) {
+        host = $('loadlog'); if (!host) return; clearTimeout(hideT); t0 = performance.now(); host.hidden = false; host.classList.remove('end');
+        steps = [{ t: 'Descargando ' + meta.csv.split('/').pop(), st: 'active', p: 0, ind: true }, { t: 'Leyendo el diccionario de variables', st: 'todo' }, { t: 'Analizando entrevistas y diseño muestral', st: 'todo' }, { t: 'Preparando el Asistente', st: 'todo' }];
+        paint();
+      },
+      progress: function (got, total, name) { if (!host) return; var x = steps[0]; x.t = 'Descargando ' + name + ' · ' + (total ? mb(got).replace(' MB', '') + ' de ' + mb(total) + ' (' + Math.min(100, Math.round(100 * got / total)) + ' %)' : mb(got)); x.ind = !total; x.p = total ? Math.min(1, got / total) : 0; paint(); },
+      step: function (i, txt) { if (!host) return; steps.forEach(function (x, j) { if (j < i) x.st = 'done'; else if (j === i) { x.st = 'active'; x.ind = false; x.p = 0.4; if (txt) x.t = txt; } }); paint(); },
+      done: function (txt) { if (!host) return; steps.forEach(function (x) { x.st = 'done'; }); var sec = ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',');
+        host.classList.add('end'); host.innerHTML = '<p class="ll-end"><span class="ll-mark" aria-hidden="true">✓</span>' + esc(txt) + ' · cargado en ' + sec + ' s</p>'; hideT = setTimeout(function () { host.hidden = true; }, 5000); },
+      fail: function () { if (!host) return; steps.forEach(function (x) { if (x.st === 'active') x.st = 'fail'; }); host.querySelector && paint(); }
+    };
+  })();
+  var nextFrame = function () { return new Promise(function (r) { (window.requestAnimationFrame || setTimeout)(function () { setTimeout(r, 0); }); }); };
+  // Descarga de texto con avance: el cuerpo se lee en bloques. Si el servidor comprime (Content-Encoding) el tamaño anunciado no es el
+  // descomprimido, así que entonces solo se muestran los MB recibidos.
+  function fetchText(url, onProgress) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      if (!r.body || !r.body.getReader || !onProgress) return r.text();
+      var total = r.headers.get('Content-Encoding') ? 0 : Number(r.headers.get('Content-Length')) || 0, reader = r.body.getReader(), dec = new TextDecoder('utf-8'), got = 0, out = '';
+      return (function pump() { return reader.read().then(function (c) { if (c.done) return out + dec.decode(); got += c.value.length; out += dec.decode(c.value, { stream: true }); onProgress(got, total); return pump(); }); })();
+    });
+  }
   function loadBuiltin(meta) {
     $('msg').innerHTML = '';
-    Promise.all([fetch(meta.csv).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }), fetch(meta.dic).then(function (r) { if(!r.ok)throw new Error('Diccionario no disponible: '+r.status);return r.json(); }),
+    var name = meta.csv.split('/').pop(); loadLog.start(meta);
+    Promise.all([fetchText(meta.csv, function (g, t) { loadLog.progress(g, t, name); }), fetch(meta.dic).then(function (r) { if(!r.ok)throw new Error('Diccionario no disponible: '+r.status);return r.json(); }),
       // D5: motivo de cada vacío (no aplicable frente a no respuesta). Opcional: sin él, la consola funciona igual y no desglosa.
       meta.motivos ? fetch(meta.motivos).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) : null])
+      .then(function (a) { loadLog.step(1); return nextFrame().then(function () { return a; }); })
+      .then(function (a) {
+        loadLog.step(2, 'Analizando ' + (a[0].split('\n').length - 1).toLocaleString('es-ES') + ' filas y el diseño muestral'); return nextFrame().then(function () { return a; }); })
       .then(function (a) {
         var ds = buildDataset(parseCSV(a[0]), a[1], meta.name);
         st.motivos = null;
         if (a[2] && window.Perdidos) { var res = window.Perdidos.adjuntar(parseCSV(a[2]).rows, ds); st.motivos = res.ok ? res : null; if (!res.ok && window.console) console.warn('Motivos de perdidos no aplicados: ' + res.error); }
-        useDataset(ds, meta, a[0], meta.csv.split('/').pop(), meta.csv); })
+        loadLog.step(3); return nextFrame().then(function () { useDataset(ds, meta, a[0], meta.csv.split('/').pop(), meta.csv); loadLog.done('Datos listos · ' + (ds.n || 0).toLocaleString('es-ES') + ' entrevistas'); }); })
       .catch(function (e) {
+        loadLog.fail();
         $('msg').innerHTML = '<div class="err">No se pudo cargar <code>' + esc(meta.csv) + '</code> (' + esc(e.message) + '). Si abrió el archivo con doble clic (<code>file://</code>), sirva la carpeta con <code>python -m http.server</code> o utilice «Subir mi CSV».</div>';
       });
   }

@@ -81,6 +81,17 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     ok(/Igual peso por país\s*3,00/.test(t5)&&!/NaN/.test(t5),'E5 la brecha con igual peso (3) se conserva');
     ok(page.errors.length===0,'sin errores de página: '+page.errors.join(' | '));
     await page.close();
+    // ---------- Registro de carga: fases visibles bajo el menú de módulos mientras llegan los datos.
+    {const lp=await b.newPage({viewport:{width:390,height:844}});
+     await lp.addInitScript(()=>{window.__ll=[];document.addEventListener('DOMContentLoaded',()=>{const h=document.getElementById('loadlog');new MutationObserver(()=>{window.__ll.push([h.hidden,h.innerText.replace(/\s+/g,' ').trim(),getComputedStyle(h).borderTopStyle,h.getBoundingClientRect().top]);}).observe(h,{childList:true,subtree:true,attributes:true});});});
+     await lp.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname!=='localhost')return r.abort();const p=path.join(ROOT,decodeURIComponent(u.pathname));if(!fs.existsSync(p))return r.fulfill({status:404,body:'missing'});return r.fulfill({status:200,contentType:types[path.extname(p)]||'text/plain',body:fs.readFileSync(p)});});
+     await lp.goto('http://localhost/index.html');await lp.waitForFunction(()=>window.__ess?.st?.full&&/Datos listos/.test(document.getElementById('loadlog').innerText));
+     const L=await lp.evaluate(()=>({log:window.__ll,mt:document.getElementById('mtabs').getBoundingClientRect().bottom,lt:document.getElementById('loadlog').getBoundingClientRect().top,end:document.getElementById('loadlog').innerText,bar:getComputedStyle(document.querySelector('#loadlog')).borderTopStyle}));
+     ok(L.log.some(x=>/Descargando ess11_europa\.csv/.test(x[1])),'carga: «Descargando ess11_europa.csv» visible');
+     ok(L.log.some(x=>/Analizando [\d.]+ filas y el diseño muestral/.test(x[1]))&&L.log.some(x=>/Preparando el Asistente/.test(x[1])),'carga: fases de análisis y preparación visibles');
+     ok(/Datos listos · 50\.116 entrevistas · cargado en [\d,]+ s/.test(L.end),'carga: resumen final con el tiempo');
+     ok(L.lt>=L.mt-1&&L.lt-L.mt<30&&L.bar==='dashed','carga: bajo el menú de módulos y con borde discontinuo');
+     await lp.close();}
     // ---------- U2 y U3 a 360 × 740 con el ESS.
     page=await open(b,{width:360,height:740},{hasTouch:true,isMobile:true});
     // Panel de configuración: «Ver resultado» tras la frase de modo y antes del árbol; cabeceras centradas; sin «Volver a configuración»;

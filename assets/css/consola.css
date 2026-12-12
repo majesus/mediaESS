@@ -535,3 +535,18 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .datawrap th:first-child{z-index:2;background:var(--dark)}
 .datawrap tr:nth-child(even) td:first-child{background:#faf8f4}
 .sv2-backrow{margin:8px 0 0}
+
+/* Registro de carga: verbose discreto bajo el menú de módulos, con línea discontinua de avance. */
+.loadlog{margin:0 0 12px;padding:9px 12px 8px;border:1px dashed var(--dark);font:500 11.5px/1.55 ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:var(--dark);background:rgba(26,26,26,.03)}
+.loadlog[hidden]{display:none}
+.ll-steps{list-style:none;margin:0 0 6px;padding:0}
+.ll-steps li{display:flex;gap:8px;opacity:.5}
+.ll-steps li.done{opacity:.75}.ll-steps li.active{opacity:1;font-weight:700}.ll-steps li.fail{opacity:1;color:var(--accent);font-weight:700}
+.ll-mark{flex:0 0 10px;color:var(--accent);font-weight:800}
+.ll-bar{position:relative;height:0;border-top:2px dashed rgba(26,26,26,.22);overflow:hidden}
+.ll-bar i{position:absolute;left:0;top:-2px;height:0;width:0;border-top:2px dashed var(--accent);transition:width .25s ease}
+.ll-bar i.ind{width:35%;animation:llslide 1.3s ease-in-out infinite alternate}
+@keyframes llslide{from{left:0}to{left:65%}}
+.ll-end{margin:0;display:flex;gap:8px}
+.loadlog.end{padding:6px 12px}
+@media (prefers-reduced-motion:reduce){.ll-bar i,.ll-bar i.ind{transition:none;animation:none}}
