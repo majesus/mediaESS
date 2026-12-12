@@ -107,13 +107,25 @@
             var d = DT.groups({ w: D.w, h: D.h, p: D.p, c: D.c, y: e.v, g: g });
             rows.forEach(function (q) { var x = d.rows.filter(function (z) { return z.label === q.label; })[0]; if (x) { q.m = x.m; q.lo = x.lo; q.hi = x.hi; } });
             if (!r.chartOnly) r.test = { method: 'F de Wald (gl de diseño)', stat: d.F, df1: d.q, df2: d.df, p: d.p, n: d.n, effect: 'η² ponderada', es: d.eta2 };
+            // Pares de grupos: diferencia de medias ponderadas con EE de diseño, t con gl de diseño y Holm dentro de la variable (como el ANOVA, pestaña 05).
+            r.pairs = d.pairs.map(function (q) { return { a: q.a, b: q.b, diff: q.m, p: q.p, pHolm: q.pHolm }; });
           } catch (err) { if (!r.chartOnly) r.test = { error: err.message, p: NaN }; }
         } else {
           rows.forEach(function (q) { if (q.n >= 2) { var v = q.ys.reduce(function (a, y) { return a + (y - q.m) * (y - q.m); }, 0) / (q.n - 1), h = S.qt(.975, q.n - 1) * Math.sqrt(v / q.n); q.lo = q.m - h; q.hi = q.m + h; } });
           if (!r.chartOnly) {
             var wl = welch(rows.map(function (q) { return q.ys; }));
             if (wl.error) r.test = { error: wl.error, p: NaN };
-            else { var gm = r.total.m, ssb = 0, sst = 0; rows.forEach(function (q) { ssb += q.n * (q.m - gm) * (q.m - gm); q.ys.forEach(function (y) { sst += (y - gm) * (y - gm); }); }); r.test = { method: 'ANOVA de Welch (sin diseño)', stat: wl.F, df1: wl.df1, df2: wl.df2, p: wl.p, n: all.length, effect: 'η²', es: sst > 0 ? ssb / sst : NaN }; }
+            else {
+              // Pares: t de Welch (pairwise.t.test(pool.sd = FALSE)) con Holm dentro de la variable.
+              var pr = [];
+              for (var a1 = 0; a1 < rows.length; a1++) for (var b1 = a1 + 1; b1 < rows.length; b1++) {
+                var A1 = rows[a1], B1 = rows[b1], vA = A1.n > 1 ? A1.ys.reduce(function (z, y) { return z + (y - A1.m) * (y - A1.m); }, 0) / (A1.n - 1) : NaN, vB = B1.n > 1 ? B1.ys.reduce(function (z, y) { return z + (y - B1.m) * (y - B1.m); }, 0) / (B1.n - 1) : NaN;
+                var se2 = vA / A1.n + vB / B1.n, tt = (A1.m - B1.m) / Math.sqrt(se2), dfw = se2 * se2 / (Math.pow(vA / A1.n, 2) / (A1.n - 1) + Math.pow(vB / B1.n, 2) / (B1.n - 1));
+                pr.push({ a: A1.label, b: B1.label, diff: A1.m - B1.m, p: se2 > 0 ? S.pT2(tt, dfw) : NaN });
+              }
+              S.holmAdjust(pr.map(function (q) { return q.p; })).forEach(function (x, i) { pr[i].pHolm = x; });
+              r.pairs = pr;
+              var gm = r.total.m, ssb = 0, sst = 0; rows.forEach(function (q) { ssb += q.n * (q.m - gm) * (q.m - gm); q.ys.forEach(function (y) { sst += (y - gm) * (y - gm); }); }); r.test = { method: 'ANOVA de Welch (sin diseño)', stat: wl.F, df1: wl.df1, df2: wl.df2, p: wl.p, n: all.length, effect: 'η²', es: sst > 0 ? ssb / sst : NaN }; }
           }
         }
         rows.forEach(function (q) { delete q.ys; });
@@ -136,7 +148,7 @@
       descriptiveOnly: circular.slice(), descriptiveOnlyReason: 'Variables usadas para formar los grupos: contrastarlas es circular.',
       groups: res.groups.map(function (g) { return { label: g.label, n: g.n, weightedShare: g.pct }; }),
       tests: res.vars.filter(function (r) { return !r.chartOnly; }).map(function (r) { var t = r.test; return { variable: r.k, label: r.l, method: t.error ? null : t.method, statistic: t.error ? null : t.stat, df1: t.error ? null : t.df1, df2: t.error ? null : t.df2, p: num(t.p) ? t.p : null, pHolm: num(t.pHolm) ? t.pHolm : null, effect: t.error ? null : t.effect, effectValue: t.error ? null : t.es, magnitude: t.error ? null : t.mag, mergedLevels: r.merged || null, n: t.error ? null : t.n, error: t.error || null }; }),
-      distributions: res.vars.map(function (r) { return r.type === 'cat' ? { variable: r.k, levels: r.levels, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, props: q.props }; }), total: r.total.props } : { variable: r.k, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, mean: q.m, lo: num(q.lo) ? q.lo : null, hi: num(q.hi) ? q.hi : null }; }), total: r.total.m }; })
+      distributions: res.vars.map(function (r) { return r.type === 'cat' ? { variable: r.k, levels: r.levels, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, props: q.props }; }), total: r.total.props } : { variable: r.k, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, mean: q.m, lo: num(q.lo) ? q.lo : null, hi: num(q.hi) ? q.hi : null }; }), total: r.total.m, pairs: (r.pairs || []).map(function (q) { return { a: q.a, b: q.b, diff: q.diff, p: num(q.p) ? q.p : null, pHolm: num(q.pHolm) ? q.pHolm : null }; }) }; })
     };
   }
 
@@ -187,6 +199,26 @@
       if (num(q.m)) s += '<circle cx="' + X(q.m).toFixed(1) + '" cy="' + y + '" r="5" fill="' + c + '"/>' + svgText(num(q.hi) ? X(q.hi) + 6 : X(q.m) + 8, y + 4, f(q.m, 1), { s: 9.5, w: 700 });
     });
     return '<svg viewBox="0 0 ' + Wd + ' ' + H + '" width="100%" role="img" aria-label="' + esc(r.l) + ': media por grupo con IC 95 %">' + s + '</svg>';
+  }
+
+  /* Matriz de comparaciones por pares (Δ = fila − columna, p de Holm), con el formato del modal del ANOVA. */
+  function pairsHTML(r, order) {
+    if (!r.pairs || r.pairs.length < 2) return ''; // con dos grupos el único par es el contraste global
+    var P = {}, k = order.length, ms = {}; r.pairs.forEach(function (q) { P[q.a + '|' + q.b] = q; }); r.rows.forEach(function (q) { ms[q.label] = q; });
+    var get = function (x, y) { var q = P[x + '|' + y]; if (q) return q; q = P[y + '|' + x]; return q ? { diff: -q.diff, p: q.p, pHolm: q.pHolm } : null; };
+    var sig = r.pairs.filter(function (q) { return num(q.pHolm) && q.pHolm < .05; }).length, h = '<p class="pc-pairs-h"><b>Comparaciones por pares</b> · ' + sig + ' de ' + r.pairs.length + ' pares difieren tras Holm (m = ' + r.pairs.length + ')</p><div class="eb-scroll pc-pairs"><table><thead><tr><th></th>';
+    for (var c = 0; c < k - 1; c++) h += '<th>' + esc(order[c]) + '<small>x̄ = ' + f(ms[order[c]].m, 1) + '</small></th>';
+    h += '</tr></thead><tbody>';
+    for (var i = 1; i < k; i++) {
+      h += '<tr><th>' + esc(order[i]) + '<small>x̄ = ' + f(ms[order[i]].m, 1) + '</small></th>';
+      for (c = 0; c < k - 1; c++) {
+        if (c >= i) { h += '<td class="na"></td>'; continue; }
+        var q = get(order[i], order[c]), pb = q ? q.pHolm : NaN, cls = !num(pb) ? 'na' : pb < .001 ? 's3' : pb < .01 ? 's2' : pb < .05 ? 's1' : 'ns';
+        h += '<td class="' + cls + '">' + (q ? (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 1) : '—') + '<small>' + (num(pb) ? 'p<sub>Holm</sub> ' + fp(pb) : 'no estimable') + '</small></td>';
+      }
+      h += '</tr>';
+    }
+    return h + '</tbody></table></div><p class="eb-note">Δ = media de la fila − media de la columna. ' + (r.test && /Wald/.test(r.test.method || '') ? 't con el error típico de diseño y los gl de diseño' : 't de Welch') + '; Holm sobre los ' + r.pairs.length + ' pares de esta variable. Léalos solo si el contraste global es significativo.</p>';
   }
 
   function testLine(t, merged) {
@@ -252,18 +284,19 @@
     h += '<h4 class="eb-h" id="pc-ext">Variables externas por grupo</h4><p class="eb-note" style="margin-bottom:8px">' + (res.design ? 'Porcentajes de cada fila y medias <b>ponderados</b>; IC 95 % de diseño.' : 'Porcentajes de cada fila y medias de la muestra; IC 95 % t.') + ' Bajo cada gráfico, el contraste de diferencias entre grupos.</p><div class="pc-grid2">';
     res.vars.forEach(function (r) {
       var t = r.chartOnly ? '<span class="pc-tx">Solo gráfico: la edad se contrasta como variable numérica.</span>' : testLine(r.test, r.merged);
-      h += '<figure class="pc-fig"><figcaption>' + esc(r.l) + '</figcaption>' + (r.type === 'cat' ? chartStack(r, order) : chartMeans(r, order)) + '<p class="pc-test">' + t + '</p></figure>';
+      h += '<figure class="pc-fig"><figcaption>' + esc(r.l) + '</figcaption>' + (r.type === 'cat' ? chartStack(r, order) : chartMeans(r, order)) + '<p class="pc-test">' + t + '</p>' + (r.type === 'num' && !r.chartOnly ? pairsHTML(r, order) : '') + '</figure>';
     });
     h += '</div>';
     // 5. contrastes
-    h += '<h4 class="eb-h" id="pc-con">Contrastes de diferencias entre grupos</h4><div class="pc-tabw"><table class="pc-tab"><thead><tr><th>Variable</th><th>Contraste</th><th>Estadístico</th><th>p</th><th>p de Holm</th><th>Tamaño del efecto</th><th>Decisión</th></tr></thead><tbody>';
+    h += '<h4 class="eb-h" id="pc-con">Contrastes de diferencias entre grupos</h4><div class="pc-cons">';
+    var stTxt = function (t) { return (/χ²/.test(t.method) ? 'χ²(' + f(t.df1, 0) + ')' : 'F(' + f(t.df1, Math.abs(t.df1 - Math.round(t.df1)) < 1e-9 ? 0 : 2) + '; ' + f(t.df2, Math.abs(t.df2 - Math.round(t.df2)) < 1e-9 ? 0 : 1) + ')') + ' = ' + f(t.stat, 2); };
     res.vars.filter(function (r) { return !r.chartOnly; }).forEach(function (r) {
       var t = r.test;
-      if (t.error) { h += '<tr><th>' + esc(r.l) + '</th><td colspan="6" class="ns">No estimable: ' + esc(t.error) + '</td></tr>'; return; }
-      h += '<tr><th>' + esc(r.l) + '</th><td>' + esc(t.method) + '</td><td>' + (/χ²/.test(t.method) ? 'χ²(' + f(t.df1, 0) + ')' : 'F(' + f(t.df1, Math.abs(t.df1 - Math.round(t.df1)) < 1e-9 ? 0 : 2) + '; ' + f(t.df2, Math.abs(t.df2 - Math.round(t.df2)) < 1e-9 ? 0 : 1) + ')') + ' = ' + f(t.stat, 2) + '</td><td>' + fp(t.p) + '</td><td' + (t.sig ? ' class="s2"' : ' class="ns"') + '>' + fp(t.pHolm) + '</td><td>' + esc(t.effect) + ' = ' + f(t.es, 3) + '<small>' + t.mag + (r.merged ? ' · categorías agrupadas: ' + r.merged.map(esc).join(', ') : '') + '</small></td><td>' + (t.sig ? 'Difiere' : 'Sin diferencias detectables') + '</td></tr>';
+      h += '<div class="pc-con' + (t.error ? ' na' : t.sig ? ' sig' : '') + '"><div class="pc-con-h"><b>' + esc(r.l) + '</b><span class="pc-t ' + (t.error ? 'na' : t.sig ? 'sig' : 'ns') + '">' + (t.error ? 'No estimable' : t.sig ? 'Difiere' : 'Sin diferencias detectables') + '</span></div>';
+      if (t.error) h += '<p>' + esc(t.error) + '</p></div>';
+      else h += '<p class="pc-con-m">' + esc(t.method) + '</p><p class="pc-con-n"><span>' + stTxt(t) + '</span><span>p ' + fp(t.p).replace(/^(?!<)/, '= ') + '</span><span><b>p de Holm ' + fp(t.pHolm).replace(/^(?!<)/, '= ') + '</b></span></p><p class="pc-con-e">' + esc(t.effect) + ' = ' + f(t.es, 3) + ' · ' + t.mag + (r.merged ? '<br><small>Categorías agrupadas para el contraste: ' + r.merged.map(esc).join(', ') + '</small>' : '') + '</p></div>';
     });
-    prof.vars.forEach(function (k, j) { h += '<tr class="pc-circ"><th>' + esc(prof.labs[k] || k) + '</th><td colspan="6">Variable de agrupación: solo descriptiva (contraste circular).</td></tr>'; });
-    h += '</tbody></table></div>';
+    h += '</div><p class="pc-circ"><b>Variables de agrupación, solo descriptivas (contrastarlas sería circular):</b> ' + prof.vars.map(function (k) { return esc(prof.labs[k] || k); }).join(' · ') + '.</p>';
     h += '<p class="eb-note">Familia de Holm: <b>' + res.m + ' contrastes planificados</b> (las variables externas); los no estimables cuentan en m. ' + (res.design ? 'Categóricas: χ² de independencia grupo × variable con la corrección F de Rao–Scott de segundo orden; numéricas: F de Wald de svyglm(y ~ grupo) con los gl del diseño. V de Cramér y η² ponderadas, descriptivas.' : 'Categóricas: χ² de Pearson; numéricas: ANOVA de Welch (varianzas distintas).') + ' Umbrales de la V: Cohen dividido por √(mín(filas, columnas) − 1); de η²: 0,01 / 0,06 / 0,14.</p>';
     // 6. método
     h += '<h4 class="eb-h" id="pc-met">Qué se puede concluir y qué no</h4><dl class="eb-gloss">' +
@@ -291,14 +324,15 @@
       c += 'res <- data.frame(variable = character(), p = numeric(), efecto = numeric())\n';
       ext.forEach(function (e) {
         if (e.type === 'cat') c += 'sc <- svychisq(~grupo + ' + rv(e) + ', des, statistic = "F")   # F de Rao-Scott\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', sc$p.value, v_cramer(~grupo + ' + rv(e) + '))\n';
-        else c += 'fit <- svyglm(' + e.r + ' ~ grupo, des)\nwt <- regTermTest(fit, ~grupo, df = degf(des))   # F de Wald con gl de diseño\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', wt$p, eta2(' + JSON.stringify(e.k) + '))\n';
+        else c += 'fit <- svyglm(' + e.r + ' ~ grupo, des)\nwt <- regTermTest(fit, ~grupo, df = degf(des))   # F de Wald con gl de diseño\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', wt$p, eta2(' + JSON.stringify(e.k) + '))\n' +
+          '# Pares de grupos (como el ANOVA): diferencia de medias ponderadas, t con gl de diseño y Holm dentro de la variable\nby <- svyby(~' + e.r + ', ~grupo, des, svymean, na.rm = TRUE, covmat = TRUE)\nij <- combn(nrow(by), 2); L <- t(apply(ij, 2, function(x) { v <- numeric(nrow(by)); v[x[1]] <- 1; v[x[2]] <- -1; v }))\nct <- svycontrast(by, setNames(lapply(seq_len(nrow(L)), function(i) L[i, ]), paste(rownames(by)[ij[1, ]], "-", rownames(by)[ij[2, ]])))\npares <- data.frame(dif = coef(ct), p = 2 * pt(-abs(coef(ct) / SE(ct)), degf(des)))\npares$p_holm <- p.adjust(pares$p, "holm", n = nrow(pares)); print(pares)\n';
       });
       ext.filter(function (e) { return e.type === 'cat'; }).slice(0, 1).forEach(function (e) { c += 'prop.table(svytable(~grupo + ' + e.r + ', des), 1)   # porcentajes ponderados por grupo (ejemplo)\n'; });
     } else {
       c += 'res <- data.frame(variable = character(), p = numeric(), efecto = numeric())\n';
       ext.forEach(function (e) {
         if (e.type === 'cat') c += 'ct <- chisq.test(table(datos$grupo, datos$' + rv(e) + '), correct = FALSE)\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', ct$p.value, sqrt(ct$statistic / (sum(ct$observed) * (min(dim(ct$observed)) - 1))))\n';
-        else c += 'wt <- oneway.test(' + e.r + ' ~ grupo, data = datos, var.equal = FALSE)   # ANOVA de Welch\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', wt$p.value, summary(lm(' + e.r + ' ~ grupo, data = datos))$r.squared)\n';
+        else c += 'wt <- oneway.test(' + e.r + ' ~ grupo, data = datos, var.equal = FALSE)   # ANOVA de Welch\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', wt$p.value, summary(lm(' + e.r + ' ~ grupo, data = datos))$r.squared)\npairwise.t.test(datos$' + e.r + ', datos$grupo, pool.sd = FALSE, p.adjust.method = "holm")   # pares (t de Welch, Holm)\n';
       });
     }
     c += 'res$p_holm <- p.adjust(res$p, "holm", n = ' + m + ')   # familia planificada: ' + m + ' contrastes (los no estimables también cuentan)\nprint(res)';
