@@ -256,14 +256,15 @@
     });
     h += '</div>';
     // 5. contrastes
-    h += '<h4 class="eb-h" id="pc-con">Contrastes de diferencias entre grupos</h4><div class="pc-tabw"><table class="pc-tab"><thead><tr><th>Variable</th><th>Contraste</th><th>Estadístico</th><th>p</th><th>p de Holm</th><th>Tamaño del efecto</th><th>Decisión</th></tr></thead><tbody>';
+    h += '<h4 class="eb-h" id="pc-con">Contrastes de diferencias entre grupos</h4><div class="pc-cons">';
+    var stTxt = function (t) { return (/χ²/.test(t.method) ? 'χ²(' + f(t.df1, 0) + ')' : 'F(' + f(t.df1, Math.abs(t.df1 - Math.round(t.df1)) < 1e-9 ? 0 : 2) + '; ' + f(t.df2, Math.abs(t.df2 - Math.round(t.df2)) < 1e-9 ? 0 : 1) + ')') + ' = ' + f(t.stat, 2); };
     res.vars.filter(function (r) { return !r.chartOnly; }).forEach(function (r) {
       var t = r.test;
-      if (t.error) { h += '<tr><th>' + esc(r.l) + '</th><td colspan="6" class="ns">No estimable: ' + esc(t.error) + '</td></tr>'; return; }
-      h += '<tr><th>' + esc(r.l) + '</th><td>' + esc(t.method) + '</td><td>' + (/χ²/.test(t.method) ? 'χ²(' + f(t.df1, 0) + ')' : 'F(' + f(t.df1, Math.abs(t.df1 - Math.round(t.df1)) < 1e-9 ? 0 : 2) + '; ' + f(t.df2, Math.abs(t.df2 - Math.round(t.df2)) < 1e-9 ? 0 : 1) + ')') + ' = ' + f(t.stat, 2) + '</td><td>' + fp(t.p) + '</td><td' + (t.sig ? ' class="s2"' : ' class="ns"') + '>' + fp(t.pHolm) + '</td><td>' + esc(t.effect) + ' = ' + f(t.es, 3) + '<small>' + t.mag + (r.merged ? ' · categorías agrupadas: ' + r.merged.map(esc).join(', ') : '') + '</small></td><td>' + (t.sig ? 'Difiere' : 'Sin diferencias detectables') + '</td></tr>';
+      h += '<div class="pc-con' + (t.error ? ' na' : t.sig ? ' sig' : '') + '"><div class="pc-con-h"><b>' + esc(r.l) + '</b><span class="pc-t ' + (t.error ? 'na' : t.sig ? 'sig' : 'ns') + '">' + (t.error ? 'No estimable' : t.sig ? 'Difiere' : 'Sin diferencias detectables') + '</span></div>';
+      if (t.error) h += '<p>' + esc(t.error) + '</p></div>';
+      else h += '<p class="pc-con-m">' + esc(t.method) + '</p><p class="pc-con-n"><span>' + stTxt(t) + '</span><span>p ' + fp(t.p).replace(/^(?!<)/, '= ') + '</span><span><b>p de Holm ' + fp(t.pHolm).replace(/^(?!<)/, '= ') + '</b></span></p><p class="pc-con-e">' + esc(t.effect) + ' = ' + f(t.es, 3) + ' · ' + t.mag + (r.merged ? '<br><small>Categorías agrupadas para el contraste: ' + r.merged.map(esc).join(', ') + '</small>' : '') + '</p></div>';
     });
-    prof.vars.forEach(function (k, j) { h += '<tr class="pc-circ"><th>' + esc(prof.labs[k] || k) + '</th><td colspan="6">Variable de agrupación: solo descriptiva (contraste circular).</td></tr>'; });
-    h += '</tbody></table></div>';
+    h += '</div><p class="pc-circ"><b>Variables de agrupación, solo descriptivas (contrastarlas sería circular):</b> ' + prof.vars.map(function (k) { return esc(prof.labs[k] || k); }).join(' · ') + '.</p>';
     h += '<p class="eb-note">Familia de Holm: <b>' + res.m + ' contrastes planificados</b> (las variables externas); los no estimables cuentan en m. ' + (res.design ? 'Categóricas: χ² de independencia grupo × variable con la corrección F de Rao–Scott de segundo orden; numéricas: F de Wald de svyglm(y ~ grupo) con los gl del diseño. V de Cramér y η² ponderadas, descriptivas.' : 'Categóricas: χ² de Pearson; numéricas: ANOVA de Welch (varianzas distintas).') + ' Umbrales de la V: Cohen dividido por √(mín(filas, columnas) − 1); de η²: 0,01 / 0,06 / 0,14.</p>';
     // 6. método
     h += '<h4 class="eb-h" id="pc-met">Qué se puede concluir y qué no</h4><dl class="eb-gloss">' +

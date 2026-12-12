@@ -39,7 +39,7 @@ for(const [name,cs,k] of [['ES',['ES'],3],['ESPTIT',['ES','PT','IT'],4]]){
   // la ficha solo lleva agregados: ningún vector del tamaño de la muestra
   (function walk(x){if(Array.isArray(x)){assert(x.length<sc.rows.length/10,'vector individual en la ficha');x.forEach(walk);}else if(x&&typeof x==='object')Object.values(x).forEach(walk);})(agg);
   const html=PC.modalHTML(D,{vars:CLU,labs:{},cenZ:sc.order.map(()=>CLU.map(()=>0.4)),groups:sc.order,n:sc.order.map(()=>10),sil:.3,algo:'k-means',method:'k-means'});
-  assert.match(html,/Sin contraste/); assert.match(html,/contraste circular/); assert.match(html,/6 contrastes planificados/); assert.match(html,/¿Son útiles estos grupos\?/);
+  assert.match(html,/Sin contraste/); assert.match(html,/contrastarlas sería circular/); assert.match(html,/6 contrastes planificados/); assert.match(html,/¿Son útiles estos grupos\?/);
   assert.equal((html.match(/<svg /g)||[]).length,sc.order.length+7,'un gráfico por grupo y uno por variable externa');
   const code=PC.rCode({design:true,ext:sc.ext,clVec:'km$cluster'});
   assert.match(code,/p\.adjust\(res\$p, "holm", n = 6\)/); assert(!/edad_t/.test(code)); assert.match(code,/svychisq\(~grupo \+ sexo, des, statistic = "F"\)/); assert.match(code,/regTermTest\(fit, ~grupo, df = degf\(des\)\)/);
