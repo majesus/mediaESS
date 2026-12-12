@@ -175,7 +175,9 @@
     if (ns) { chips.unshift(small + ': ' + big + ' (estimación puntual)'); big = 'No concluyente'; small = 'Evidencia insuficiente en el contraste seleccionado'; fine = (fine ? fine + ' ' : '') + 'No se demuestra ausencia de diferencia ni equivalencia.'; }
     var factorial=o.editorialClassic;
     if(factorial?.kind==='two'){
-      small='Segundo factor tras el primero';
+      // U1 (post-PR 92): la cifra principal es el η² parcial del segundo factor; si no es estimable, R² conserva su rótulo de
+      // modelo completo y no se presenta como efecto del segundo factor.
+      if(!q||!/R²/.test(q[0]))small='Segundo factor tras el primero · η² parcial';
       if(Number.isFinite(factorial.interactionP)){
         chips.push('Interacción · p '+A.fp(factorial.interactionP));
         if(factorial.interactionP<.05){

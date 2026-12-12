@@ -201,25 +201,42 @@
    */
   function lmSequential(y, terms) {
     var n = y.length, Q = [], qy = [], rows = [];
+    // E2 (auditoría post-PR 92): Y se centra antes de proyectar y la suma residual se acumula con los residuos explícitos;
+    // tss = Σy² − n·ȳ² perdía toda la precisión al trasladar Y (Y + 10⁹ daba F y η² negativos).
+    var ybar = 0, i; for (i = 0; i < n; i++) ybar += y[i]; ybar /= n;
+    var yc = y.map(function (v) { return v - ybar; });
     function addCol(v) {
       var w = v.slice(), norm0 = Math.sqrt(dot(w, w));
       if (norm0 === 0) return false;
       for (var pass = 0; pass < 2; pass++) for (var j = 0; j < Q.length; j++) { var c = dot(Q[j], w); for (var i = 0; i < n; i++) w[i] -= c * Q[j][i]; }
       var nr = Math.sqrt(dot(w, w)); if (nr < 1e-7 * norm0) return false;   // columna redundante (aliased)
-      for (i = 0; i < n; i++) w[i] /= nr; Q.push(w); qy.push(dot(w, y)); return true;
+      for (i = 0; i < n; i++) w[i] /= nr; Q.push(w); qy.push(dot(w, yc)); return true;
     }
     function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
-    var ones = []; for (var i = 0; i < n; i++) ones.push(1);
+    var ones = []; for (i = 0; i < n; i++) ones.push(1);
     addCol(ones);
-    var tss = dot(y, y) - qy[0] * qy[0];
+    var tss = dot(yc, yc);
     terms.forEach(function (t) {
       var df = 0, ss = 0;
       t.cols.forEach(function (c) { if (addCol(c)) { df++; ss += qy[qy.length - 1] * qy[qy.length - 1]; } });
-      rows.push({ name: t.name, df: df, ss: ss, ms: df ? ss / df : NaN });
+      rows.push({ name: t.name, df: df, ss: ss, ms: df ? ss / df : NaN, aliased: t.cols.length > 0 && df === 0 });
     });
-    var rss = tss - rows.reduce(function (a, r) { return a + r.ss; }, 0), dfr = n - Q.length, mse = rss / dfr;
-    rows.forEach(function (r) { r.F = r.df ? r.ms / mse : NaN; r.p = r.df ? pF(r.F, r.df, dfr) : NaN; r.eta2p = r.ss / (r.ss + rss); r.eta2 = r.ss / tss; });
-    return { rows: rows, res: { df: dfr, ss: rss, ms: mse }, tss: tss, n: n, rank: Q.length, r2: 1 - rss / tss };
+    // Residuos directos: e = yc − Σ (q_j·yc) q_j, con una segunda pasada de reortogonalización.
+    var e = yc.slice();
+    for (var pass = 0; pass < 2; pass++) for (var j = 0; j < Q.length; j++) { var c = dot(Q[j], e); for (i = 0; i < n; i++) e[i] -= c * Q[j][i]; }
+    var rss = dot(e, e), dfr = n - Q.length;
+    // E1: ajuste perfecto. Si la norma residual es del orden del error de redondeo de la escala centrada, no hay varianza residual
+    // estimable (≠ residuo pequeño pero real); tampoco sin gl residuales ni con Y constante. Ninguna F, p ni η² parcial.
+    var tol = Math.pow(64 * n * 2.220446049250313e-16, 2) * Math.max(tss, 1e-300);
+    var perfect = !(tss > 0) || rss <= tol, noInf = perfect || !(dfr > 0);
+    if (rss <= tol) rss = 0;
+    var mse = noInf ? NaN : rss / dfr;
+    rows.forEach(function (r) {
+      r.F = r.df && !noInf ? r.ms / mse : NaN; r.p = r.df && !noInf ? pF(r.F, r.df, dfr) : NaN;
+      r.eta2p = r.df && !noInf ? r.ss / (r.ss + rss) : NaN; r.eta2 = tss > 0 ? r.ss / tss : NaN;
+    });
+    return { rows: rows, res: { df: dfr, ss: rss, ms: mse }, tss: tss, n: n, rank: Q.length, r2: tss > 0 ? 1 - rss / tss : NaN, noInference: noInf,
+      reason: !(tss > 0) ? 'la variable resultado es constante' : perfect ? 'dentro de cada combinación todos los valores coinciden (varianza residual nula)' : noInf ? 'no quedan grados de libertad residuales' : null };
   }
   /** columnas ficticias (contrastes de tratamiento) de un factor ya codificado como índices 0..k−1 */
   function dummies(codes, k) {
@@ -234,8 +251,8 @@
   }
   /** comparación anidada anova(m1, m2) */
   function compareModels(m1, m2) {
-    var df = m1.res.df - m2.res.df, ss = m1.res.ss - m2.res.ss, F = (ss / df) / m2.res.ms;
-    return { df: df, ss: ss, F: F, p: pF(F, df, m2.res.df) };
+    var df = m1.res.df - m2.res.df, ss = m1.res.ss - m2.res.ss, ok = df > 0 && !m2.noInference && m2.res.ms > 0, F = ok ? (ss / df) / m2.res.ms : NaN;
+    return { df: df, ss: ss, F: F, p: ok ? pF(F, df, m2.res.df) : NaN, noInference: !ok };
   }
   /** ANOVA de un factor + pairwise.t.test(pool.sd = TRUE, p.adjust = "holm") + IC de cada media con el MSE común */
   /** Ajuste de Holm (control FWER, uniformemente menos conservador que Bonferroni). Los p no finitos se cuentan en la familia
