@@ -91,6 +91,7 @@
       A.setCountries(cs); var tb = document.querySelector('.toolbar'), box = document.getElementById('ctybox'); if (tb) tb.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (box) { box.classList.remove('flash-hint'); void box.offsetWidth; box.classList.add('flash-hint'); } toast('Ámbito: ' + cs.length + ' países (' + cs.map(CNAME).join(', ') + '). La clusterización se recalcula solo con ellos.'); return true;
     }
     if (x === 'cmp') { compareCountries(b.getAttribute('data-g').split(',')); return true; }
+    if (x === 'perfil') { openPerfil(); return true; }
     return false;
   };
 
@@ -166,7 +167,7 @@
     var h = '<div class="ctlcard"><b class="post-h">Perfil de cada grupo (media en unidades originales · color = distancia a la media global en DE)</b><div class="datawrap" style="max-height:340px"><table><thead><tr><th>Grupo</th><th>n</th>' + vars.map(function (k) { return '<th title="' + esc(labs[k] || k) + '">' + esc(sh(k, 9)) + '</th>'; }).join('') + '</tr></thead><tbody>';
     groups.forEach(function (g, i) { h += '<tr><td><b style="color:' + (g.k < 0 ? '#777' : CL[g.k % CL.length]) + '">' + (g.k < 0 ? 'Ruido' : 'Grupo ' + (g.k + 1)) + '</b></td><td>' + f(g.n, 0) + '</td>' + vars.map(function (k, j) { return '<td' + zcell(cenZ[i][j]) + '>' + f(cen[i][j], Math.abs(cen[i][j]) >= 100 ? 0 : 2) + '</td>'; }).join('') + '</tr>'; });
     h += '</tbody></table></div></div>';
-    if (obsRows && obsRows.length) { h += '<div class="ctlcard"><b class="post-h">Perfil sociodemográfico (variables observables, no usadas para formar los grupos)</b><div class="datawrap" style="max-height:220px"><table><thead><tr><th>Grupo</th>' + obsRows[0].cells.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '</tr></thead><tbody>' + obsRows.map(function (r) { return '<tr><td><b style="color:' + (r.k < 0 ? '#777' : CL[r.k % CL.length]) + '">' + (r.k < 0 ? 'Ruido' : 'Grupo ' + (r.k + 1)) + '</b></td>' + r.cells.map(function (c) { return '<td>' + c.v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; }
+    if (obsRows && obsRows.length) { h += '<div class="ctlcard"><b class="post-h">Perfil sociodemográfico (variables observables, no usadas para formar los grupos)</b>' + (cluProf ? '<button type="button" class="btn pc-open" data-x="perfil" aria-haspopup="dialog">Ver perfil, gráficos y contrastes de los grupos</button>' : '') + '<div class="datawrap" style="max-height:220px"><table><thead><tr><th>Grupo</th>' + obsRows[0].cells.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '</tr></thead><tbody>' + obsRows.map(function (r) { return '<tr><td><b style="color:' + (r.k < 0 ? '#777' : CL[r.k % CL.length]) + '">' + (r.k < 0 ? 'Ruido' : 'Grupo ' + (r.k + 1)) + '</b></td>' + r.cells.map(function (c) { return '<td>' + c.v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>'; }
     if (unit === 'cty') h += '<div class="ctlcard"><b class="post-h">Países de cada grupo · qué hacer con ellos</b><p class="hint" style="margin:2px 0 6px"><b>Usar como ámbito</b> acota la consola a esos países y le lleva al selector de ámbito. <b>Comparar</b> le lleva a «Países · diseño muestral» con ellos ya seleccionados.</p>' + members.map(function (m) { return '<div style="margin:0 0 6px"><b style="color:' + (m.k < 0 ? '#777' : CL[m.k % CL.length]) + '">' + (m.k < 0 ? 'Ruido' : 'Grupo ' + (m.k + 1)) + '</b> · ' + m.codes.map(function (c) { return esc(CNAME(c)); }).join(', ') + '<div class="chips" style="margin-top:3px"><button type="button" data-x="selc" data-g="' + m.codes.join(',') + '">Usar estos ' + m.codes.length + ' como ámbito</button><button type="button" data-x="cmp" data-g="' + m.codes.join(',') + '">Comparar estos países (diseño muestral)</button></div></div>'; }).join('') + '</div>';
     return h;
   }
@@ -179,7 +180,44 @@
   }
   function strength(sil) { return sil > .70 ? 'fuerte' : sil > .50 ? 'razonable' : sil > .25 ? 'débil, posiblemente artificial' : 'sin estructura sustancial'; }
 
+  // ------------------------------------------------------------------ perfil de los grupos (modal)
+  // Se calcula al abrir el modal (o al exportar la ficha JSON) y se guarda con el resultado: no ralentiza el recálculo.
+  var cluProf = null;
+  function perfilRes() {
+    var P = cluProf; if (!P) return null;
+    if (!P.res) P.res = window.PerfilClusters.analyze(P.ctx);
+    return P.res;
+  }
+  function openPerfil() {
+    if (!cluProf || !window.PerfilClusters) return;
+    var res;
+    try { res = perfilRes(); } catch (e) { A.openModal('Laboratorio ESS · clusterización', 'Perfil no disponible', '<p class="eb-sum">' + esc(e.message) + '</p>', true); return; }
+    A.openModal('Laboratorio ESS · clusterización', 'Perfil de los grupos', window.PerfilClusters.modalHTML(res, cluProf.prof), false, 'wide');
+    var P = cluProf, bj = document.getElementById('pc-json');
+    if (bj) bj.addEventListener('click', function () {
+      // Solo agregados (perfiles, contrastes y Holm): ninguna asignación individual ni índice de entrevistado.
+      var blob = new Blob([JSON.stringify({ analysis: 'Perfil de los grupos de una clusterización por personas', scope: A.ctyLabel(), cluster: P.agg }, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = 'mediaESS_perfil_grupos_' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    });
+  }
+  function perfilSetup(o, lab, rowsFit, ids, cenZall, groups, vars, labs, extra) {
+    var B = st.ds.byK, n = st.ds.n, g = new Array(n).fill(null), order = ids.filter(function (id) { return id >= 0; }).map(function (id) { return 'Grupo ' + (id + 1); });
+    lab.forEach(function (l, j) { if (l >= 0) g[rowsFit[j]] = 'Grupo ' + (l + 1); });
+    var design = st.meta.ess && A.hasDesign() && B.anweight && B.stratum && B.psu && B.cntry ? { w: B.anweight.v, h: B.stratum.v, p: B.psu.v, c: B.cntry.v } : null;
+    var obs = st.ds.cols.filter(function (c) { return c.obs && !c.hidden && c.k !== 'cntry' && (c.type === 'cat' || c.type === 'num'); });
+    var ext = obs.map(function (c) { var base = c.k.replace(/_t$/, ''); return { k: c.k, l: c.l, type: c.type === 'cat' ? 'cat' : 'num', v: c.v, levels: c.type === 'cat' ? A.levelsOf(c) : null, unit: c.unit, chartOnly: c.type === 'cat' && base !== c.k && !!B[base] && B[base].obs && B[base].type === 'num', r: rn(c.k) }; });
+    if (!ext.some(function (e) { return !e.chartOnly; })) { cluProf = null; return ''; }
+    ext.forEach(function (e) { if (e.type === 'cat' && !e.chartOnly) e.merge = window.PerfilClusters.mergePlan(g, order, e.v, e.levels); });
+    var keep = ids.map(function (id, i) { return id >= 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+    cluProf = { ctx: { g: g, order: order, design: design, ext: ext }, res: null,
+      prof: { vars: vars, labs: labs, cenZ: keep.map(function (i) { return cenZall[i]; }), groups: order, n: keep.map(function (i) { return groups[i].n; }), sil: extra.sil, algo: extra.algo, method: extra.method, sample: extra.sample, noise: extra.noise, imputed: extra.imputed } };
+    var P = cluProf; P.agg = o.clusterAggregates;
+    Object.defineProperty(o.clusterAggregates, 'external', { enumerable: true, configurable: true, get: function () { try { return window.PerfilClusters.aggregates(P === cluProf ? perfilRes() : window.PerfilClusters.analyze(P.ctx), vars); } catch (e) { return { error: e.message }; } } });
+    return window.PerfilClusters.rCode({ design: !!design, ext: ext, clVec: extra.clVec, noise: extra.noise > 0 || extra.hdb });
+  }
+
   calc.clu = function (s) {
+    cluProf = null;
     var vars = s.vars.filter(function (k) { return colOf(k); }), dropped = [];
     if (vars.length < 2) return A.err('Elija al menos dos variables numéricas para agrupar (desplegable «Variables que forman los grupos»).');
     vars = vars.filter(function (k) { if (A.PARENT[k] && vars.indexOf(A.PARENT[k]) >= 0) { dropped.push({ k: k, pct: 0, why: 'ya incluido en el índice ' + A.PARENT[k] }); return false; } return true; });
@@ -235,6 +273,7 @@
     o.stats = [['Grupos', K + (C.noise ? ' + ' + C.noise + ' ruido' : '')], ['Silueta media', f(sil.mean, 3)], ['Varianza entre grupos', f(r2 * 100, 0) + ' %']];
     // Solo agregados: no se exportan asignaciones individuales ni índices de entrevistados.
     o.clusterAggregates={algorithm:s.algo,unit:isC?'países':'personas',variables:vars.slice(),k:K,n:n,noise:groups.filter(g=>g.k<0).reduce((a,g)=>a+g.n,0),silhouette:sil.mean,calinskiHarabasz:ch,daviesBouldin:db,betweenShare:r2,groups:groups.map((g,i)=>({label:g.k<0?'Ruido':'Grupo '+(g.k+1),n:g.n,means:vars.map((v,j)=>({variable:v,value:cen[i][j],standardized:cenZall[i][j]}))}))};
+    var perfilR = (!isC && hasObs() && window.PerfilClusters) ? perfilSetup(o, lab, idxFit || idxRows, ids, cenZall, groups, vars, labs, { sil: sil.mean, algo: algoName, method: s.algo === 'kmeans' ? 'k-means' : s.algo === 'ward' ? 'El método de Ward' : 'HDBSCAN', sample: sample ? n : 0, noise: groups.filter(function (g) { return g.k < 0; }).reduce(function (a, g) { return a + g.n; }, 0), hdb: s.algo === 'hdbscan', imputed: rep.method !== 'listwise', clVec: s.algo === 'kmeans' ? 'km$cluster' : s.algo === 'ward' ? 'grupo' : 'hd$cluster' }) : '';
     o.noP = true; o.weak = !(sil.mean > .50);
     o.verdict = 'Estructura de grupos ' + strength(sil.mean) + ' (silueta ' + f(sil.mean, 2) + ')';
     var desc = describe(vars, labs, cenZall, groups, isC ? 'cty' : 'pers', members);
@@ -263,6 +302,7 @@
     else if (s.algo === 'ward') code += 'hc <- hclust(dist(X), method = "ward.D2")\ngrupo <- cutree(hc, k = ' + K + ')\ntable(grupo)\nplot(hc)   # dendrograma';
     else code += 'library(dbscan)\nhd <- hdbscan(X, minPts = ' + (isC ? s.mcs : s.mcsP) + ')\ntable(hd$cluster)   # 0 = ruido\n# nota: dbscan::hdbscan y scikit-learn pueden diferir en empates del árbol';
     code += '\nprcomp(X)$sdev^2 / sum(prcomp(X)$sdev^2)   # varianza explicada por componente';
+    code += perfilR;
     return A.finish(o, code);
   };
 

@@ -560,3 +560,44 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .datawrap::-webkit-scrollbar-button{display:none;width:0;height:0}
 /* Primera columna fija: nunca más de ~40 % del ancho, con el texto en varias líneas, para que quede espacio visible que desplazar. */
 .datawrap th:first-child,.datawrap td:first-child{max-width:min(14rem,40vw);white-space:normal;overflow-wrap:anywhere}
+/* Perfil de los grupos de una clusterización (modal; assets/js/perfil-clusters.js) */
+.ctlcard .pc-open{display:block;width:auto;margin:2px 0 8px;font-size:12px;padding:7px 12px}
+#bmodal .pc-nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 6px;padding:8px 0;border-top:1px solid rgba(26,26,26,.12);border-bottom:1px solid rgba(26,26,26,.12);font:700 11px 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase}
+#bmodal .pc-nav a{color:var(--dark);text-decoration:none;border-bottom:2px solid transparent}
+#bmodal .pc-nav a:hover,#bmodal .pc-nav a:focus-visible{color:var(--accent);border-bottom-color:var(--accent);outline:none}
+#bmodal .pc-use{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#bmodal .pc-use>div{background:#fff;border:1px solid rgba(26,26,26,.1);border-left:4px solid var(--accent);padding:10px 14px}
+#bmodal .pc-use span{font:800 10px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+#bmodal .pc-use p{margin:4px 0 0;font-size:13.5px;line-height:1.45}
+#bmodal .pc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+#bmodal .pc-card{background:#fff;border:1px solid rgba(26,26,26,.1);border-top:5px solid var(--dark);padding:10px 14px 8px}
+#bmodal .pc-card h5{margin:0;font:400 26px/1 'Bebas Neue','Impact',sans-serif}
+#bmodal .pc-n{margin:2px 0 8px;font:700 11px 'Inter',sans-serif;opacity:.7}
+#bmodal .pc-card dl{margin:0}
+#bmodal .pc-card dt{font:800 10px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;margin:8px 0 3px}
+#bmodal .pc-card dt small{display:block;font-weight:600;letter-spacing:0;text-transform:none;opacity:.6;font-size:10.5px}
+#bmodal .pc-card dd{margin:0;font-size:13px;line-height:1.45}
+#bmodal .pc-card ul{margin:0;padding-left:16px}
+#bmodal .pc-card li{margin:0 0 2px}
+#bmodal .pc-up{font-weight:800;color:var(--accent)}
+#bmodal .pc-dn{font-weight:800;color:#3F4A5A}
+#bmodal .pc-flat{margin:5px 0 0;font-size:12px;opacity:.7}
+#bmodal .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px 16px}
+#bmodal .pc-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px 20px}
+#bmodal .pc-fig{margin:0;background:#fff;border:1px solid rgba(26,26,26,.08);padding:8px 10px}
+#bmodal .pc-fig figcaption{font:800 11px 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;margin:0 0 4px}
+#bmodal .pc-fig svg{display:block;max-width:100%;height:auto}
+#bmodal .pc-test{margin:4px 0 0;font-size:11.5px;line-height:1.4}
+#bmodal .pc-t{display:inline-block;font:800 10px 'Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;margin-right:4px;background:rgba(26,26,26,.08)}
+#bmodal .pc-t.sig{background:var(--accent);color:#fff}
+#bmodal .pc-t.na{background:transparent;border:1px solid rgba(26,26,26,.3)}
+#bmodal .pc-tx{opacity:.8}
+#bmodal .pc-tab td{font-size:13px;min-width:0}
+#bmodal .pc-tab td:nth-child(2){text-align:left}
+#bmodal .pc-circ th,#bmodal .pc-circ td{opacity:.6;font-style:italic;background:transparent}
+@media(max-width:720px){#bmodal .pc-use{grid-template-columns:1fr}#bmodal .pc-grid,#bmodal .pc-grid2,#bmodal .pc-cards{grid-template-columns:1fr}#bmodal .pc-nav{font-size:10px}}
+#bmodal .pc-tabw{overflow-x:auto;max-width:100%}
+#bmodal .pc-tab tbody th{background:transparent;color:var(--dark);font:700 12.5px 'Inter',sans-serif;letter-spacing:0;text-transform:none;white-space:normal;padding:6px 8px;vertical-align:middle}
+#bmodal .pc-tab td{padding:6px 8px}
+#bmodal .pc-tab td small{font-size:10.5px}
+#bmodal .pc-tab td:nth-child(3),#bmodal .pc-tab td:nth-child(4),#bmodal .pc-tab td:nth-child(5){white-space:nowrap}
