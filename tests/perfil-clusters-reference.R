@@ -26,6 +26,12 @@ for(nm in names(j)){
       ow <- oneway.test(edad ~ grupo, data = datos, var.equal = FALSE)
       near(ow$statistic, tc$stat, what=paste(nm,k,"Welch F")); near(ow$parameter[2], tc$df2, what=paste(nm,k,"Welch gl2")); near(ow$p.value, tc$p, what=paste(nm,k,"Welch p"))
       near(summary(lm(edad ~ grupo, data = datos))$r.squared, tc$es, what=paste(nm,k,"eta2"))
+      byc <- svyby(~edad, ~grupo, des, svymean, na.rm = TRUE, covmat = TRUE)
+      for(q in o$pairsD){ a <- sub("Grupo ","",q$a); b <- sub("Grupo ","",q$b); L <- setNames(numeric(nrow(byc)), rownames(byc)); L[a] <- 1; L[b] <- -1; ct <- svycontrast(byc, L)
+        near(coef(ct), q$diff, what=paste(nm,"par",a,b,"dif")); near(2*pt(-abs(coef(ct)/SE(ct)), degf(des)), q$p, what=paste(nm,"par",a,b,"p")) }
+      hp <- p.adjust(sapply(o$pairsD, function(q) q$p), "holm"); for(i in seq_along(hp)) near(hp[i], o$pairsD[[i]]$pHolm, what=paste(nm,"par Holm",i))
+      pw <- pairwise.t.test(datos$edad, datos$grupo, pool.sd = FALSE, p.adjust.method = "holm")$p.value
+      for(q in o$pairsC){ a <- sub("Grupo ","",q$a); b <- sub("Grupo ","",q$b); near(pw[b,a], q$pHolm, what=paste(nm,"par Welch Holm",a,b)) }
       by <- svyby(~edad, ~grupo, des, svymean, na.rm = TRUE); ci <- confint(by, df = degf(des))
       for(q in o$means){ g <- sub("Grupo ","",q$label); near(coef(by)[g], q$m, what=paste(nm,"media",g)); near(ci[g,1], q$lo, what=paste(nm,"IC inf",g)); near(ci[g,2], q$hi, what=paste(nm,"IC sup",g)) }
     } else {

@@ -34,17 +34,19 @@ for(const [name,cs,k] of [['ES',['ES'],3],['ESPTIT',['ES','PT','IT'],4]]){
   }
   // Con diseño, la media de cada grupo es la ponderada (la misma que dibuja el gráfico) y su IC la contiene.
   const ed=D.vars.find(v=>v.k==='edad'); ed.rows.forEach(q=>{let s=0,w=0;sc.g.forEach((x,i)=>{const y=sc.nv('edad')[i];if(x===q.label&&y!==null){s+=sc.design.w[i]*y;w+=sc.design.w[i];}});near(q.m,s/w,1e-12);assert(q.lo<q.m&&q.m<q.hi);});
+  // pares de la edad: k(k − 1)/2, Holm dentro de la variable, matriz en el modal
+  for(const r of [D,C]){const pr=r.vars.find(v=>v.k==='edad').pairs;assert.equal(pr.length,k*(k-1)/2);const h=S.holmAdjust(pr.map(q=>q.p));pr.forEach((q,i)=>near(q.pHolm,h[i],1e-12));}
   const agg=PC.aggregates(D,CLU);
   assert.deepEqual(agg.descriptiveOnly,CLU); assert.equal(agg.holmFamily,6); assert.equal(agg.tests.length,6);
   // la ficha solo lleva agregados: ningún vector del tamaño de la muestra
   (function walk(x){if(Array.isArray(x)){assert(x.length<sc.rows.length/10,'vector individual en la ficha');x.forEach(walk);}else if(x&&typeof x==='object')Object.values(x).forEach(walk);})(agg);
   const html=PC.modalHTML(D,{vars:CLU,labs:{},cenZ:sc.order.map(()=>CLU.map(()=>0.4)),groups:sc.order,n:sc.order.map(()=>10),sil:.3,algo:'k-means',method:'k-means'});
-  assert.match(html,/Sin contraste/); assert.match(html,/contrastarlas sería circular/); assert.match(html,/6 contrastes planificados/); assert.match(html,/¿Son útiles estos grupos\?/);
+  assert.match(html,/Sin contraste/); assert.match(html,/contrastarlas sería circular/); assert.match(html,/6 contrastes planificados/); assert.match(html,/¿Son útiles estos grupos\?/); assert.match(html,new RegExp('Comparaciones por pares</b> · \\d+ de '+k*(k-1)/2));
   assert.equal((html.match(/<svg /g)||[]).length,sc.order.length+7,'un gráfico por grupo y uno por variable externa');
   const code=PC.rCode({design:true,ext:sc.ext,clVec:'km$cluster'});
   assert.match(code,/p\.adjust\(res\$p, "holm", n = 6\)/); assert(!/edad_t/.test(code)); assert.match(code,/svychisq\(~grupo \+ sexo, des, statistic = "F"\)/); assert.match(code,/regTermTest\(fit, ~grupo, df = degf\(des\)\)/);
   assert.match(PC.rCode({design:false,ext:sc.ext,clVec:'km$cluster'}),/oneway\.test\(edad ~ grupo, data = datos, var\.equal = FALSE\)/);
-  out[name]={cs,k,file:name,design:D.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),classic:C.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),means:ed.rows.map(q=>({label:q.label,m:q.m,lo:q.lo,hi:q.hi})),sexo:D.vars.find(v=>v.k==='sexo').rows.map(q=>({label:q.label,props:q.props}))};
+  out[name]={cs,k,file:name,design:D.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),classic:C.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),pairsD:ed.pairs,pairsC:C.vars.find(v=>v.k==='edad').pairs,means:ed.rows.map(q=>({label:q.label,m:q.m,lo:q.lo,hi:q.hi})),sexo:D.vars.find(v=>v.k==='sexo').rows.map(q=>({label:q.label,props:q.props}))};
   out[name].fixture=sc.rows.map((r,i)=>[r[ix('cntry')],r[ix('stratum')],r[ix('psu')],r[ix('anweight')],sc.g[i]===null?'':sc.g[i].replace('Grupo ',''),...['sexo','edad','estudios','ingresos','habitat','laboral'].map(c=>r[ix(c)])]);
 }
 // Regla de agrupación: una sola categoría escasa se une a «Otra»; ninguna escasa → sin agrupación.
