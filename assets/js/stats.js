@@ -262,8 +262,9 @@
     }
     holmAdjust(pairs.map(function (q) { return q.p; })).forEach(function (a, i) { pairs[i].pb = a; });
     var q = qt(1 - (1 - conf) / 2, d2);
-    st.forEach(function (g) { var h = q * Math.sqrt(mse / g.n); g.ci = [g.m - h, g.m + h]; });
-    return { F: F, d1: d1, d2: d2, p: est ? pF(F, d1, d2) : NaN, noInference: !est, ssb: ssb, ssw: ssw, mse: mse, eta2: ssb / (ssb + ssw), pairs: pairs, m: m, gm: gm, st: st };
+    // E02 (12-dic): sin varianza residual (o sin gl) no hay IC inferenciales; un intervalo [m, m] sería degenerado, no una certeza.
+    st.forEach(function (g) { var h = q * Math.sqrt(mse / g.n); g.ci = est ? [g.m - h, g.m + h] : [NaN, NaN]; });
+    return { F: F, d1: d1, d2: d2, p: est ? pF(F, d1, d2) : NaN, noInference: !est, reason: est ? null : (d2 > 0 && !(mse > 0) ? 'los valores son idénticos dentro de cada grupo (varianza residual nula)' : 'no quedan grados de libertad residuales'), ssb: ssb, ssw: ssw, mse: mse, eta2: ssb / (ssb + ssw), pairs: pairs, m: m, gm: gm, st: st };
   }
 
   // ---------------------------------------------------------------- correlación

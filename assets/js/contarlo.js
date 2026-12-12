@@ -2,7 +2,7 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.MediaESSContarlo=factory();})(typeof window==='undefined'?globalThis:window,function(){
   'use strict';
   const RS=typeof window!=='undefined'&&window.Resultado?window.Resultado:require('./resultado.js');
-  const f=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d}):'no estimable';
+  const f=(v,d=2)=>Number.isFinite(v)?RS.numero(v,d):'no estimable';   // E03: sin «−0,00» y con la primera cifra significativa de un valor pequeño
   const p=v=>Number.isFinite(v)?(v<.001?'p < 0,001':'p = '+f(v,Math.abs(v-.05)<.001?5:3)):'p no estimable';
   const clean=v=>String(v??'').replace(/<\/?(?:strong|b|i|em|br|sub|sup|code|span|a|small|p|div)(?:\s[^>]*)?\/?>/gi,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').trim();
   const quoted=v=>clean(v)?'«'+clean(v)+'»':'la variable seleccionada';

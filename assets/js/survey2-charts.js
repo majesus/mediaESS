@@ -61,7 +61,7 @@
       const box=document.createElement('figure');box.className='chart panel chartcard sv2-chart'+(method==='countries'&&i===0?' rank-chart':'');
       box.innerHTML='<div class="panelhead"><span class="overline">Visualización '+String(i+1).padStart(2,'0')+'</span><span><button type="button" class="link sv2-svg">SVG ↓</button> <button type="button" class="link sv2-png">PNG ↓</button></span></div><figcaption class="cap"><span>'+A.esc(g.title)+'</span><span>n = '+f(r.n,0)+'</span></figcaption><svg viewBox="'+g.viewBox+'" role="img" aria-label="'+A.esc(g.title)+'">'+g.svg+'</svg><p class="hint">'+A.esc(g.note)+'</p><p class="hint sv2-chart-status" aria-live="polite"></p>';
       const chips=[['Muestra','n = '+f(r.n,0)],['Análisis','Exploratorio · '+(metadata.design?'ponderado con diseño':'validación interna ponderada')],['Variable',c.y]];
-      if(c.x)chips.push(['Variable X',c.x]);if(c.a&&c.b)chips.push(['Grupos','A = '+c.a+'; B = '+c.b]);if(metadata.design&&finite(metadata.design.dfInferencia))chips.push(['gl de inferencia',f(metadata.design.dfInferencia,0)]);
+      if(c.x)chips.push(['Variable X',c.x]);if(c.a&&c.b)chips.push(['Grupos','A = '+c.a+'; B = '+c.b]);if(method==='gap'&&i===1)chips.push(['gl de inferencia','los del diseño de cada país']);else if(metadata.design&&finite(metadata.design.dfInferencia))chips.push(['gl de inferencia',f(metadata.design.dfInferencia,0)]);
       if(method==='equivGap')chips.push(['Margen','±'+f(r.margin*(r.proportion?100:1),2)+(r.proportion?' pp':' unidades')]);
       if(method==='distribution')chips.push(['Cortes','≤ '+r.low+'; ≥ '+r.high]);
       if(method==='decomposition')chips.push(['Características',r.covariates.join(', ')]);

@@ -129,6 +129,30 @@
     if(Number.isFinite(e.r))return [row('Correlación',e.r,e.ci)];
     return [];
   }
-  return { ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, TOL_VAR: TOL_VAR, pValido: pValido, alfaValido: alfaValido, decision: decision, elige: elige, familia: familia,
+  // E03 (12-dic): formato de cifras e intervalos. Nunca «−0,000»: el cero exacto se escribe sin signo y un valor distinto de cero que
+  // redondearía a cero gana decimales hasta mostrar su primera cifra significativa (máximo 8). La posición de un intervalo respecto
+  // del valor de referencia (0 para diferencias, 1 para razones) se decide con las cifras sin redondear, antes de formatear.
+  function numero(v, d) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
+    if (v === 0) v = 0;   // −0 → 0
+    var dd = d;
+    while (dd < 8 && v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -dd)) dd++;
+    if (v === 0) return (0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+    if (Number(v.toFixed(dd)) === 0) return v.toExponential(1).replace('.', ',');
+    return v.toLocaleString('es-ES', { minimumFractionDigits: dd, maximumFractionDigits: dd });
+  }
+  function posicion(lo, hi, ref) {
+    var r = ref === undefined || ref === null ? 0 : ref;
+    if (typeof lo !== 'number' || typeof hi !== 'number' || !Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+    return lo <= r && r <= hi ? 'incluye' : 'excluye';
+  }
+  function marcaIntervalo(lo, hi, ref) { var p = posicion(lo, hi, ref), r = ref === undefined || ref === null ? 0 : ref; return p ? p + ' ' + (r === 0 ? 'cero' : r === 1 ? 'uno' : String(r)) : ''; }
+  /** Intervalo «lo a hi», con la marca «incluye/excluye cero (uno)» cuando se indica la referencia. */
+  function intervalo(lo, hi, d, ref) {
+    if (typeof lo !== 'number' || typeof hi !== 'number' || !Number.isFinite(lo) || !Number.isFinite(hi)) return '—';
+    var t = numero(lo, d) + ' a ' + numero(hi, d);
+    return ref === undefined || ref === null ? t : t + ' (' + marcaIntervalo(lo, hi, ref) + ')';
+  }
+  return { numero: numero, posicion: posicion, marcaIntervalo: marcaIntervalo, intervalo: intervalo, ALPHA: ALPHA, MIN_N: MIN_N, MIN_PSU: MIN_PSU, TOL_VAR: TOL_VAR, pValido: pValido, alfaValido: alfaValido, decision: decision, elige: elige, familia: familia,
     seDesdeVarianza: seDesdeVarianza, contraste: contraste, etiqueta: etiqueta, fiabilidad: fiabilidad, resumen:resumen, sensibilidadPublicacion:sensibilidadPublicacion, filasAvanzadas:filasAvanzadas,filasConsola:filasConsola };
 });

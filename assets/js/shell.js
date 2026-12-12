@@ -7,29 +7,71 @@
     { n: '04', l: 'Prueba t', m: 'manual', t: 't' }, { n: '05', l: 'ANOVA', m: 'manual', t: 'anova' }, { n: '06', l: 'Dos factores', m: 'manual', t: 'two' },
     { n: '07', l: 'Correlación', m: 'manual', t: 'cor' }, { n: '08', l: 'Países · diseño muestral', m: 'cty' }, { n: '09', l: 'Clusterización', m: 'clu' }, { n: '10', l: 'Regresión', m: 'reg' }, { n: '11', l: 'Inferencia avanzada', special: 'survey2' }, { n: '12', l: 'Valores culturales · Schwartz', special: 'schwartz' }
   ];
-  var nav = $('mtabs'), special = null;
+  var nav = $('mtabs'), special = null, MOBILE = '(max-width: 700px)';
   nav.innerHTML = TABS.map(function (t, i) {
     if (t.t === 'two') return ''; // Conservar los identificadores de las otras secciones.
     var number = String(i < 5 ? i + 1 : i).padStart(2, '0');
     return '<button type="button" data-i="' + i + '"><em>' + number + '</em>' + esc(t.l) + '</button>';
-  }).join('');
-  function sync() {
+  }).join('') + '<button type="button" class="mtabs-toggle" id="mtabs-toggle" aria-expanded="false" aria-controls="mtabs"><em>＋</em>Elegir técnica</button>';
+  // U02 (12-dic): en pantallas estrechas el menú se pliega al módulo activo y a «Elegir técnica»; la pregunta va antes que el ámbito.
+  var toggle = $('mtabs-toggle');
+  function setOpen(open) { nav.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); toggle.querySelector('em').textContent = open ? '−' : '＋'; }
+  toggle.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!nav.classList.contains('open')); if (nav.classList.contains('open')) { var first = nav.querySelector('button[data-i]:not(.on):not(:disabled)'); if (first && e.detail === 0) first.focus(); } });
+  var ask = document.querySelector('main.layout aside .step'), askHome = ask && ask.parentNode, askNext = ask && ask.nextSibling, askFirst = document.createElement('section');
+  askFirst.className = 'panel ask-first'; askFirst.id = 'ask-first'; askFirst.setAttribute('aria-label', '¿Qué quieres averiguar?');
+  nav.parentNode.insertBefore(askFirst, document.querySelector('.toolbar'));
+  function placeAsk() {
+    if (!ask) return; var narrow = matchMedia(MOBILE).matches;
+    if (narrow && ask.parentNode !== askFirst) askFirst.appendChild(ask);
+    else if (!narrow && ask.parentNode !== askHome) askHome.insertBefore(ask, askNext);
+    askFirst.hidden = !narrow || !!special;
+  }
+  var mq = matchMedia(MOBILE); if (mq.addEventListener) mq.addEventListener('change', placeAsk); else if (mq.addListener) mq.addListener(placeAsk);
+  function current() {
     var cur = st.mode === 'auto' ? 0 : st.mode === 'manual' ? 1 + ['chi', 'bin', 't', 'anova', 'two', 'cor'].indexOf(st.tab) : st.mode === 'cty' ? 7 : st.mode === 'clu' ? 8 : 9;
-    var cty = document.querySelector('#modeseg [data-m=cty]');
     if (special) cur = TABS.findIndex(function (t) { return t.special === special; });
-    nav.querySelectorAll('button').forEach(function (b) { var i = Number(b.dataset.i); b.classList.toggle('on', i === cur || (cur === 5 && i === 4)); b.setAttribute('aria-pressed', String(b.classList.contains('on'))); b.disabled = i === 7 && !!(cty && cty.disabled); });
+    return cur === 5 ? 4 : cur;
+  }
+  function sync() {
+    var cur = current(), cty = document.querySelector('#modeseg [data-m=cty]');
+    nav.querySelectorAll('button[data-i]').forEach(function (b) { var i = Number(b.dataset.i); b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', String(b.classList.contains('on'))); b.disabled = i === 7 && !!(cty && cty.disabled); });
     document.querySelector('main.layout').hidden = !!special;
     document.querySelector('.toolbar').hidden = special === 'schwartz';
     $('variable-types').hidden = special === 'schwartz' || st.meta.id !== 'up';
     $('survey2').hidden = special !== 'survey2'; $('schwartz').hidden = special !== 'schwartz';
+    placeAsk(); record(cur);
   }
   const views=new Map();
-  EXT.onData.push(()=>views.clear());
+  EXT.onData.push(()=>{views.clear();quiet=true;setTimeout(()=>{quiet=false;},0);});   // un cambio de modo causado por la carga de datos no es una navegación
   function viewKey(){return st.mode==='manual'?st.tab:st.mode;}
-  nav.addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b || b.disabled) return; var t = TABS[+b.getAttribute('data-i')];
+  // U03 (12-dic): el historial del navegador registra solo los cambios de módulo (no los de variables, países ni datos). El estado guarda
+  // únicamente el número de módulo; la URL no cambia, de modo que no lleva microdatos, selecciones ni nombres de archivos importados.
+  var recorded = null, restoring = false, quiet = false;
+  function record(cur) {
+    if (!window.history || !history.replaceState) return;
+    if (recorded === null || restoring || quiet) { history.replaceState(Object.assign({}, history.state, { mediaESSModule: cur }), ''); recorded = cur; return; }
+    if (cur !== recorded) { history.pushState({ mediaESSModule: cur }, ''); recorded = cur; }
+  }
+  // U01 (12-dic): al cambiar de módulo en una pantalla estrecha, el destino queda arriba: la pregunta (o el ámbito) en 01–09, la barra
+  // de datos y ámbito en 10 y la cabecera propia en 11. El foco pasa al encabezado del destino en móvil y al activar con el teclado.
+  function destination() {
+    if (special === 'schwartz') return { box: $('schwartz'), focus: $('schwartz').querySelector('h2') };
+    if (special === 'survey2') return { box: document.querySelector('.toolbar'), focus: $('survey2').querySelector('h2') };
+    var q = !askFirst.hidden && askFirst.contains(ask);
+    return { box: q ? askFirst : document.querySelector('.toolbar'), focus: q ? ask.querySelector('label') : document.querySelector('.toolbar .toolbar-h') };
+  }
+  function land(keyboard) {
+    var narrow = matchMedia(MOBILE).matches; if (!narrow && !keyboard) return;
+    var d = destination();
+    if (narrow && d.box) d.box.scrollIntoView({ block: 'start' });
+    if (d.focus) { if (!d.focus.hasAttribute('tabindex')) d.focus.setAttribute('tabindex', '-1'); d.focus.focus({ preventScroll: true }); }
+  }
+  function activate(idx, opt) {
+    opt = opt || {}; var t = TABS[idx]; if (!t) return;
+    var same = current() === idx;
     if(!special) views.set(viewKey(), {sel:JSON.parse(JSON.stringify(st.sel)),scope:JSON.stringify(st.ctys)});
-    if (t.special) { special = t.special; sync(); return; }
+    setOpen(false);
+    if (t.special) { special = t.special; sync(); if (!same) land(opt.keyboard); return; }
     special = null;
     if (window.__essCards) window.__essCards.reset();
     if (t.m !== 'manual') { if (st.mode !== t.m) document.querySelector('#modeseg [data-m=' + t.m + ']').click(); }
@@ -41,9 +83,19 @@
     const saved=views.get(viewKey());
     if(saved && saved.scope===JSON.stringify(st.ctys)){st.sel=saved.sel;A.renderAll();}
     else if (window.__essCards) window.__essCards.enter();
-    if(matchMedia('(max-width: 700px)').matches) document.querySelector('.toolbar').scrollIntoView();
+    if (!same) land(opt.keyboard);
+  }
+  nav.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-i]'); if (!b || b.disabled) return;
+    activate(+b.getAttribute('data-i'), { keyboard: e.detail === 0 });
+  });
+  window.addEventListener('popstate', function (e) {
+    var m = e.state && e.state.mediaESSModule; if (typeof m !== 'number' || m === current()) return;
+    var b = nav.querySelector('button[data-i="' + m + '"]'); if (b && b.disabled) return;
+    restoring = true; try { activate(m, {}); } finally { restoring = false; recorded = current(); }
   });
   EXT.after.push(sync); EXT.reset.push(sync); sync();
+  A.module = { current: current, activate: activate };
 
   $('reset').addEventListener('click', function () { if (window.__essCards) window.__essCards.reset(); A.setDefaults(); A.renderAll(); });
   $('svgx').addEventListener('click', function () { $('dlsvg').click(); });
