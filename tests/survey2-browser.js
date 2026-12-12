@@ -6,6 +6,8 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
   try{
     const page=await b.newPage({viewport:{width:390,height:844}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
+    // U02: en pantallas estrechas el menú se pliega; para cambiar de módulo se abre primero «Elegir técnica».
+    const tab=async i=>{const btn=page.locator('#mtabs button[data-i="'+i+'"]');if(!(await btn.isVisible())&&await page.locator('#mtabs-toggle').isVisible())await page.click('#mtabs-toggle');await btn.click();};
     await page.route('**/*',r=>{
       let u=new URL(r.request().url());if(u.hostname!=='localhost')return r.abort();
       let p=path.join(ROOT,decodeURIComponent(u.pathname));
@@ -15,7 +17,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.goto('http://localhost/index.html');
     await page.waitForFunction(()=>window.__ess?.st?.full && document.querySelector('#asCase')?.value==='0' && document.querySelector('#headline:not([hidden])'));
     assert.equal(await page.evaluate(()=>window.__ess.st.mode),'auto');
-    await page.click('#mtabs [data-i="4"]');
+    await tab(4);
     await page.click('#reset');
     // Comprobar ANOVA de la valoración de la inmigración por tramo de edad, con sexo como control e interacción
     assert.deepEqual(await page.evaluate(()=>{const s=window.__ess.st;return [s.mode,s.tab,s.sel.y,s.sel.x,s.sel.z,!!s.sel.zi];}),['manual','anova','imwbcnt','edad_t','sexo',true]);
@@ -61,7 +63,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
         assert.match(legacy.screen.table, /31,78/);
         assert.match(legacy.screen.table, /0,310/);
       }
-      await page.locator('#mtabs button[data-i="4"]').click();
+      await tab(4);
       await page.selectOption('#controls select[data-k="y"]', 'rlgdgr');
       await page.selectOption('#controls select[data-k="x"]', 'edad_t');
       await page.selectOption('#controls select[data-k="z"]', 'sexo');
@@ -91,20 +93,20 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
       }
     }
     await page.locator('#figxWrap').evaluate(e => { e.open = false; });
-    await page.locator('#mtabs button[data-i="0"]').click();
+    await tab(0);
     await page.waitForFunction(()=>window.__ess.st.mode==='auto'&&document.querySelector('#headline:not([hidden])'));
     await page.evaluate(()=>window.__essCards.load(0));
     await page.waitForFunction(()=>document.querySelector('#asCase')?.value==='0');
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'0');
     assert.equal(await page.evaluate(()=>window.__ess.st.mode),'auto');
-    assert.equal(await page.locator('#mtabs button').count(),11);
-    assert.equal(await page.locator('#mtabs button').filter({ hasText: 'Dos factores' }).count(),0);
+    assert.equal(await page.locator('#mtabs button[data-i]').count(),11);
+    assert.equal(await page.locator('#mtabs button[data-i]').filter({ hasText: 'Dos factores' }).count(),0);
     assert.equal(await page.locator('#tabs [data-t="two"]').count(),0);
     assert(await page.locator('#survey2').isHidden());
     assert(await page.locator('#schwartz').isHidden());
     assert(await page.locator('#proposals').isVisible());
     // D3: el módulo avanzado muestra el estado de fiabilidad y la familia Holm con el contrato único
-    await page.locator('#mtabs button[data-i="10"]').click();
+    await tab(10);
     await page.waitForSelector('#sv2-method');
     assert.deepEqual(await page.evaluate(()=>window.__ess.st.ctys),['ES']);
     await page.selectOption('#sv2-method','claim');
@@ -142,12 +144,12 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
     assert.deepEqual(await page.$$eval('#sv2-method option',o=>o.map(x=>x.value)),['countries','gap','adjusted','ordinal','holdout','cluster','claim','distribution','equivGap','decomposition']);
     const same=await page.evaluate(()=>{const A=window.__ess,B=A.st.ds.byK,v=k=>B[k].v,M=window.Survey2,d=M.design(v('anweight'),v('stratum'),v('psu'),v('cntry'));const r=M.cross(d,v('sexo'),v('fuma')),c=A.calc.chi({x:'sexo',y:'fuma',yates:true,gof:false});const p=M.correlation(d,v('edad'),v('ppltrst')),q=A.calc.cor({x:'edad',y:'ppltrst'});return c.dsg&&Math.abs(c.p-r.p)<1e-12&&Math.abs(c.dsg.F-r.F)<1e-12&&q.dsg&&Math.abs(q.dsg.r-p.m)<1e-12&&Math.abs(q.p-p.p)<1e-12;});assert(same,'Rao–Scott y Pearson siguen disponibles con diseño en 02 y 07');
-    await page.locator('#mtabs button[data-i="4"]').click();
+    await tab(4);
     await page.evaluate(()=>{const A=window.__ess;Object.assign(A.st.sel,{y:'stflife',x:'estudios',z:''});A.renderAll();});
     assert.match(await page.locator('#post').innerText(),/IC 95 % simultáneo \(Bonferroni\)/i);
     assert.equal(await page.locator('#chartsKey .subchart[data-kind="pairIntervals"] svg').count(),1);
     const [pairExport]=await Promise.all([page.waitForEvent('download'),page.locator('#chartsKey .subchart[data-kind="pairIntervals"] button').first().click()]);assert.match(fs.readFileSync(await pairExport.path(),'utf8'),/Bonferroni/);
-    await page.locator('#mtabs button[data-i="10"]').click();
+    await tab(10);
     await page.evaluate(()=>window.__ess.setCountries(['ES','PT','IT']));
     await page.selectOption('#sv2-method','countries');
     await page.selectOption('#sv2-y','stflife');
@@ -158,7 +160,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.match(await page.locator('#sv2-result').innerText(),/Puesto posible conservador/i);
     assert.equal(await page.evaluate(()=>window.__ess.f(null,0)),'—');
     await page.evaluate(()=>window.__ess.setCountries(['ES']));
-    await page.locator('#mtabs button[data-i="0"]').click();
+    await tab(0);
     await page.waitForFunction(()=>document.querySelector('#headline:not([hidden])'));
     // selectores de elección única: mismo desplegable que «marque los países», con radio y cierre al elegir
     assert.equal(await page.locator('#asCase + details.ssel').count(),1);
@@ -208,7 +210,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     const titular=await page.locator('.editorial-copy section').nth(0).locator('p').textContent();
     assert.equal(titular,'En España, las personas de 15 a 29 años se identifican más con la búsqueda de diversión y placer que las de 75 años o más');
     await page.keyboard.press('Escape');
-    await page.locator('#mtabs button[data-i="4"]').click();
+    await tab(4);
     const an=await page.evaluate(()=>window.__mediaESS.result);
     assert(an.dsg&&!an.exploratory&&!an.noP&&an.editorialInference.design&&Number.isFinite(an.editorialInference.p));
     assert.equal(await page.locator('.descriptives').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
@@ -237,7 +239,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert.match(gz.post,/Contraste de Wald/i);
     assert.match(gz.post,/estudios\s*\|\s*sexo/);
     assert.match(gz.code,/regTermTest\(fit, ~estudios\)/);
-    await page.locator('#mtabs button[data-i="7"]').click();
+    await tab(7);
     assert.equal(await page.locator('#mtabs button.on').getAttribute('data-i'),'7');
     await page.locator('#ctysel summary').click();
     await page.locator('#ctysel [data-ms="p0"]').click();
@@ -275,7 +277,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(await page.locator('#headline .contarlo-btn').evaluate(b=>b===document.activeElement));
     await page.locator('.descriptives summary').click();
     assert((await page.locator('.descriptives').innerText()).includes('Mediana'));
-    await page.locator('#mtabs button[data-i="9"]').click();
+    await tab(9);
     await page.waitForSelector('#headline');
     assert((await page.locator('#headline .universe').textContent()).includes('España'));
     // regresión múltiple sin predictor focal (por defecto): la tarjeta recorre cada predictor y el gráfico es el diagrama de coeficientes
@@ -327,12 +329,12 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     assert(editorial.includes('no demuestra que la diferencia sea nula'));assert(!/razón de|exp\(/.test(editorial));
     assert(editorial.includes('Edad (años)')&&editorial.includes('10.21338/ess11e04_2'));
     await page.keyboard.press('Escape');
-    await page.locator('#mtabs button[data-i="7"]').click();
+    await tab(7);
     await page.setViewportSize({width:1440,height:900});
     assert(await page.locator('#headline').isVisible());
     await page.locator('#ctysel summary').click();
     await page.locator('#ctysel [data-ms="all"]').click();
-    await page.locator('#mtabs button[data-i="10"]').click();
+    await tab(10);
     assert(await page.locator('main.layout').isHidden());
     await page.waitForSelector('#sv2-run',{timeout:30000});
     await page.selectOption('#sv2-method','countries');
@@ -375,7 +377,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     await page.click('#sv2-run');
     assert((await page.locator('#sv2-result').textContent()).includes('Evolución en muestras independientes'), await page.locator('#sv2-result').textContent());
     const items=await page.evaluate(()=>window.Schwartz.items);
-    await page.locator('#mtabs button[data-i="11"]').click();
+    await tab(11);
     assert(await page.locator('#survey2').isHidden());
     const pvq=[['essround','edition','cntry','anweight','stratum','psu','gndr','agea',...items].join(',')];
     for(let p=1;p<=8;p++)for(let i=0;i<4;i++)pvq.push([11,'2.0','ES',1,1,p,1+i%2,25,...items.map((_,j)=>1+(p+i+j)%6)].join(','));
@@ -435,7 +437,7 @@ const ROOT=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'applic
     // (página nueva: en la pestaña del PVQ el panel de tipos, con el botón del manifiesto, está oculto)
     await page.goto('http://localhost/index.html');
     await page.waitForFunction(()=>window.__ess?.st?.full&&document.querySelector('#headline:not([hidden])'));
-    await page.locator('#mtabs button[data-i="10"]').click();
+    await tab(10);
     await page.selectOption('#sv2-method','distribution');
     await page.selectOption('#sv2-x','sexo');
     await page.selectOption('#sv2-y','stflife');

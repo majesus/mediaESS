@@ -121,9 +121,11 @@
     const supportDf=Math.min(d.df,...r.supportDf),df2s=df1*supportDf;
     return {F,df1,df2,p:S.pF(F,df1,df2),conservativeTest:{stat:F,df:supportDf,df1,df2:df2s,p:supportDf>0?S.pF(F,df1,df2s):NaN,noInference:supportDf<=0},n,df:d.df,v:Math.sqrt(chisq/(n*Math.min(nr-1,nc-1))),cells:labels.map((l,i)=>({x:l[0],y:l[1],n:observed[i],prop:p[i],rowProp:p[i]/rm[Math.floor(i/nc)]}))};
   }
+  // gl del diseño de cada país: PSU − estratos del país (todas las PSU, con o sin respuesta válida), la misma referencia que la pestaña 07.
+  const countryDf=(d,labels)=>labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
   function countries(d,y){
     const labels=[...new Set(d.country)].sort(),r=means(d,labels.map(()=>y),labels.map(v=>d.country.map(c=>c===v))),k=labels.length;
-    const dfs=labels.map(label=>sum([...d.groups.entries()].filter(([key])=>JSON.parse(key)[0]===label).map(([,g])=>g.size-1)));
+    const dfs=countryDf(d,labels);
     const rows=labels.map((label,i)=>({...safe(()=>estimate(r.m[i],Math.sqrt(r.V[i][i]),dfs[i]),r.m[i],dfs[i]),label,n:r.n[i],psu:r.psu[i],supportDf:r.supportDf[i],sensitivity:sensitivity({...r,df:dfs[i]},labels.map((_,j)=>Number(j===i))),thin:r.thin[i],best:1,worst:k,conservativeBest:1,conservativeWorst:k}));
     const m=k*(k-1)/2;let nonEstimablePairs=0;
     for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
@@ -141,10 +143,14 @@
     const countries=[...new Set(d.country)].sort();
     const values=countries.flatMap(()=>[y,y]), domains=countries.flatMap(c=>[a,b].map(v=>g.map((x,i)=>x===v&&d.country[i]===c)));
     let r=means(d,values,domains),k=countries.length;
-    const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;return {...safe(()=>contrast(r,a),r.m[2*j]-r.m[2*j+1],d.df),sensitivity:sensitivity(r,a),label,nA:r.n[2*j],nB:r.n[2*j+1],supportDf:Math.min(r.supportDf[2*j],r.supportDf[2*j+1]),thin:r.thin[2*j]||r.thin[2*j+1]};});
+    // E01 (12-dic): la covarianza se estima de forma conjunta, pero cada brecha nacional usa los gl del diseño de su país
+    // (PSU − estratos del país), igual que la pestaña 07 y que countries(). Las brechas agregadas conservan los gl del conjunto.
+    const dfs=countryDf(d,countries);
+    const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;const rc={...r,df:dfs[j]};return {...safe(()=>contrast(rc,a),r.m[2*j]-r.m[2*j+1],dfs[j]),sensitivity:sensitivity(rc,a),label,dfPolicy:'gl-nacionales',nA:r.n[2*j],nB:r.n[2*j+1],supportDf:Math.min(r.supportDf[2*j],r.supportDf[2*j+1]),thin:r.thin[2*j]||r.thin[2*j+1]};});
     const raw=means(d,[y,y],[g.map(x=>x===a),g.map(x=>x===b)]);
     const equal=safe(()=>contrast(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k)),NaN,d.df);
-    equal.sensitivity=sensitivity(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k));return {rows,equal,raw:{...safe(()=>contrast(raw,[1,-1]),raw.m[0]-raw.m[1],d.df),sensitivity:sensitivity(raw,[1,-1])},n:sum(raw.n),df:d.df};
+    equal.sensitivity=sensitivity(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k));equal.dfPolicy='gl-conjunto';
+    return {rows,equal,raw:{...safe(()=>contrast(raw,[1,-1]),raw.m[0]-raw.m[1],d.df),sensitivity:sensitivity(raw,[1,-1]),dfPolicy:'gl-conjunto'},n:sum(raw.n),df:d.df,dfPolicy:{paises:'gl del diseño de cada país (PSU − estratos del país), como la pestaña 07',agregadas:'gl del diseño de todos los países seleccionados',covarianza:'Taylor conjunta de todos los dominios'}};
   }
   // Post-estimation standardization for an additive country-fixed-effects model
   // with group-by-numeric-covariate interaction. Covariate distribution treated fixed.

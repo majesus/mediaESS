@@ -659,6 +659,25 @@
     return ' <strong>Implicación práctica</strong>: asociación detectable bajo el contraste clásico, con un efecto '+eff+'. Es exploratoria, sin ajuste por diseño ESS; no acredita generalización ni utilidad predictiva. Valide cualquier segmentación antes de aplicarla.';
   }
 
+  // E02 (12-dic): recuento de pares separado en previstos, estimables y significativos. Un p no estimable (NaN) no es «no significativo»
+  // y no entra en ningún recuento de significación; si ninguno es estimable, el botón lo dice y no muestra «0 de m».
+  function pairsCount(ps, m, reason) {
+    var est = ps.filter(function (p) { return window.Resultado.pValido(p); }), sig = est.filter(function (p) { return p < .05; }).length;
+    var c = { previstos: m, estimables: est.length, significativos: est.length ? sig : null, noEstimables: m - est.length };
+    c.label = !est.length ? m + (m === 1 ? ' diferencia observada' : ' diferencias observadas') + '. Ninguna comparación estimable' + (reason ? ' porque ' + reason : '') :
+      est.length < m ? sig + ' de ' + est.length + ' pares estimables difieren (p<sub>Holm</sub> &lt; 0,05); ' + c.noEstimables + ' de ' + m + ' no estimables' :
+      sig + ' de ' + m + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)';
+    c.stat = !est.length ? 'no estimables' : est.length < m ? sig + ' / ' + est.length + ' estimables' : sig + ' / ' + m;
+    c.button = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + c.label + '</span><i aria-hidden="true">Ver tabla ▸</i></button>';
+    return c;
+  }
+  // Lectura del contraste global condicionada a su resultado: «hay diferencias en algún sitio» solo si p < 0,05.
+  function anovaEvidence(head, p, reason) {
+    return window.Resultado.elige(p, head + '. Indica que hay diferencias entre las medias en algún sitio; las comparaciones por pares dicen dónde.',
+      head + '. No se detectan diferencias entre las medias; no demuestra que sean iguales. Las comparaciones por pares se muestran solo como referencia.',
+      'Contraste no estimable' + (reason ? ': ' + reason : '') + '. Las medias y sus diferencias se describen, pero no puede concluirse si difieren en la población.');
+  }
+
   // ------------------------------------------------------------------ inferencia con diseño muestral en los contrastes 01–05
   // Capa sobre assets/js/disenio.js (Survey2: linealización de Taylor, política «fail»); referencia: R survey.
   function dsg(kind, ctx) {
@@ -924,39 +943,39 @@
     var a = S.anovaOneWay(gs), eff = S.magnitude(a.eta2, [.01, .06, .14]), o = { tree: 'anova', n: gs.reduce(function (z, g) { return z + g.length; }, 0) };
     o.test = 'ANOVA de un factor'; o.why = 'X ≥ 3 grupos · Y numérica'; if (gs.length === 2) o.why = 'X 2 grupos · Y numérica (F = t²)'; o.p = a.p;
     o.editorialClassic={kind:'anova',y:cy.l,x:cx.l,eta2:a.eta2,groups:labs.map(function(l,i){return {label:l,mean:a.st[i].m};}),pairs:a.pairs.map(function(q){return {a:labs[q.i],b:labs[q.j],p:q.pb};})};
-    o.stats = [['F (' + a.d1 + '; ' + a.d2 + ')', f(a.F, 2)], ['η²', f(a.eta2, 3)], ['pares sig.', a.pairs.filter(function (q) { return q.pb < .05; }).length + ' / ' + a.m]];
+    var pc = pairsCount(a.pairs.map(function (q) { return q.pb; }), a.m, a.reason); o.pairsCount = pc;
+    o.stats = [['F (' + a.d1 + '; ' + a.d2 + ')', f(a.F, 2)], ['η²', f(a.eta2, 3)], ['pares sig.', pc.stat]];
     // A11: IC t de cada media con la varianza residual común del ANOVA (a.st[i].ci, calculado por el motor con gl residuales); no una aproximación normal 1,96·s/√n.
-    o.svg = chartMeans(labs, a.st, a.gm, 'Media e IC 95 % t con varianza residual común · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
+    o.svg = chartMeans(labs, a.st, a.gm, a.noInference ? 'Media de cada grupo · sin IC: ' + a.reason : 'Media e IC 95 % t con varianza residual común · eje ampliado al rango de las medias'); o.cap = cy.l + ' según ' + cx.l.toLowerCase();
     var hi = 0, lo = 0; a.st.forEach(function (g, j) { if (g.m > a.st[hi].m) hi = j; if (g.m < a.st[lo].m) lo = j; });
     o.verdict = vdD(a.p, cx, cy, dirGrp(cy, labs[hi], true)); o.tree = 'anova'; o.eff = eff;
-    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(eff, a.p, cx.l, cy.l);
-    window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
-    o.three = [['Evidencia', 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)) + '. El ANOVA solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
+    o.read = 'La media va de ' + f(a.st[lo].m, 2) + ' (' + labs[lo] + ') a ' + f(a.st[hi].m, 2) + ' (' + labs[hi] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (efecto ' + eff + '). ' + (a.noInference ? 'Ni el contraste global ni las comparaciones por pares son estimables porque ' + a.reason + '; las diferencias entre medias son descriptivas.' : 'Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.') + planning(eff, a.p, cx.l, cy.l);
+    window.__bonf = { an: a, labs: labs, st: a.st, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k), count: pc, reason: a.reason };
+    o.three = [['Evidencia', anovaEvidence('F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)), a.p, a.reason)],
       ['Tamaño', 'Las medias van de ' + f(a.st[lo].m, 2) + ' («' + labs[lo] + '») a ' + f(a.st[hi].m, 2) + ' («' + labs[hi] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(a.eta2 * 100, 1) + ' % de la varianza (η² ' + eff + ').'],
       ['Relevancia', relevance(a.p, eff, '«' + cx.l + '»')]];
-    var sg = a.pairs.filter(function (q) { return q.pb < .05; }).length;
-    o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sg + ' de ' + a.m + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
+    o.post = pc.button;
     var code = head() + rFactor(fx) + rRestrict + '\nmod <- aov(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos)\nanova(mod)\naggregate(' + rn(cy.k) + ' ~ ' + fname(fx) + ', data = datos, mean)\npairwise.t.test(datos$' + rn(cy.k) + ', ' + rRef(fx) + ', p.adjust.method = "holm")';
     var D = dsg('groups', { y: cy.v, g: lab(fx).map(function (l) { return labs.indexOf(l) >= 0 ? l : null; }) });
     if (D && D.ok) {
       var r = D.r, effD = S.magnitude(r.eta2, [.01, .06, .14]), rowsD = labs.map(function (l) { return r.rows.filter(function (x) { return x.label === l; })[0]; }), mD = rowsD.length * (rowsD.length - 1) / 2;
       var stD = rowsD.map(function (g) { return { n: g.n, m: g.m, sd: g.sd, ci: [g.lo, g.hi] }; }), prD = [];
       r.pairs.forEach(function (q) { var i = labs.indexOf(q.a), j = labs.indexOf(q.b), lo = Math.min(i, j), hi = Math.max(i, j); prD.push({ i: lo, j: hi, p: q.p, pb: q.pHolm, diff: stD[hi].m - stD[lo].m }); });
-      var sgD = prD.filter(function (q) { return q.pb < .05; }).length, hiD = 0, loD = 0;
+      var pcD = pairsCount(prD.map(function (q) { return q.pb; }), mD, r.test && r.test.noInference ? r.test.reason : null), hiD = 0, loD = 0; o.pairsCount = pcD;
       stD.forEach(function (g, j) { if (g.m > stD[hiD].m) hiD = j; if (g.m < stD[loD].m) loD = j; });
       o.test = 'ANOVA de un factor · Wald con diseño (ESS)'; o.p = r.p; o.n = r.n; o.eff = effD; o.tree = 'anova';
       o.editorialClassic = { kind: 'anova', y: cy.l, x: cx.l, eta2: r.eta2, groups: labs.map(function (l, i) { return { label: l, mean: stD[i].m }; }), pairs: prD.map(function (q) { return { a: labs[q.i], b: labs[q.j], p: q.pb }; }) };
-      o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', sgD + ' / ' + mD]];
+      o.stats = [['F Wald (' + r.q + '; ' + f(r.df, 0) + ')', f(r.F, 2)], ['η² pond.', f(r.eta2, 3)], ['pares sig.', pcD.stat]];
       o.svg = chartMeans(labs, stD, r.gm, 'Media ponderada e IC 95 % de diseño · eje ampliado al rango de las medias');
       // Reutiliza exactamente los contrastes del motor (A − B) y su IC familiar.
       if(window.MediaESSAdvancedCharts){var fg=window.MediaESSAdvancedCharts.charts('groups',r,{})[1];if(fg)o.charts2=[{kind:'pairIntervals',title:fg.title,note:fg.note,svg:fg.svg,h:Number(fg.viewBox.split(' ')[3]),exportable:true}];}
       o.verdict = vdD(r.p, cx, cy, dirGrp(cy, labs[hiD], true));
       o.read = 'La media ponderada va de ' + f(stD[loD].m, 2) + ' (' + labs[loD] + ') a ' + f(stD[hiD].m, 2) + ' (' + labs[hiD] + '); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (efecto ' + effD + '). Los valores p de los pares se ajustan con el procedimiento de Holm para controlar el error por comparaciones múltiples.' + planning(effD, r.p, cx.l, cy.l, true);
-      window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k) };
-      o.three = [['Evidencia', 'F de Wald(' + r.q + '; ' + f(r.df, 0) + ') = ' + f(r.F, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)) + '. Solo indica que «hay diferencias en algún sitio»; las comparaciones por pares dicen dónde.'],
+      window.__bonf = { an: { pairs: prD, m: mD }, labs: labs, st: stD, xl: cx.l, yl: cy.l, scale: !!st.meta.ess && /^(i_|v_)/.test(cy.k), count: pcD };
+      o.three = [['Evidencia', anovaEvidence('F de Wald(' + r.q + '; ' + f(r.df, 0) + ') = ' + f(r.F, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 4)), r.p, r.test && r.test.reason)],
         ['Tamaño', 'Las medias ponderadas van de ' + f(stD[loD].m, 2) + ' («' + labs[loD] + '») a ' + f(stD[hiD].m, 2) + ' («' + labs[hiD] + '»); ' + cx.l.toLowerCase() + ' se asocia con el ' + f(r.eta2 * 100, 1) + ' % de la varianza ponderada (η² ' + effD + ').'],
         ['Relevancia', relevance(r.p, effD, '«' + cx.l + '»', true)]];
-      o.post = '<button type="button" class="bbtn" id="bbtn"><span><b>Comparaciones por pares · Holm</b>' + sgD + ' de ' + mD + ' pares difieren (p<sub>Holm</sub> &lt; 0,05)</span><i aria-hidden="true">Ver tabla ▸</i></button>';
+      o.post = pcD.button;
       o.post += '<b class="post-h">Diferencias entre todos los pares · IC simultáneos</b><div class="datawrap"><table><thead><tr><th>Grupo A − grupo B</th><th>Diferencia</th><th>EE (Taylor)</th><th>IC 95 % simultáneo (Bonferroni)</th><th>p Holm</th></tr></thead><tbody>'+r.pairs.map(function(q){return '<tr><td>'+esc(q.a)+' − '+esc(q.b)+'</td><td>'+f(q.m,3)+'</td><td>'+f(q.se,3)+'</td><td>'+(q.noInference?'No estimable':f(q.lo,3)+' a '+f(q.hi,3))+'</td><td>'+fp(q.pHolm)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">Se contrastan los '+mD+' pares. Holm ajusta los valores p; Bonferroni proporciona intervalos simultáneos con cobertura familiar nominal del 95 %. Un intervalo puede incluir cero aunque p Holm sea inferior a 0,05. Ninguno acredita equivalencia.</p>';
       dsgDone(o, D, 'F(' + a.d1 + '; ' + a.d2 + ') = ' + f(a.F, 2) + ', p ' + (a.p < .001 ? '< 0,001' : '= ' + f(a.p, 4)));
       if(o.sensitivity.partial){o.verdict=window.Resultado.elige(r.p,'El contraste global detecta diferencias; consulte los pares robustos.','El contraste global no detecta diferencias.','Contraste global no estimable.');o.editorialClassic.pairs=o.editorialClassic.pairs.map(function(p){var q=r.pairs.find(function(t){return t.a===p.a&&t.b===p.b||t.a===p.b&&t.b===p.a;});return Object.assign({},p,{p:q&&Number.isFinite(q.sensitivity.pHolm)&&q.sensitivity.pHolm<.05?p.p:null});});if(o.charts2)o.charts2.forEach(function(c){c.note+=' IC de referencia; consulte la sensibilidad de cada par.';});}
@@ -1030,10 +1049,19 @@
   };
 
   // Pendiente en lenguaje transversal (comparación entre personas, no cambio en una persona); paso de 10 unidades solo si X recorre ≥ 30.
-  function slopeRead(cx, cy, b, xs) {
+  // E04 (12-dic): una pendiente nula no tiene dirección. Se trata como nula si b = 0 o |r| < 1e-12 (ruido de coma flotante); una pendiente
+  // pequeña distinta de cero conserva su signo y gana decimales hasta mostrar su primera cifra significativa (Resultado.numero).
+  function slopeIsZero(b, r) { return b === 0 || (Number.isFinite(r) && Math.abs(r) < 1e-12); }
+  var FLAT = 'La recta estimada es horizontal. Estos datos no muestran una tendencia lineal; no implica independencia, porque puede haber una relación no lineal (por ejemplo, en U)';
+  function slopeRead(cx, cy, b, xs, r) {
+    if (slopeIsZero(b, r)) return FLAT;
     var lo = Infinity, hi = -Infinity; xs.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; });
     var k = hi - lo >= 30 ? 10 : 1, step = k === 10 ? '10 ' + (cx.unit || 'unidades') : (cx.unit ? 'una unidad (' + cx.unit + ')' : 'un punto');
-    return 'Las personas con ' + step + ' más de «' + cx.l + '» puntúan, en promedio, ' + f(Math.abs(b * k), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' ' + (b > 0 ? 'más' : 'menos') + ' en «' + cy.l + '»';
+    return 'Las personas con ' + step + ' más de «' + cx.l + '» puntúan, en promedio, ' + window.Resultado.numero(Math.abs(b * k), 2) + (cy.unit ? ' ' + cy.unit : ' puntos') + ' ' + (b > 0 ? 'más' : 'menos') + ' en «' + cy.l + '»';
+  }
+  function slopeSize(cx, cy, b, r, tail) {
+    if (slopeIsZero(b, r)) return FLAT + tail;
+    return 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + window.Resultado.numero(Math.abs(b), 3);
   }
   calc.cor = function (s) {
     var cx = st.ds.byK[s.x], cy = st.ds.byK[s.y];
@@ -1047,9 +1075,9 @@
     o.stats = [['r', f(r.r, 3)], ['t (gl ' + r.df + ')', f(r.t, 2)], ['r²', f(r.r * r.r * 100, 1) + ' %']];
     o.svg = chartScatter(xs, ys, r, cx.l, cy.l); o.cap = cx.l + ' × ' + cy.l;
     o.verdict = vdD(r.p, cx, cy, dirCor(cx, cy, r.r)); o.tree = 'r';
-    o.read = slopeRead(cx, cy, r.b, xs) + '. La relación lineal con «' + cx.l + '» da cuenta del ' + f(r.r * r.r * 100, 1) + ' % de la variación de «' + cy.l + '» (r², efecto ' + eff + '); es una asociación, no una causa.' + planning(eff, r.p, cx.l, cy.l);
+    o.read = slopeRead(cx, cy, r.b, xs, r.r) + '. La relación lineal con «' + cx.l + '» da cuenta del ' + f(r.r * r.r * 100, 1) + ' % de la variación de «' + cy.l + '» (r², efecto ' + eff + '); es una asociación, no una causa.' + planning(eff, r.p, cx.l, cy.l);
     o.three = [['Evidencia', 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)) + '; IC 95 % de r: ' + f(r.ci[0], 2) + ' a ' + f(r.ci[1], 2) + '.'],
-      ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (r.b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + f(Math.abs(r.b), 3) + ' (recta: Y = ' + f(r.a, 2) + ' ' + (r.b < 0 ? '−' : '+') + ' ' + f(Math.abs(r.b), 3) + ' X). Se asocia con el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
+      ['Tamaño', slopeSize(cx, cy, r.b, r.r, '') + ' (recta: Y = ' + f(r.a, 2) + (slopeIsZero(r.b, r.r) ? '' : ' ' + (r.b < 0 ? '−' : '+') + ' ' + window.Resultado.numero(Math.abs(r.b), 3) + ' X') + '). Se asocia con el ' + f(r.r * r.r * 100, 1) + ' % de la varianza (efecto ' + eff + ').'],
       ['Relevancia', relevance(r.p, eff, 'esta relación') + ' Correlación no implica causalidad.']];
     o.post = '';
     var code = head() + 'cor.test(datos$' + rn(cx.k) + ', datos$' + rn(cy.k) + ')\nsummary(lm(' + rn(cy.k) + ' ~ ' + rn(cx.k) + ', data = datos))';
@@ -1063,9 +1091,9 @@
       if(Number.isFinite(q.kish))o.more=(o.more||[]).concat([['n efectivo Kish (solo pesos)',f(q.kish,0)]]);
       o.svg = chartScatter(xs, ys, { a: q.a, b: q.b }, cx.l, cy.l, 'recta de mínimos cuadrados ponderados (anweight)');
       o.verdict = vdD(q.p, cx, cy, dirCor(cx, cy, q.r));
-      o.read = slopeRead(cx, cy, q.b, xs) + ' (recta ponderada). La relación lineal con «' + cx.l + '» da cuenta del ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada de «' + cy.l + '» (r², efecto ' + effD + '); es una asociación, no una causa.' + planning(effD, q.p, cx.l, cy.l, true);
+      o.read = slopeRead(cx, cy, q.b, xs, q.r) + ' (recta ponderada). La relación lineal con «' + cx.l + '» da cuenta del ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada de «' + cy.l + '» (r², efecto ' + effD + '); es una asociación, no una causa.' + planning(effD, q.p, cx.l, cy.l, true);
       o.three = [['Evidencia', 'r ponderada = ' + f(q.r, 3) + ', EE = ' + f(q.se, 3) + ', t(' + f(q.df, 0) + ') = ' + f(tD, 2) + ' (escala de Fisher), p ' + (q.p < .001 ? '< 0,001' : '= ' + f(q.p, 3)) + '; IC 95 % (delta, escala de Fisher): ' + f(q.ci[0], 2) + ' a ' + f(q.ci[1], 2) + '.'],
-        ['Tamaño', 'Por cada unidad más de «' + cx.l + '», «' + cy.l + '» ' + (q.b > 0 ? 'es mayor' : 'es menor') + ' en promedio en ' + f(Math.abs(q.b), 3) + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
+        ['Tamaño', slopeSize(cx, cy, q.b, q.r, '') + ' (recta ponderada). Se asocia con el ' + f(q.r * q.r * 100, 1) + ' % de la variación ponderada (efecto ' + effD + ').'],
         ['Relevancia', relevance(q.p, effD, 'esta relación', true) + ' Correlación no implica causalidad.']];
       dsgDone(o, D, 'r = ' + f(r.r, 3) + ', t(' + r.df + ') = ' + f(r.t, 2) + ', p ' + (r.p < .001 ? '< 0,001' : '= ' + f(r.p, 3)));
       o.rSensitivity='dfs<-min(degf(des),mediaess_support(!is.na(datos$'+rn(cx.k)+')&!is.na(datos$'+rn(cy.k)+')))\nif(dfs>0&&se>0&&abs(r)<1){q<-qt(.975,dfs)*se/(1-r^2);print(c(df=dfs,lo=tanh(atanh(r)-q),hi=tanh(atanh(r)+q),p=2*pt(-abs(atanh(r)*(1-r^2)/se),dfs)))}else print("Sensibilidad no estimable")';
@@ -1175,9 +1203,9 @@
     if (!list.length) return err('No hay datos suficientes en la selección.');
     if (list.length === 1) {
       var one = list[0], e = one.e, mul = cat ? 100 : 1, unit1 = cat ? (gap ? ' pp' : ' %') : '';
-      var fmt = function (v) { return f(v * mul, 2) + unit1; };
+      var fmt = function (v) { return window.Resultado.numero(v * mul, 2) + unit1; };
       var title = (gap ? 'Brecha ' + s.ga + ' − ' + s.gb + ' · ' : cat ? 'Proporción ' + s.lv + ' · ' : 'Media · ') + cy.l;
-      var ci1 = fmt(e.ci[0]) + ' a ' + fmt(e.ci[1]);
+      var ci1 = fmt(e.ci[0]) + ' a ' + fmt(e.ci[1]) + (gap && isFinite(e.ci[0]) && isFinite(e.ci[1]) ? ' (' + window.Resultado.marcaIntervalo(e.ci[0], e.ci[1], 0) + ')' : '');
       var title1 = CNAME(one.c) + ': ' + fmt(e.m) + ' (IC 95 % ' + ci1 + ')';
       var code1 = '# ESS11: selección nacional, estimación de diseño\n' +
         'library(survey)\noptions(survey.lonely.psu = "fail")\n' + rRead() +
@@ -1195,7 +1223,7 @@
     (function () { var oth = list.filter(function (q) { return q.c !== ref; }), adj = S.holmAdjust(oth.map(function (q) { return q.cmp.p; })); oth.forEach(function (q, i) { q.pb = adj[i]; q.sig = q.pb < .05; }); })();
     list.sort(function (a, b) { return b.e.m - a.e.m; });
     var rank = list.map(function (q) { return q.c; }).indexOf(ref) + 1, up = list.filter(function (q) { return q.sig && q.e.m > R0.e.m; }).length, dn = list.filter(function (q) { return q.sig && q.e.m < R0.e.m; }).length;
-    var pct = cat && !gap, kk = cat ? 100 : 1, unit = cat ? ' pp' : (cy.unit ? ' ' + cy.unit : ''), fm = function (v) { return f(v * kk, Math.abs(v * kk) >= 100 ? 0 : 2) + (pct ? ' %' : (cat ? ' pp' : '')); };
+    var pct = cat && !gap, kk = cat ? 100 : 1, unit = cat ? ' pp' : (cy.unit ? ' ' + cy.unit : ''), fm = function (v) { return window.Resultado.numero(v * kk, Math.abs(v * kk) >= 100 ? 0 : 2) + (pct ? ' %' : (cat ? ' pp' : '')); };
     var yl = cat ? '«' + cy.l + '» = ' + s.lv : cy.l, what = gap ? 'Brecha en ' + yl.toLowerCase() + ': ' + s.ga + ' − ' + s.gb : (cat ? '% ' + yl : yl);
     var deffs = list.map(function (q) { return q.e.deff; }).filter(isFinite).sort(function (a, b) { return a - b; }), dmed = deffs.length ? deffs[Math.floor(deffs.length / 2)] : NaN;
     var thinC = list.filter(function (q) { var nn = q.e.nA !== undefined ? Math.min(q.e.nA, q.e.nB) : q.e.n, pp = q.e.nA !== undefined ? Math.min(q.e.nPsuA, q.e.nPsuB) : q.e.nPsuValid; return nn < 30 || pp < 2; }).map(function (q) { var g = q.e.nA !== undefined; return CNAME(q.c) + ' (n = ' + (g ? Math.min(q.e.nA, q.e.nB) : q.e.n) + ', ' + (g ? Math.min(q.e.nPsuA, q.e.nPsuB) : q.e.nPsuValid) + ' PSU con datos)'; });
@@ -1614,7 +1642,10 @@
     }
     rows.sort(function (x, y) { return y.d - x.d; });
     var top = rows.slice(0, 6), unit = pct ? ' pp' : '';
-    var h = '<p class="pairs-big"><b>' + sig + '</b> de ' + m + ' pares difieren de forma significativa <span>(p<sub>Holm</sub> &lt; 0,05)</span></p>';
+    // E02: con pares no estimables no se escribe «0 de m»; se separan previstos, estimables y significativos.
+    var cnt = /id="bbtn"/.test(btn) && window.__bonf ? window.__bonf.count : null;
+    if (cnt && !cnt.estimables) return '<p class="pairs-big">' + cnt.label + '.</p><p class="hint">Se muestran las medias y sus diferencias descriptivas; no hay valores p ni intervalos inferenciales.</p>' + btn.replace(/<span>[\s\S]*?<\/span>/, '<span><b>Matriz completa</b>Δ descriptivas de los ' + m + ' pares</span>');
+    var h = cnt && cnt.estimables < cnt.previstos ? '<p class="pairs-big"><b>' + sig + '</b> de ' + cnt.estimables + ' pares estimables difieren de forma significativa <span>(p<sub>Holm</sub> &lt; 0,05; ' + cnt.noEstimables + ' de ' + m + ' no estimables)</span></p>' : '<p class="pairs-big"><b>' + sig + '</b> de ' + m + ' pares difieren de forma significativa <span>(p<sub>Holm</sub> &lt; 0,05)</span></p>';
     if (top.length) h += '<table class="res pairs-top"><thead><tr><th>Mayor − menor</th><th class="r">Δ</th><th class="r">p<sub>Holm</sub></th></tr></thead><tbody>' + top.map(function (r) { return '<tr><td>' + esc(r.a) + ' − ' + esc(r.b) + '</td><td class="r">' + f(r.d, 2) + unit + '</td><td class="r s">' + fp(r.p) + '</td></tr>'; }).join('') + '</tbody></table>' + (rows.length > top.length ? '<p class="hint">Se muestran los ' + top.length + ' pares significativos con mayor diferencia; la matriz contiene los ' + m + '.</p>' : '');
     else h += '<p class="hint">Ningún par supera la corrección de Holm: el contraste global no permite señalar qué grupos difieren.</p>';
     // El botón ya no repite el recuento: solo abre la matriz completa.
@@ -1756,8 +1787,8 @@
     var d = window.__bonf; if (!d) return '';
     var an = d.an, labs = d.labs, g = d.st, k = labs.length, P = {};
     an.pairs.forEach(function (q) { P[q.i + '_' + q.j] = q; });
-    var sig = an.pairs.filter(function (q) { return q.pb < .05; }).length;
-    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + sig + ' de ' + an.m + ' pares de grupos difieren de forma significativa. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p ajustado mediante Holm.</p>';
+    var pc = d.count || pairsCount(an.pairs.map(function (q) { return q.pb; }), an.m, d.reason);
+    var h = '<p class="eb-sum"><strong>' + esc(d.yl) + '</strong> según <strong>' + esc(d.xl.toLowerCase()) + '</strong>: ' + (!pc.estimables ? pc.label.replace(/<[^>]+>/g, '') + '. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong>, descriptiva, sin valor p.' : (pc.estimables < pc.previstos ? pc.significativos + ' de ' + pc.estimables + ' pares estimables difieren de forma significativa (' + pc.noEstimables + ' de ' + pc.previstos + ' no estimables)' : pc.significativos + ' de ' + pc.previstos + ' pares de grupos difieren de forma significativa') + '. Cada celda muestra <strong>Δ = media de la fila − media de la columna</strong> y, debajo, el valor p ajustado mediante Holm.') + '</p>';
     h += '<table><thead><tr><th></th>';
     for (var c = 0; c < k - 1; c++) h += '<th>' + esc(labs[c]) + '<small>x̄ = ' + f(g[c].m, 2) + ' · n = ' + g[c].n + '</small></th>';
     h += '</tr></thead><tbody>';
@@ -1765,8 +1796,8 @@
       h += '<tr><th>' + esc(labs[r]) + '<small>x̄ = ' + f(g[r].m, 2) + ' · n = ' + g[r].n + '</small></th>';
       for (c = 0; c < k - 1; c++) {
         if (c >= r) { h += '<td class="na"></td>'; continue; }
-        var q = P[c + '_' + r], cls = q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns';
-        h += '<td class="' + cls + '">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '<small>p<sub>Holm</sub> ' + fp(q.pb) + '</small></td>';
+        var q = P[c + '_' + r], okp = window.Resultado.pValido(q.pb), cls = !okp ? 'na' : q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns';
+        h += '<td class="' + cls + '">' + (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 2) + '<small>' + (okp ? 'p<sub>Holm</sub> ' + fp(q.pb) : 'no estimable') + '</small></td>';
       }
       h += '</tr>';
     }
@@ -1786,7 +1817,7 @@
       h += '<tr><th title="' + esc(CNAME(L[r].c)) + '">' + (big ? esc(L[r].c) + ' <small>' + fmv(L[r].e.m) + '</small>' : esc(CNAME(L[r].c)) + '<small>x̄ = ' + fmv(L[r].e.m) + ' · n = ' + f(L[r].e.n, 0) + '</small>') + '</th>';
       for (c = 0; c < K - 1; c++) {
         if (c >= r) { h += '<td class="na"></td>'; continue; }
-        var q = d.pairs[(K - 1 - r) + '_' + (K - 1 - c)], dif = q.diff, cls = q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns', ttl = CNAME(L[r].c) + ' − ' + CNAME(L[c].c) + ': Δ = ' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + ' · p Holm. ' + fp(q.pb);
+        var q = d.pairs[(K - 1 - r) + '_' + (K - 1 - c)], dif = q.diff, cls = !window.Resultado.pValido(q.pb) ? 'na' : q.pb < .001 ? 's3' : q.pb < .01 ? 's2' : q.pb < .05 ? 's1' : 'ns', ttl = CNAME(L[r].c) + ' − ' + CNAME(L[c].c) + ': Δ = ' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + ' · p Holm. ' + fp(q.pb);
         h += '<td class="' + cls + '" title="' + esc(ttl) + '">' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmv(dif) + (big ? '' : '<small>p<sub>Holm</sub> ' + fp(q.pb) + '</small>') + '</td>';
       }
       h += '</tr>';

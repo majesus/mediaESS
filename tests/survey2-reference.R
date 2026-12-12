@@ -68,8 +68,10 @@ for (row in j$g$rows) {
   cg <- svycontrast(byg,ifelse(byg$c==row$label,ifelse(byg$g=="A",1,-1),0))
   near(as.numeric(coef(cg)),row$m)
   near(as.numeric(SE(cg)),row$se)
-  q <- qt(.975,degf(des)); near(as.numeric(coef(cg)-q*SE(cg)),row$lo); near(as.numeric(coef(cg)+q*SE(cg)),row$hi)
-  near(2*pt(-abs(as.numeric(coef(cg)/SE(cg))),degf(des)),row$p)
+  # E01 (12-dic): cada brecha nacional con los gl del diseño de su país (como la pestaña 07 y countries()).
+  dfn <- degf(subset(des,c==row$label)); near(dfn,row$df)
+  q <- qt(.975,dfn); near(as.numeric(coef(cg)-q*SE(cg)),row$lo); near(as.numeric(coef(cg)+q*SE(cg)),row$hi)
+  near(2*pt(-abs(as.numeric(coef(cg)/SE(cg))),dfn),row$p)
 }
 adj <- svyglm(y~g*x+factor(c),des)
 newA <- d;newA$g <- factor(rep("A",nrow(d)),levels=c("A","B"));newB <- d;newB$g <- factor(rep("B",nrow(d)),levels=c("A","B"))
