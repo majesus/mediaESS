@@ -62,6 +62,7 @@ jobs:
           node tests/clusterizacion-browser.js
           node tests/graficos-ponderados-browser.js
           node tests/auditoria-browser.js
+          node tests/auditoria12-browser.js
 
   r-exportado:
     runs-on: ubuntu-24.04
