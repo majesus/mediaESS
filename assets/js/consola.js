@@ -689,7 +689,7 @@
   function lab(fa) { return fa.codes.map(function (c) { return c === null ? null : fa.levels[c]; }); }
   function dsgSetup() { return 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~interaction(cntry, stratum, drop=TRUE), weights = ~anweight, nest = TRUE, data = datos)\n'; }
   function dsgNote(r, classic) {
-    return '<p class="design-note">Ponderación <code>anweight</code>, estratos y conglomerados (linealización de Taylor); ' + (Number.isFinite(r.df) ? f(r.df, 0) + ' gl de diseño' : 'gl de residuo del modelo con diseño') + '. Es la inferencia que se publica: sus estadísticos y valores p son los de las secciones anteriores.</p><p class="design-ref"><b>Contraste clásico sin diseño (solo referencia)</b> ' + classic + '. Supone muestreo aleatorio simple sin ponderar; no sustituye al contraste con diseño.</p>';
+    return '<p class="design-note">Ponderación <code>anweight</code>, estratos y conglomerados (linealización de Taylor); ' + (Number.isFinite(r.df) ? f(r.df, 0) + ' gl de diseño' : 'gl de residuo del modelo con diseño') + '. Es la inferencia que se publica: sus estadísticos y valores p son los de las secciones anteriores.</p><p class="design-ref"><b class="ref-label">Contraste clásico sin diseño (solo referencia)</b> ' + classic + '. Supone muestreo aleatorio simple sin ponderar; no sustituye al contraste con diseño.</p>';
   }
   function dsgDone(o, D, classicNote) {
     o.dsg = D.r; o.exploratory = false; o.pLabel = 'Valor p (diseño)';
@@ -1551,7 +1551,7 @@
   function renderTree(kind, row) {
     var h = '';
     TREE.forEach(function (r, i) { r.forEach(function (c, j) {
-      if (i === 0 || j === 0) h += '<b>' + esc(c) + '</b>';
+      if (i === 0 || j === 0) h += '<b' + (i === 0 ? ' class="hd"' : '') + '>' + esc(c) + '</b>';
       else { var on = (kind === c) && (c !== 'chi' || row === i); h += '<span class="' + (on ? 'on' : '') + '">' + TNAME[c] + '</span>'; }
     }); });
     $('tree').innerHTML = h;
@@ -1720,7 +1720,7 @@
       if (c.error) $('msg').innerHTML = '<div class="err">' + esc(c.error) + '</div>';
       else { o.editorialInference.controlled=true; o.ctl = ctlInfo(c, o.manual.tab, (st.ds.byK[o.manual.sel.y] || {}).l || 'la variable resultado');
         if (o.ctl && Number.isFinite(c.n) && Number.isFinite(o.n) && c.n !== o.n) { var cmpTxt = ' El contraste inicial usa ' + f(o.n, 0) + ' casos y el control, ' + f(c.n, 0) + ' (los que tienen valor en la tercera variable)' + (c.dsg ? '; el «sin controlar» y el «tras controlar» se comparan sobre esos mismos casos, de modo que el cambio no se debe a la composición de la muestra.' : '; cambia la composición de la muestra, así que el cambio puede deberse en parte a ella.'); o.ctl.tech += cmpTxt; o.ctl.plain += cmpTxt; }
-        o.editorialInference.control = o.ctl; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="hint"><b>Control por la tercera variable:</b> se calcula con el contraste clásico, sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.charts2 = (o.charts2 || []).concat([{ kind: curK, title: 'Control por «' + st.ds.byK[st.sel.z].l + '» · ' + c.cap + ' · n = ' + f(c.n, 0), svg: c.svg, h: curH }]); curH = baseH; curK = baseK; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
+        o.editorialInference.control = o.ctl; if (o.dsg && !c.dsg) o.post = (o.post || '') + '<p class="design-ref"><b class="ref-label">Contraste clásico sin diseño (solo referencia)</b> Control por la tercera variable: se calcula sin diseño muestral; es exploratorio. Los resultados de arriba, con diseño, corresponden al contraste inicial.</p>'; o.charts2 = (o.charts2 || []).concat([{ kind: curK, title: 'Control por «' + st.ds.byK[st.sel.z].l + '» · ' + c.cap + ' · n = ' + f(c.n, 0), svg: c.svg, h: curH }]); curH = baseH; curK = baseK; o.post = (o.post || '') + c.post; o.three = o.three.concat([c.three]); o.code += '\n\n# --- Control por «' + st.ds.byK[st.sel.z].k + '» ---\n' + c.code; }
     }
     var exec = st.mode === 'auto' ? (o.manual && o.manual.tab) : (st.mode === 'cty' || st.mode === 'clu' || st.mode === 'reg') ? null : st.tab;
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === exec); b.disabled = st.mode !== 'manual'; });

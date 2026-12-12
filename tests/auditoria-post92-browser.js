@@ -83,6 +83,13 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     await page.close();
     // ---------- U2 y U3 a 360 × 740 con el ESS.
     page=await open(b,{width:360,height:740},{hasTouch:true,isMobile:true});
+    // Panel de configuración: «Ver resultado» tras la frase de modo y antes del árbol; cabeceras centradas; sin «Volver a configuración»;
+    // el contraste clásico sin diseño se rotula en rojo, negrita y mayúsculas.
+    await page.evaluate(()=>{const A=window.__ess,st=A.st;st.mode='manual';st.tab='cor';A.setDefaults();A.renderAll();});
+    const pc=await page.evaluate(()=>{const q=s=>document.querySelector(s),t=s=>q(s).getBoundingClientRect().top,j=q('#modehint ~ a.jump'),l=q('.design-ref .ref-label'),c=l&&getComputedStyle(l);
+      return {order:!!j&&t('#modehint')<j.getBoundingClientRect().top&&j.getBoundingClientRect().top<t('#tree'),volver:[...document.querySelectorAll('a')].some(a=>/Volver a configuración/.test(a.textContent)),hd:[...document.querySelectorAll('#tree b.hd')].every(e=>getComputedStyle(e).textAlign==='center'),label:l&&l.textContent,css:c&&[c.color,c.fontSize,c.fontWeight,c.textTransform].join(),quote:getComputedStyle(q('.design-ref')).borderLeftWidth};});
+    ok(pc.order,'«Ver resultado» entre la frase de modo y el árbol');ok(!pc.volver,'sin «Volver a configuración»');ok(pc.hd,'cabeceras del árbol centradas');
+    ok(pc.label==='Contraste clásico sin diseño (solo referencia)'&&pc.css==='rgb(200, 16, 46),10px,800,uppercase'&&pc.quote==='0px','contraste clásico: rojo, negrita, mayúsculas y sin cita lateral '+pc.css);
     // Menú móvil: el botón ＋/− no cambia de celda al abrir; las técnicas se despliegan debajo.
     const tb=()=>page.evaluate(()=>{const r=document.getElementById('mtabs-toggle').getBoundingClientRect();return [Math.round(r.x),Math.round(r.y+scrollY),Math.round(r.width)].join();});
     const tb0=await tb();await page.tap('#mtabs-toggle');

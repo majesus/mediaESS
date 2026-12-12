@@ -368,7 +368,8 @@ h1{font-size:clamp(44px,7vw,88px);text-transform:uppercase;margin:4px 0 10px}
 .pairs-big{margin:0;font-size:13px;line-height:1.4}.pairs-big b{font:inherit;font-weight:800;color:var(--dark)}.pairs-big span{opacity:.7;font-size:11.5px}
 .results table.pairs-top{width:100%;margin:2px 0 4px}.results table.pairs-top td.s{color:var(--accent);font-weight:800}
 .design-note{margin:0;font-size:12px;line-height:1.5}
-.design-ref{margin:4px 0 0;font-size:11.5px;line-height:1.45;opacity:.72;border-left:3px solid var(--border);padding-left:8px}.design-ref b{display:block;font:800 8.5px 'Inter',sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.design-ref{margin:6px 0 0;font-size:11.5px;line-height:1.45}.design-ref b.ref-label{display:block;margin-bottom:2px;font:800 10px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.tree b.hd{text-align:center}
 /* Bloque de ámbito y tabla: línea roja superior que lo separa de las pestañas de técnicas y numeración 01, 02 */
 .toolbar .ctl>span em{font-size:20px}
 @media(max-width:860px){.toolbar{gap:12px}.toolbar>.ctl{width:100%;flex:none!important}.toolbar .dsinfo{width:100%}.toolbar .row{width:100%}}
