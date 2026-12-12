@@ -84,7 +84,7 @@
     const num=(v,d=2)=>Number.isFinite(v)?RS.numero(v,d):'No estimable';
     switch(method){
       case 'countries':entry=r.population;label='Media de personas ponderadas';extra='Media con igual peso por país: '+num(r.equal.m)+'. Consulte los intervalos de puesto.';break;
-      case 'gap':entry=r.raw;label='Diferencia bruta A − B';extra='Con igual peso por país: '+num(r.equal.m)+'. No implica causalidad.';break;
+      case 'gap':entry=r.raw;label='Diferencia bruta: '+context.a+' menos '+context.b;extra='Con igual peso por país: '+num(r.equal.m)+'. No implica causalidad.';break;
       case 'adjusted':entry=r.gap;label='Diferencia ajustada A − B';extra='Comparación según el modelo y los casos completos, no causal.';break;
       case 'ordinal':metric=Number.isFinite(r.diagnostic.p)?r.diagnostic.p<.05?'No adecuado':'Sin rechazo':'No estimable';label='Diagnóstico del modelo';extra='Sin rechazo no significa que el supuesto sea correcto.';break;
       case 'holdout':metric=num(r.relativeRMSE,3);label='Error relativo de predicción';extra='Menor que 1: mejora la referencia en esta prueba. No es validación externa.';break;
@@ -122,7 +122,7 @@
     }
     return result;
   }
-  function refR(method,x,y,a,b,z){
+  function refR(method,x,y,a,b,z,r){
     const header=['library(survey)','options(survey.lonely.psu="fail")','# Cargue la misma tabla CSV y ajuste los países aquí.',A.rRead?A.rRead().trim():'datos <- read.csv("data/ess11_europa.csv", na.strings=c("", "NA"))','datos <- subset(datos, cntry %in% '+A.rv(st.ctys)+')','datos$h <- interaction(datos$cntry, datos$stratum, drop=TRUE)','des <- svydesign(ids=~psu, strata=~h, weights=~anweight, nest=TRUE, data=datos)'];
     // Code uses synthetic column names, never interpolates untrusted identifiers as R code.
     const X='datos[['+A.rs(x)+']]',Y='datos[['+A.rs(y)+']]';
@@ -136,7 +136,7 @@
       const hi=header.findIndex(s=>s.startsWith('datos$h'));
       header.splice(hi,1,'# Filtro efectivo: solo países con al menos una respuesta válida de Y en todas las rondas.','ok <- tapply(!is.na(datos[['+A.rs(y)+']]), list(datos$cntry, datos$essround), any)','comunes <- rownames(ok)[apply(ok, 1, function(v) all(!is.na(v) & v))]','datos <- subset(datos, cntry %in% comunes)','datos$h <- interaction(datos$essround, datos$cntry, datos$stratum, drop=TRUE)');
       header.push('# Rondas independientes; gl por dominio país-ronda y, en cada cambio, el menor de los dos.','by <- svyby(~Y, ~cntry+essround, des, svymean, na.rm=TRUE, covmat=TRUE)','dfd <- sapply(seq_len(nrow(by)), function(i) degf(subset(des, cntry == by$cntry[i] & essround == by$essround[i])))','res <- NULL','for (cn in unique(by$cntry)) { i <- which(by$cntry == cn); for (j in i[-1]) { cc <- rep(0, nrow(by)); cc[j] <- 1; cc[i[1]] <- -1; e <- svycontrast(by, cc); res <- rbind(res, data.frame(cntry = cn, desde = by$essround[i[1]], hasta = by$essround[j], est = as.numeric(coef(e)), se = as.numeric(SE(e)), gl = min(dfd[i[1]], dfd[j]))) } }','m <- nrow(res); q <- qt(1 - .05 / (2 * m), res$gl)   # IC simultáneo Bonferroni sobre todos los cambios','res$lo <- res$est - q * res$se; res$hi <- res$est + q * res$se','res$p <- 2 * pt(-abs(res$est / res$se), res$gl); res$p_holm <- p.adjust(res$p, "holm", n = length(res$p))','print(res)');}
-    if(method==='adjusted')header.push('des <- update(des, G=factor(X, levels=c('+A.rs(b)+','+A.rs(a)+')), Z=datos[['+A.rs(z)+']])','sub <- subset(des, !is.na(G) & !is.na(Y) & !is.na(Z))','fit <- svyglm(Y~G*Z'+(st.ctys.length>1?'+factor(cntry)':'')+', sub)','summary(fit)','# Medias ajustadas: predicciones de cada grupo sobre la distribución ponderada de covariable y país de los casos completos (tratada como fija).','d <- sub$variables; w <- weights(sub); tt <- delete.response(terms(fit))','Xg <- function(g) { d2 <- d; d2$G <- factor(g, levels=levels(d$G)); colSums(w * model.matrix(tt, model.frame(tt, d2, xlev=fit$xlevels))) / sum(w) }','est <- function(v) { m <- sum(v * coef(fit)); se <- sqrt(drop(t(v) %*% vcov(fit) %*% v)); df <- fit$df.residual; q <- qt(.975, df); c(est=m, se=se, df=df, lo=m-q*se, hi=m+q*se, p=2*pt(-abs(m/se), df)) }','vA <- Xg('+A.rs(a)+'); vB <- Xg('+A.rs(b)+')','res <- rbind(A=est(vA), B=est(vB), A_menos_B=est(vA - vB)); print(res)','# Soporte común: rango observado de la covariable en cada grupo y masa de referencia dentro del rango común.','print(tapply(d$Z, d$G, range)); lo <- max(tapply(d$Z, d$G, min)); hi <- min(tapply(d$Z, d$G, max)); print(c(comun_min=lo, comun_max=hi, masa_ref=sum(w[d$Z >= lo & d$Z <= hi]) / sum(w)))');
+    if(method==='adjusted')header.push('des <- update(des, G=factor(X, levels=c('+A.rs(b)+','+A.rs(a)+')), Z=datos[['+A.rs(z)+']])','sub <- subset(des, !is.na(G) & !is.na(Y) & !is.na(Z))','fit <- svyglm(Y~G*Z'+((r&&r.countries?r.countries.length:st.ctys.length)>1?'+factor(cntry)':'')+', sub)'+(r&&r.excludedCountries&&r.excludedCountries.length?'   # países efectivos: '+r.countries.join(', ')+'; sin casos completos: '+r.excludedCountries.map(e=>e.country).join(', '):''),'summary(fit)','# Medias ajustadas: predicciones de cada grupo sobre la distribución ponderada de covariable y país de los casos completos (tratada como fija).','d <- sub$variables; w <- weights(sub); tt <- delete.response(terms(fit))','Xg <- function(g) { d2 <- d; d2$G <- factor(g, levels=levels(d$G)); colSums(w * model.matrix(tt, model.frame(tt, d2, xlev=fit$xlevels))) / sum(w) }','est <- function(v) { m <- sum(v * coef(fit)); se <- sqrt(drop(t(v) %*% vcov(fit) %*% v)); df <- fit$df.residual; q <- qt(.975, df); c(est=m, se=se, df=df, lo=m-q*se, hi=m+q*se, p=2*pt(-abs(m/se), df)) }','vA <- Xg('+A.rs(a)+'); vB <- Xg('+A.rs(b)+')','res <- rbind(A=est(vA), B=est(vB), A_menos_B=est(vA - vB)); print(res)','# Soporte común: rango observado de la covariable en cada grupo y masa de referencia dentro del rango común.','print(tapply(d$Z, d$G, range)); lo <- max(tapply(d$Z, d$G, min)); hi <- min(tapply(d$Z, d$G, max)); print(c(comun_min=lo, comun_max=hi, masa_ref=sum(w[d$Z >= lo & d$Z <= hi]) / sum(w)))');
     if(method==='ordinal')header.push('sub <- subset(des, !is.na(X) & !is.na(Y))','x <- sub$variables$X; w <- weights(sub); mu <- weighted.mean(x,w); sd <- sqrt(weighted.mean((x-mu)^2,w))','sub <- update(sub, Yo=ordered(Y'+(ordText(st.ds.byK[y])?', levels=' + A.rv(ordText(st.ds.byK[y])):'')+'), Xz=(X-mu)/sd)','fit <- svyolr(Yo~Xz, sub)','summary(fit)','# Diagnóstico de pendientes acumulativas: varianza conjunta de las influencias por PSU.','K <- length(levels(sub$variables$Yo)); ok <- complete.cases(datos[,c("X","Y")])','Z <- matrix(0,nrow(datos),K-1); slopes <- numeric(K-1); Xmat <- cbind(1,sub$variables$Xz)','for (j in seq_len(K-1)) { yy <- as.integer(sub$variables$Yo)>j; g <- glm(yy~sub$variables$Xz,weights=w,family=quasibinomial()); p0 <- fitted(g); bread <- solve(crossprod(Xmat,(w*p0*(1-p0))*Xmat)); slopes[j] <- coef(g)[2]; Z[ok,j] <- (yy-p0)*drop(Xmat%*%bread[,2]) }','colnames(Z) <- paste0("inf",seq_len(K-1)); for (nm in colnames(Z)) des$variables[[nm]] <- Z[,nm]','V <- vcov(svytotal(reformulate(colnames(Z)),des)); A <- cbind(-1,diag(K-2)); b <- drop(A%*%slopes); Vd <- A%*%V%*%t(A); q <- K-2; Fw <- drop(crossprod(b,solve(Vd,b)))/q; gl <- degf(des)-K+1; pdiag <- pf(Fw,q,gl,lower.tail=FALSE)','print(c(F=Fw,gl1=q,gl2=gl,p=pdiag)); print(slopes)');
     if(method==='holdout'||method==='cluster')return '# Reproducción exacta: motor JavaScript Survey2 con semilla fija; la referencia R de este procedimiento no se ha implementado.';
     return header.join('\n');
@@ -219,7 +219,7 @@
         let fam;
         if(r.pairs&&r.pairs.some(e=>e.pHolm!==undefined)){fam=R.familia(r.pairs.map(e=>e.pHolm));h+='<p class="hint">Familia de '+fam.m+' comparaciones (Holm): '+fam.significativos+' significativas'+(fam.noEstimables?', '+fam.noEstimables+' no estimables (no se cuentan como no significativas)':'')+'.</p>';}
         estado={fiabilidad:fi,decision:r.test&&r.test.p!==undefined?R.decision(r.test.p):undefined,familia:fam};}
-      let code=refR(method,x,y,a,b,z);
+      let code=refR(method,x,y,a,b,z,r);
       if(sensitivity.rows.length)code+='\n# La sensibilidad conservadora de los contrastes se calcula al final cuando existe una referencia implementada; consulte también la ficha JSON.';
       if(method==='groups')code+='\n# Sensibilidad: recuento independiente de PSU y estratos válidos por grupo.\nvalid <- !is.na(datos$Y) & !is.na(datos$X)\nsupport <- sapply(by$G,function(g) { a <- datos[valid & as.character(datos$X)==as.character(g),]; nrow(unique(a[,c("h","psu")]))-length(unique(a$h)) })\nsc <- t(apply(pr,2,function(i) { cc <- rep(0,k);cc[i[1]]<-1;cc[i[2]]<- -1;e <- svycontrast(by,cc);est<-as.numeric(coef(e));se<-as.numeric(SE(e));df<-min(support[i],degf(des));if(df<=0||!is.finite(se)||se<=0)return(c(df=df,est=est,se=se,lo=NA,hi=NA,p=NA));q<-qt(1-.05/(2*m),df);c(df=df,est=est,se=se,lo=est-q*se,hi=est+q*se,p=2*pt(-abs(est/se),df)) }))\nprint(cbind(sc,p_holm=p.adjust(sc[,"p"],"holm",n=m)))';
       if(method==='distribution')code+='\nL <- '+r.low+'; U <- '+r.high+'\ndes <- update(des, G=factor(X, levels=c('+A.rs(a)+','+A.rs(b)+')), inferior=as.numeric(Y<=L), central=as.numeric(Y>L & Y<U), superior=as.numeric(Y>=U))\nsub <- subset(des, !is.na(G) & !is.na(Y))\nprint(prop.table(svytable(~Y+G, sub), 2))\ndf0 <- '+(x==='cntry'?'min(degf(subset(des,G=='+A.rs(a)+')),degf(subset(des,G=='+A.rs(b)+')))':'degf(des)')+'\n# Contrastes A − B por banda, familia preespecificada de tres; IC simultáneos Bonferroni.\nres <- t(sapply(c("inferior", "central", "superior"), function(k) { b <- svyby(reformulate(k), ~G, sub, svymean, covmat=TRUE); m <- coef(b); s <- SE(b); e <- svycontrast(b,c(1,-1)); est <- as.numeric(coef(e)); se <- as.numeric(SE(e)); if (any(m<=0 | m>=1 | s<=0) || !is.finite(se) || se<=0) return(c(est=est,se=NA,lo=NA,hi=NA,p=NA)); q <- qt(1-.05/6,df0); c(est=est,se=se,lo=est-q*se,hi=est+q*se,p=2*pt(-abs(est/se),df0)) }))\nprint(cbind(res,p_holm=p.adjust(res[,"p"],"holm",n=3)))';
@@ -247,8 +247,12 @@
       commonResult.publicationStatus=sensitivity.blocked?'noConfirmatorio':sensitivity.partial?'parcialPorSensibilidad':sensitivity.rows.length?'sinBloqueoPorSensibilidad':'noEvaluadoPorSensibilidad';
       if(method==='equivGap'||method==='claim'&&r.direction==='equiv')commonResult.equivalencia={veredicto:r.verdict,margen:r.margin,nulo:r.threshold,unidades:r.proportion?'proporción; ×100 = pp':'unidades de respuesta',pTOST:r.pTOST??null,pInferior:r.pL??null,pSuperior:r.pU??null,ic90:[r.lo,r.hi],diferencia:{estimacion:r.estimate.m,ee:r.estimate.se,ic95:[r.estimate.lo,r.estimate.hi],p:r.estimate.p}};
       last={method,x,y,a,b,z,countries:st.ctys.slice(),dataset:st.meta.id,source:st.meta.name,result:r,commonResult,estado,universo:[y,x,z,...(r.covariates||[])].filter((k,i,arr)=>k&&arr.indexOf(k)===i).map(k=>st.ds.byK[k]).filter(c=>c&&c.universe).map(c=>({variable:c.k,universo:c.universe})),perdidosPorMotivo:mi?{ambito:mi.scope,variables:mi.data}:null,scope:'respuestas válidas, no causal',referenceR:code,design:commonResult.diseno?{df:d.df,dfInferencia:r.df??d.df,weights:'anweight',lonelyPSU:'fail',variance:'Taylor'}:null,exploratory:true};
-      const label=k=>st.ds.byK[k]?.l||k, cs=(method==='trend'?r.common:st.ctys).map(A.CNAME).join(', ');
-      const context={fiabilidad:estado.fiabilidad,x:label(x),y:label(y),a,b,z:label(z),ess:!!st.meta.ess,countries:cs,name:A.CNAME,scope:(st.meta.ess?'Personas de 15 o más años residentes en hogares privados de '+cs+'; ESS11 (2023–24)':'Archivo importado; países '+cs+(method==='trend'?'; rondas '+r.rounds.join(', '):'')+'; universo por verificar'),source:st.meta.ess?'Fuente: European Social Survey ERIC (2026), ESS11 integrated file, edición 4.2 (trabajo de campo 2023–24), Sikt. DOI: 10.21338/ess11e04_2. Elaboración: mediaESS.':'Fuente: archivo importado '+st.meta.name+'; procedencia por verificar.'};
+      const label=k=>st.ds.byK[k]?.l||k, cs=(method==='trend'?r.common:method==='adjusted'&&r.countries?r.countries:st.ctys).map(A.CNAME).join(', ');
+      // E3: países incluidos con su base y excluidos con su motivo, en la tarjeta, el texto copiable, el gráfico y la ficha.
+      const excl=method==='adjusted'&&r.excludedCountries&&r.excludedCountries.length?' '+r.excludedCountries.map(e=>A.CNAME(e.country)+' quedó excluida porque '+e.reason).join('. ')+'.':'';
+      const base=method==='adjusted'&&excl?' · '+f(r.n,0)+' casos completos.':'';
+      if(method==='adjusted')last.paises={seleccionados:r.selectedCountries||st.ctys.slice(),incluidos:r.countries,excluidos:r.excludedCountries||[]};
+      const context={fiabilidad:estado.fiabilidad,x:label(x),y:label(y),a,b,z:label(z),ess:!!st.meta.ess,countries:cs,name:A.CNAME,scope:(st.meta.ess?'Personas de 15 o más años residentes en hogares privados de '+cs+'; ESS11 (2023–24)':'Archivo importado; países '+cs+(method==='trend'?'; rondas '+r.rounds.join(', '):'')+'; universo por verificar')+base+excl,source:st.meta.ess?'Fuente: European Social Survey ERIC (2026), ESS11 integrated file, edición 4.2 (trabajo de campo 2023–24), Sikt. DOI: 10.21338/ess11e04_2. Elaboración: mediaESS.':'Fuente: archivo importado '+st.meta.name+'; procedencia por verificar.'};
       context.sensitivity=sensitivity;const editorial=window.MediaESSContarlo.advanced(method,r,context);
       out.innerHTML=summaryCard(method,r,context,editorial);
       if(sensitivity.unavailable)out.insertAdjacentHTML('afterbegin','<p class="err">En algunos resultados hay muy pocos grupos independientes para confirmar diferencias. Sus intervalos son de referencia. Consulte los grados de libertad de soporte.</p>');
@@ -256,8 +260,38 @@
       out.append(detailSections(h+'<h3>Base y alcance</h3><p><b>Base válida:</b> '+f(r.n,0)+' de '+f(d.n,0)+(commonResult.diseno?' · gl de diseño '+d.df:'')+' · '+esc(A.ctyLabel())+'.</p><p class="hint">Encuesta con pesos fijos. Ronda y tabla seleccionadas; revise las bases, comparabilidad y multiplicidad antes de citar.</p><details><summary>Referencia R (reproducibilidad)</summary><pre class="code">'+esc(code)+'</pre></details>'));
       out.querySelector('.contarlo-btn').addEventListener('click',()=>window.MediaESSContarlo.open(A,editorial));
       $('sv2-export').disabled=false;
-    }catch(e){last=null;$('sv2-export').disabled=true;out.innerHTML='<p class="err">'+esc(e.message)+'</p>';}
+    }catch(e){last=null;$('sv2-export').disabled=true;out.innerHTML='<p class="err" tabindex="-1">'+esc(e.message)+'</p>';}
   }
+  // U3 (auditoría post-PR 92): una tabla que no cabe se marca como región desplazable con nombre (su encabezado), enfocable con el
+  // teclado y con una pista visible solo cuando hay desbordamiento. La primera columna queda fija (CSS).
+  function markTables(root){
+    (root||document).querySelectorAll('.datawrap').forEach((w,i)=>{
+      const over=w.scrollWidth>w.clientWidth+1;let hint=w.previousElementSibling&&w.previousElementSibling.classList.contains('scroll-hint')?w.previousElementSibling:null;
+      // Encabezado propio: el h3/summary más próximo que precede a la tabla dentro de su sección.
+      let h=null,n=w;while(n&&!h){let p=n.previousElementSibling;while(p&&!h){h=p.matches('h3,h4,summary,.overline')?p:p.querySelector&&[...p.querySelectorAll('h3,h4')].pop()||null;p=p.previousElementSibling;}n=n.parentElement;if(n&&n===out.parentElement)break;}
+      w.setAttribute('role','region');
+      if(h){if(!h.id)h.id='tabla-h-'+(++markTables.k);w.setAttribute('aria-labelledby',h.id);w.removeAttribute('aria-label');}
+      else{w.removeAttribute('aria-labelledby');w.setAttribute('aria-label','Tabla de resultados');}
+      if(over){w.tabIndex=0;if(!hint){hint=document.createElement('p');hint.className='scroll-hint';w.before(hint);}
+        hint.textContent=/IC|intervalo/i.test(w.querySelector('thead')?.textContent||'')?'Deslice para ver el intervalo y la base →':'Deslice para ver el resto de columnas →';}
+      else{w.removeAttribute('tabindex');if(hint)hint.remove();}
+    });
+  }
+  markTables.k=0;A.markTables=markTables;let rt=null;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>markTables(),150);});
+  if(A.EXT&&A.EXT.after)A.EXT.after.push(()=>requestAnimationFrame(()=>markTables()));
+  new MutationObserver(()=>requestAnimationFrame(()=>markTables(out))).observe(out,{childList:true});
+  // U2 (auditoría post-PR 92): tras una acción explícita (Calcular, Probar ejemplo, Volver a mi análisis) el foco pasa al título del
+  // resultado y este se lleva a la vista si quedó fuera; si hay un error, al campo que lo causó o al mensaje. El cálculo automático
+  // al abrir la sección no mueve el foco.
+  function orient(){
+    if(document.activeElement&&ctl.contains(document.activeElement)&&document.activeElement.matches('input[type=number]')&&!last)return;
+    const t=out.querySelector('.sv2-headline')||out.querySelector('.err');if(!t)return;
+    if(t.classList.contains('sv2-headline')&&!out.querySelector('.sv2-back'))t.insertAdjacentHTML('afterend','<p class="sv2-backrow"><button type="button" class="link sv2-back">Volver a los ajustes ↑</button></p>');
+    t.setAttribute('tabindex','-1');const r=t.getBoundingClientRect();
+    if(r.top<0||r.top>innerHeight*.6)t.scrollIntoView({block:'start'});
+    t.focus({preventScroll:true});
+  }
+  out.addEventListener('click',e=>{if(e.target.closest('.sv2-back')){const m=$('sv2-method');ctl.scrollIntoView({block:'start'});(m&&m.offsetParent?m:ctl.querySelector('summary,select,input,button')).focus({preventScroll:true});}});
   // Ejecuta el ejemplo del método elegido: fija sus países y variables, calcula y añade la lectura guiada.
   let prior=null;
   function runExample(){
@@ -266,6 +300,7 @@
     A.setCountries(ex.countries||['ES']);draw({...ex,method});calculate();
     if(prior)ctl.insertAdjacentHTML('afterbegin','<button class="btn" id="sv2-return">Volver a mi análisis</button>');
     if(last)out.querySelector('.sv2-headline').insertAdjacentHTML('afterend','<div class="panel d sv2-reading"><div class="overline">Cómo interpretar este ejemplo</div><p>'+esc(ex.read)+'</p><p class="hint">Ejercicio exploratorio; revise los avisos de fiabilidad antes de citar.</p></div>');
+    orient();
     return true;
   }
   ctl.addEventListener('input',e=>{
@@ -275,9 +310,9 @@
     if(e.target.type==='number')return;if(e.target.closest&&e.target.closest('details.ssel'))return;   // el radio del desplegable (selectores.js) aún no ha trasladado su valor al <select>; el <select> emite su propio change
     last=null;out.textContent='';if(e.target.id==='sv2-y'&&$('sv2-eqmargin'))$('sv2-eqmargin').value='0';if(e.target.id!=='sv2-comparable')draw();});
   ctl.addEventListener('click',e=>{
-    if(e.target.id==='sv2-return'&&prior){const back=prior;prior=null;A.setCountries(back.countries);draw(back.preset);calculate();return;}
+    if(e.target.id==='sv2-return'&&prior){const back=prior;prior=null;A.setCountries(back.countries);draw(back.preset);calculate();orient();return;}
     if(e.target.id==='sv2-example')runExample();
-    if(e.target.id==='sv2-run')calculate();
+    if(e.target.id==='sv2-run'){calculate();orient();}
     if(e.target.id==='sv2-export'&&last){let url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='mediaESS-inferencia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   });
   function update(){let s=JSON.stringify([st.meta&&st.meta.id,st.ctys,st.full&&st.full.n]);if(s!==signature){signature=s;last=null;out.textContent='';draw();}}

@@ -1,0 +1,13 @@
+# Referencia R del caso base de la auditoría post-PR 92 (E1, E2, U1). Uso: Rscript tests/post92-reference.R
+i <- 0:39; a <- factor(as.integer(i >= 20)); b <- factor(floor(i / 10) %% 2)
+caso <- function(shift = 0, perfecto = FALSE, delta = 0) shift + (if (perfecto) 0 else i %% 5) + floor(i / 10) - delta * (as.integer(as.character(b)))
+chk <- function(ok, msg) if (!isTRUE(ok)) stop(msg) else cat("ok:", msg, "\n")
+y <- caso(); t1 <- anova(aov(y ~ a * b)); cmp <- anova(lm(y ~ a), lm(y ~ a + b))
+chk(abs(t1["b", "F value"] - 4.5) < 1e-9, "F de B = 4,5 con interacción")
+chk(abs(t1["b", "Pr(>F)"] - 0.04084847) < 1e-8, sprintf("p de B = %.6f", t1["b", "Pr(>F)"]))
+chk(abs(summary(lm(y ~ a * b))$r.squared - 50 / 130) < 1e-12, "R² = 0,3846")
+chk(abs(cmp[2, "Pr(>F)"] - 0.03811099) < 1e-8, sprintf("p anidada = %.6f", cmp[2, "Pr(>F)"]))
+u <- caso(delta = .05); tu <- anova(aov(u ~ a * b)); cu <- anova(lm(u ~ a), lm(u ~ a + b))
+chk(abs(tu["b", "Pr(>F)"] - 0.05139) < 2e-5 && abs(cu[2, "Pr(>F)"] - 0.04822) < 2e-5, sprintf("umbral: %.5f y %.5f", tu["b", "Pr(>F)"], cu[2, "Pr(>F)"]))
+p <- caso(perfecto = TRUE); fp <- lm(p ~ a * b)
+chk(sum(resid(fp)^2) < 1e-20 && df.residual(fp) == 36, "ajuste perfecto: SC residual nula en R (F no interpretable)")

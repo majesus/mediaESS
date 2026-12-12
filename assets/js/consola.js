@@ -1005,11 +1005,20 @@
     var colsA = S.dummies(A.codes, A.levels.length), colsB = S.dummies(B.codes, B.levels.length);
     var terms = [{ name: ca.k, cols: colsA }, { name: cb.k, cols: colsB }]; if (s.inter) terms.push({ name: ca.k + ':' + cb.k, cols: S.interaction(colsA, colsB) });
     var m = S.lmSequential(y, terms), mA = S.lmSequential(y, [terms[0]]), mB = S.lmSequential(y, [terms[1]]);
-    var cmp = S.compareModels(mA, S.lmSequential(y, terms.slice(0, 2))), rowB = m.rows[1], rowI = s.inter ? m.rows[2] : null;
+    var mAB = S.lmSequential(y, terms.slice(0, 2)), cmp = S.compareModels(mA, mAB), rowB = m.rows[1], rowI = s.inter ? m.rows[2] : null;
     var o = { tree: 'two', n: y.length };
     o.test = 'ANOVA de dos factores'; o.why = 'X1 y X2 categóricas · Y numérica (secuencial)'; o.p = rowB.p;
-    o.editorialClassic={kind:'two',y:cy.l,a:ca.l,b:cb.l,eta2:rowB.eta2p,r2:m.r2,interactionP:rowI?rowI.p:null};
-    o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rowB.df + '; ' + m.res.df + ')', f(rowB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10), fp(rowB.p)], ['R² del modelo', f(m.r2, 3)]];
+    // E1: ajuste perfecto (sin varianza residual) → sin F, p, η² parcial ni fiabilidad positiva. E4: B redundante (0 gl tras A) → no se
+    // estima su contribución propia ni se clasifica su tamaño.
+    var perfect = !!m.noInference, alias = !!rowB.aliased, partialB = !alias && rowB.df < colsB.length;
+    if (perfect || alias) { o.noInference = true; o.p = NaN; }
+    var effB = perfect || alias || !isFinite(rowB.eta2p) ? null : S.magnitude(rowB.eta2p, [.01, .06, .14]);
+    o.editorialClassic={kind:'two',y:cy.l,a:ca.l,b:cb.l,eta2:effB?rowB.eta2p:NaN,r2:m.r2,interactionP:rowI?rowI.p:null};
+    // U1: la cifra de la tarjeta es la prueba de la tabla (B tras A con el error del modelo ajustado); la comparación anidada A → A + B,
+    // con el error del modelo aditivo, queda aparte y rotulada. R² es del modelo completo, no el efecto de B.
+    var modelTxt = s.inter ? 'modelo con interacción' : 'modelo aditivo';
+    o.stats = [['F ' + cb.k.slice(0, 12) + ' (' + rowB.df + '; ' + m.res.df + ')', f(rowB.F, 2)], ['p de ' + cb.k.slice(0, 10) + ' tras ' + ca.k.slice(0, 10) + ' (' + modelTxt + ')', fp(rowB.p)]].concat(rowI ? [['p de la interacción', fp(rowI.p)]] : []).concat(effB ? [['η² parcial de ' + cb.k.slice(0, 12) + ' tras ' + ca.k.slice(0, 10), f(rowB.eta2p, 3)]] : []).concat([['R² · variación explicada por el modelo completo', f(m.r2, 3)]]);
+    o.pLabel = 'p de ' + cb.l + ' tras ' + ca.l + ' (' + modelTxt + ', ' + m.res.df + ' gl residuales)';
     var grid = cellGrid(y, A.codes, B.codes, A.levels.length, B.levels.length);
     o.svg = chartLines(A.levels, B.levels.map(function (l, j) { return { label: l, color: PALETTE[j % PALETTE.length], pts: grid[j] }; }), { note: 'Media por cruce de grupos · barras: IC 95 % · líneas no paralelas sugieren interacción' }); o.cap = cy.l + ' · ' + ca.l.toLowerCase() + ' × ' + cb.l.toLowerCase();
     if (B.levels.length <= ZMAX) {
@@ -1018,12 +1027,16 @@
         svg: sampleFactorProfile(y, A, B, grid), h: curH };
     }
     var pAlone = mB.rows[0].p, FA = mB.rows[0].F;
-    o.verdict = vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» sin evidencia suficiente tras «' + ca.k + '»');
-    o.three = [['Evidencia', '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + (pAlone < .001 ? '< 0,001' : '= ' + f(pAlone, 4)) + '. Tras controlar «' + ca.k + '»: F = ' + f(rowB.F, 2) + ', p ' + (rowB.p < .001 ? '< 0,001' : '= ' + f(rowB.p, 3)) + (rowI ? '. Interacción: p ' + (rowI.p < .001 ? '< 0,001' : '= ' + f(rowI.p, 3)) + '.' : '.')],
-      ['Tamaño', 'η² parcial de «' + cb.k + '» = ' + f(rowB.eta2p, 3) + ' (' + S.magnitude(rowB.eta2p, [.01, .06, .14]) + '); de «' + ca.k + '» = ' + f(m.rows[0].eta2p, 3) + '.'],
-      ['Relevancia', rowI&&rowI.p<.05?'La interacción aporta evidencia de que la asociación varía entre niveles; examine efectos simples con ajuste de multiplicidad.':(rowB.p<.05?'El contraste secuencial detecta asociación de «'+cb.k+'» tras incluir «'+ca.k+'», no en cada nivel por separado.':'No se detecta asociación en el contraste secuencial tras incluir «'+ca.k+'»; no demuestra ausencia de relación.')+' El cambio de significación no prueba confusión ni causalidad; depende del orden de entrada.']];
+    var pTx = function (p) { return !isFinite(p) ? 'no estimable' : p < .001 ? '< 0,001' : '= ' + f(p, 3); };
+    var PERFECT = 'Dentro de cada combinación todos los valores coinciden. Puede comparar las medias observadas, pero no estimar la incertidumbre con este modelo.';
+    var ALIAS = 'El segundo factor reproduce la agrupación del primero. Elija otra variable para estudiar su contribución.';
+    o.verdict = perfect ? 'Contraste no estimable: ' + PERFECT : alias ? 'Contraste no estimable: ' + ALIAS : vd(rowB.p, 'Se rechaza H₀: «' + cb.k + '» aporta tras controlar «' + ca.k + '»', 'No se rechaza H₀: «' + cb.k + '» sin evidencia suficiente tras «' + ca.k + '»');
+    var interTxt = rowI ? (rowI.df === 0 ? ' La interacción no es estimable con estas celdas (0 gl).' : ' ¿Cambia la diferencia entre grupos de «' + cb.k + '» según «' + ca.k + '»? Interacción: F = ' + f(rowI.F, 2) + ', p ' + pTx(rowI.p) + (isFinite(rowI.p) ? (rowI.p < .05 ? ': sí hay evidencia de que la diferencia cambia; lea primero los efectos por nivel.' : ': sin evidencia de que cambie.') : '.')) : '';
+    o.three = [['Evidencia', perfect ? PERFECT : alias ? ALIAS + ' «' + cb.k + '» aporta 0 gl tras «' + ca.k + '»; se conservan las medias observadas.' : '«' + cb.k + '» sola: F = ' + f(FA, 2) + ', p ' + pTx(pAlone) + '. Tras controlar «' + ca.k + '» (' + modelTxt + ', ' + m.res.df + ' gl residuales): F = ' + f(rowB.F, 2) + ', p ' + pTx(rowB.p) + '.' + interTxt + (partialB ? ' Algunas columnas de «' + cb.k + '» son redundantes con «' + ca.k + '»: solo ' + rowB.df + ' de ' + colsB.length + ' gl son estimables.' : '')],
+      ['Tamaño', effB ? 'η² parcial de «' + cb.k + '» = ' + f(rowB.eta2p, 3) + ' (' + effB + '); de «' + ca.k + '» = ' + f(m.rows[0].eta2p, 3) + '. R² = ' + f(m.r2, 3) + ' es la variación explicada por el modelo completo, no el efecto de «' + cb.k + '».' : (alias ? ALIAS + ' No se calcula el tamaño de «' + cb.k + '»: no tiene variación propia que estimar (no equivale a un efecto nulo).' : PERFECT + ' Sin varianza residual no se calcula el η² parcial.')],
+      ['Relevancia', perfect || alias ? 'Describa las medias observadas sin presentarlas como evidencia estadística.' : rowI&&rowI.p<.05?'La interacción aporta evidencia de que la asociación varía entre niveles; examine efectos simples con ajuste de multiplicidad.':(rowB.p<.05?'El contraste secuencial detecta asociación de «'+cb.k+'» tras incluir «'+ca.k+'», no en cada nivel por separado.':'No se detecta asociación en el contraste secuencial tras incluir «'+ca.k+'»; no demuestra ausencia de relación.')+' El cambio de significación no prueba confusión ni causalidad; depende del orden de entrada.']];
     var rowsH = m.rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="r">' + r.df + '</td><td class="r">' + f(r.F, 2) + '</td><td class="r ' + (r.p < .05 ? 's' : '') + '">' + fp(r.p) + '</td></tr>'; }).join('') + '<tr><td>Residuos</td><td class="r">' + m.res.df + '</td><td class="r">—</td><td class="r">—</td></tr>';
-    o.post = '<table class="res"><thead><tr><th>Término</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsH + '</tbody></table><p class="hint" style="margin-top:6px">anova(Y ~ A) → anova(Y ~ A + B): Pr(&gt;F) = ' + fp(cmp.p) + ' (¿merece la pena añadir «' + esc(cb.k) + '»?).</p>';
+    o.post = '<table class="res"><thead><tr><th>Término</th><th class="r">gl</th><th class="r">F</th><th class="r">Pr(&gt;F)</th></tr></thead><tbody>' + rowsH + '</tbody></table>' + (perfect || alias ? '' : '<details class="cmp-models"><summary>Comparar modelos · ¿merece la pena añadir «' + esc(cb.k) + '» al modelo aditivo?</summary><p class="hint">anova(Y ~ A, Y ~ A + B): F(' + cmp.df + '; ' + mAB.res.df + ') = ' + f(cmp.F, 2) + ', Pr(&gt;F) = ' + fp(cmp.p) + '. El denominador es el error del modelo aditivo (' + mAB.res.df + ' gl residuales)' + (s.inter ? ', no el del modelo con interacción (' + m.res.df + ' gl) que usa la tabla; por eso los dos valores p pueden diferir y llevar a decisiones distintas cerca de 0,05. La cifra principal es la de la tabla, coherente con el modelo elegido.' : '; coincide con la fila de «' + esc(cb.k) + '» de la tabla.') + '</p></details>');
     var code = head() + rFactor(fa) + '\n' + rFactor(fb) +
       '\ndatos <- droplevels(datos[complete.cases(datos[, c(' + [rn(cy.k),fname(fa),fname(fb)].map(function(k){return rs(k.replace(/^`|`$/g,''));}).join(', ') + '), drop=FALSE]), , drop=FALSE])\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fb) + ', data = datos))                      # B sola\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + (s.inter ? ' + ' + fname(fa) + ':' + fname(fb) : '') + ', data = datos))\nanova(aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ', data = datos),\n      aov(' + rn(cy.k) + ' ~ ' + fname(fa) + ' + ' + fname(fb) + ', data = datos))';
     var D = dsg('anova2', { y: cy.v, a: lab(fa), b: lab(fb), la: A.levels, lb: B.levels, inter: !!s.inter });
@@ -1336,7 +1349,8 @@
   }
   function pTxt(p) { return p < .001 ? 'p < 0,001' : 'p = ' + f(p, 3); }
   // clasificación del cambio al introducir la tercera variable
-  function classify(o) { // {pB, pA, pI, eB, eA, xl, zl}
+  function classify(o) { // {pB, pA, pI, eB, eA, xl, zl, noInf, why}
+    if (o.noInf) return {d:o,k:'ns',h:'Contraste condicionado no estimable',t:o.why};
     if (Number.isFinite(o.pI) && o.pI < .05) return {d:o,k:'mod',h:'Interacción detectable',t:'El contraste de interacción aporta evidencia de heterogeneidad según «'+o.zl+'» ('+pTxt(o.pI)+'). Examine los efectos simples y su incertidumbre; no implica causalidad.'};
     return {d:o,k:'ns',h:'Comparación descriptiva antes y después del ajuste',t:'Contraste inicial ('+pTxt(o.pB)+') y condicionado por «'+o.zl+'» ('+pTxt(o.pA)+'). Cruzar el umbral de significación no demuestra un cambio de efecto. Las métricas pueden no ser comparables; para evaluar un cambio se necesita un contraste directo con incertidumbre. No identifica confusión, mediación ni causalidad.'};
   }
@@ -1412,7 +1426,7 @@
     var mB = S.lmSequential(y, [{ name: cx.k, cols: cA }]);
     var terms = [{ name: zc.k, cols: cB }, { name: cx.k, cols: cA }]; if (s.zi) terms.push({ name: cx.k + ':' + zc.k, cols: S.interaction(cA, cB) });
     var mm = S.lmSequential(y, terms), rz = mm.rows[0], rx = mm.rows[1], ri = s.zi ? mm.rows[2] : null;
-    var cl = classify({ pB: mB.rows[0].p, pA: rx.p, pI: ri ? ri.p : NaN, eB: mB.rows[0].eta2p, eA: rx.eta2p, xl: cx.l, zl: zc.l });
+    var cl = classify({ pB: mB.rows[0].p, pA: rx.p, pI: ri ? ri.p : NaN, eB: mB.rows[0].eta2p, eA: rx.eta2p, xl: cx.l, zl: zc.l, noInf: mm.noInference || rx.aliased, why: rx.aliased ? '«' + zc.l + '» reproduce la agrupación de «' + cx.l + '»: no puede separarse la contribución de cada una. Elija otra variable de control.' : mm.noInference ? 'Sin varianza residual (' + mm.reason + '): se describen las medias, pero no puede estimarse la incertidumbre del contraste condicionado.' : '' });
     var rows = [{ c: [esc(cx.k) + ' sola', mB.rows[0].df, f(mB.rows[0].F, 2), fp(mB.rows[0].p), f(mB.rows[0].eta2p, 3)], sig: { 3: mB.rows[0].p < .05 } },
       { c: [esc(zc.k), rz.df, f(rz.F, 2), fp(rz.p), f(rz.eta2p, 3)], sig: { 3: rz.p < .05 } },
       { c: [esc(cx.k) + ' <i>tras ' + esc(zc.k) + '</i>', rx.df, f(rx.F, 2), fp(rx.p), f(rx.eta2p, 3)], sig: { 3: rx.p < .05 }, cls: 'key' }];
@@ -1433,7 +1447,7 @@
     var cA = S.dummies(A.codes, A.levels.length), mB = S.lmSequential(y, [{ name: cx.k, cols: cA }]);
     var terms = [{ name: zc.k, cols: [zv] }, { name: cx.k, cols: cA }]; if (s.zi) terms.push({ name: cx.k + ':' + zc.k, cols: S.interaction(cA, [zv]) });
     var mm = S.lmSequential(y, terms), rz = mm.rows[0], rx = mm.rows[1], ri = s.zi ? mm.rows[2] : null;
-    var cl = classify({ pB: mB.rows[0].p, pA: rx.p, pI: ri ? ri.p : NaN, eB: mB.rows[0].eta2p, eA: rx.eta2p, xl: cx.l, zl: zc.l });
+    var cl = classify({ pB: mB.rows[0].p, pA: rx.p, pI: ri ? ri.p : NaN, eB: mB.rows[0].eta2p, eA: rx.eta2p, xl: cx.l, zl: zc.l, noInf: mm.noInference || rx.aliased, why: rx.aliased ? '«' + zc.l + '» reproduce la agrupación de «' + cx.l + '»: no puede separarse la contribución de cada una. Elija otra variable de control.' : mm.noInference ? 'Sin varianza residual (' + mm.reason + '): se describen las medias, pero no puede estimarse la incertidumbre del contraste condicionado.' : '' });
     var rows = [{ c: [esc(cx.k) + ' sola', mB.rows[0].df, f(mB.rows[0].F, 2), fp(mB.rows[0].p), f(mB.rows[0].eta2p, 3)], sig: { 3: mB.rows[0].p < .05 } },
       { c: [esc(zc.k) + ' <i>(covariable)</i>', rz.df, f(rz.F, 2), fp(rz.p), f(rz.eta2p, 3)], sig: { 3: rz.p < .05 } },
       { c: [esc(cx.k) + ' <i>ajustada por ' + esc(zc.k) + '</i>', rx.df, f(rx.F, 2), fp(rx.p), f(rx.eta2p, 3)], sig: { 3: rx.p < .05 }, cls: 'key' }];

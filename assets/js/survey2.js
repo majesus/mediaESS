@@ -148,7 +148,8 @@
     const dfs=countryDf(d,countries);
     const rows=countries.map((label,j)=>{let a=Array(2*k).fill(0);a[2*j]=1;a[2*j+1]=-1;const rc={...r,df:dfs[j]};return {...safe(()=>contrast(rc,a),r.m[2*j]-r.m[2*j+1],dfs[j]),sensitivity:sensitivity(rc,a),label,dfPolicy:'gl-nacionales',nA:r.n[2*j],nB:r.n[2*j+1],supportDf:Math.min(r.supportDf[2*j],r.supportDf[2*j+1]),thin:r.thin[2*j]||r.thin[2*j+1]};});
     const raw=means(d,[y,y],[g.map(x=>x===a),g.map(x=>x===b)]);
-    const equal=safe(()=>contrast(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k)),NaN,d.df);
+    // E5: si la incertidumbre no es estimable se conserva la brecha puntual con igual peso por país (combinación lineal de las medias).
+    const wEq=Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k),equal=safe(()=>contrast(r,wEq),sum(wEq.map((v,i)=>v*r.m[i])),d.df);
     equal.sensitivity=sensitivity(r,Array.from({length:2*k},(_,i)=>(i%2?-1:1)/k));equal.dfPolicy='gl-conjunto';
     return {rows,equal,raw:{...safe(()=>contrast(raw,[1,-1]),raw.m[0]-raw.m[1],d.df),sensitivity:sensitivity(raw,[1,-1]),dfPolicy:'gl-conjunto'},n:sum(raw.n),df:d.df,dfPolicy:{paises:'gl del diseño de cada país (PSU − estratos del país), como la pestaña 07',agregadas:'gl del diseño de todos los países seleccionados',covarianza:'Taylor conjunta de todos los dominios'}};
   }
@@ -159,6 +160,12 @@
     const d=design(w,h,p,c),ix=y.map((v,i)=>num(v)&&num(z[i])&&(g[i]===a||g[i]===b)?i:-1).filter(i=>i>=0);
     if(ix.length<30||[a,b].some(v=>ix.filter(i=>g[i]===v).length<10))fail('Base insuficiente para el modelo ajustado.');
     const countries=[...new Set(ix.map(i=>c[i]))].sort();
+    // E3 (auditoría post-PR 92): países seleccionados frente a países con casos completos. Un país sin casos analizables no entra en
+    // el modelo ni en el ámbito publicado; se declara con su motivo. El diseño completo se conserva para la varianza.
+    const selected=[...new Set(c.filter(valid))].sort(),excluded=selected.filter(v=>!countries.includes(v)).map(v=>{
+      const rs=c.map((x,i)=>x===v?i:-1).filter(i=>i>=0),gr=rs.filter(i=>g[i]===a||g[i]===b);
+      const reason=!gr.length?'no hay personas de los grupos comparados':!gr.some(i=>num(y[i]))?'no hay respuestas válidas de Y':!gr.some(i=>num(z[i]))?'no hay valores válidos de la covariable':'no hay casos completos (Y y covariable a la vez)';
+      return {country:v,reason};});
     if(countries.some(v=>[a,b].some(group=>!ix.some(i=>c[i]===v&&g[i]===group))))fail('Algún país carece de uno de los grupos.');
     const sw=sum(ix.map(i=>w[i])),mu=sum(ix.map(i=>w[i]*z[i]))/sw;
     // A05: soporte común de la covariable. Las medias ajustadas predicen a cada grupo sobre la distribución de referencia de todos los casos;
@@ -182,7 +189,8 @@
     const average=group=>X[0].map((_,j)=>sum(ix.map(i=>w[i]*row(i,group)[j]))/sw);
     const r={m:fit.coef.map(q=>q.b),V:fit.V,df:fit.df},u=average(a),v=average(b);
     const A=contrast(r,u),B=contrast(r,v),gap=contrast(r,u.map((q,j)=>q-v[j]));
-    return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,conditionalReference:true,support,warnings};
+    if(excluded.length)warnings.push('Excluidos del modelo y del ámbito: '+excluded.map(e=>e.country+' ('+e.reason+')').join('; ')+'.');
+    return {A,B,gap,n:ix.length,df:fit.df,meanCovariate:mu,countries,selectedCountries:selected,excludedCountries:excluded,conditionalReference:true,support,warnings};
   }
   // Oaxaca–Blinder agregado; referencia WLS conjunta con indicador de grupo.
   // D = media(A) − media(B) por las ecuaciones normales con intercepto.
