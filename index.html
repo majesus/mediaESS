@@ -39,8 +39,9 @@
     <div class="panelhead"><span class="overline">Configuración</span><button type="button" class="link" id="reset">Restablecer</button></div>
     <div class="step"><label class="overline" for="asCase">¿Qué quieres averiguar?</label><p class="hint">Elija una pregunta de ejemplo; puede usarla, adaptarla o cambiarla por completo.</p><select id="asCase"></select><p class="small" id="caseWhy"></p></div>
     <div class="step"><span class="overline">Personalice el análisis</span><p class="hint">Los controles siguientes ya vienen ajustados a la pregunta; modifíquelos para explorar otras combinaciones.</p></div>
-    <a class="jump" href="#headline">Ver resultado ↓</a><div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
+    <div id="controls" style="display:flex;flex-direction:column;gap:9px"></div>
     <p class="hint" id="modehint"></p>
+    <a class="jump" href="#headline">Ver resultado ↓</a>
     <div class="tree" id="tree" aria-label="Qué contraste corresponde a cada combinación de variables"></div>
     <button type="button" class="btn outline" id="showMethod">Guía de interpretación ↗</button>
   </aside>
@@ -51,7 +52,6 @@
   </section>
 
   <section class="mid">
-    <a class="jump" href="#controls">Volver a configuración ↑</a>
     <div id="headline"  class="headline" hidden></div>
     <figure class="chart panel chartcard" id="chartCard">
       <div class="panelhead"><span class="overline">Visualización</span><span><button type="button" class="link" id="svgx">SVG ↓</button> <button type="button" class="link" id="pngx">PNG ↓</button></span></div>
