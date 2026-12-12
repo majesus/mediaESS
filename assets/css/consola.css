@@ -507,7 +507,7 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ms-list label.dis:has(input:checked){background:transparent;box-shadow:none}
 .ms-act button.on,.ms-act button[data-ms].on{background:rgba(200,16,46,.14);border-color:var(--accent);color:var(--accent)}
 
-.jump{display:none}@media(max-width:700px){.jump{display:block;color:inherit;font-weight:bold;padding:10px 0}}
+.jump{display:none}@media(max-width:700px){.jump{display:block;box-sizing:border-box;text-align:center;text-decoration:none}}   /* «Ver resultado»: solo en móvil, con el aspecto de «Guía de interpretación» */
 
 .ms-list label.selected:not(.dis){background:rgba(200,16,46,.12);box-shadow:inset 3px 0 0 var(--accent)}
 /* U02 (12-dic): menú compacto en pantallas estrechas; la pregunta antes que el ámbito. U01: encabezados de destino enfocables sin marco. */
@@ -550,3 +550,13 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ll-end{margin:0;display:flex;gap:8px}
 .loadlog.end{padding:6px 12px}
 @media (prefers-reduced-motion:reduce){.ll-bar i,.ll-bar i.ind{transition:none;animation:none}}
+
+/* Barra de desplazamiento de las tablas: línea negra fina; el deslizamiento con el dedo sigue funcionando sin ella. */
+@supports not selector(::-webkit-scrollbar){.datawrap{scrollbar-width:thin;scrollbar-color:var(--dark) rgba(26,26,26,.08)}}
+.datawrap::-webkit-scrollbar{height:4px;width:4px}
+.datawrap::-webkit-scrollbar-track{background:rgba(26,26,26,.08)}
+.datawrap::-webkit-scrollbar-thumb{background:var(--dark);border-radius:2px}
+.datawrap::-webkit-scrollbar-corner{background:transparent}
+.datawrap::-webkit-scrollbar-button{display:none;width:0;height:0}
+/* Primera columna fija: nunca más de ~40 % del ancho, con el texto en varias líneas, para que quede espacio visible que desplazar. */
+.datawrap th:first-child,.datawrap td:first-child{max-width:min(14rem,40vw);white-space:normal;overflow-wrap:anywhere}

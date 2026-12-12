@@ -10,6 +10,8 @@ const open=async(b,viewport={width:1400,height:1000},extra={})=>{
     for(const [k,v] of Object.entries(declared)){await page.selectOption('select[data-measure="'+k+'"]',v);await page.waitForTimeout(150);}};
   return page;};
 const I=Array.from({length:40},(_,i)=>i);
+// Selecciona una opción esperando a que exista (las listas dependientes se redibujan de forma asíncrona).
+const pick=async(page,id,val)=>{await page.waitForSelector(id+' option[value="'+val+'"]',{state:'attached',timeout:20000});await page.selectOption(id,val);};
 function csv(c){const a=I.map(i=>Number(i>=20)),b=I.map(i=>c==='duplicado'?a[i]:Math.floor(i/10)%2);
   const y=I.map(i=>(c==='traslado'?1e9:0)+(c==='perfecto'?0:c==='pequeño'?1e-6*(i%5):i%5)+Math.floor(i/10)-(c==='umbral'?.05*b[i]:0));
   return ['a,b,y',...I.map(i=>['A'+a[i],'B'+b[i],y[i]].join(','))].join('\n')+'\n';}
@@ -58,8 +60,8 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
       await page.importCSV(['cntry,stratum,psu,anweight,g,y,z',...data.map(r=>r.join(','))].join('\n')+'\n',{y:'quantitative',z:'quantitative'});
       await page.evaluate(()=>window.__ess.setCountries(['ES','FR']));
       if(await page.locator('#survey2').isHidden())await page.click('#mtabs button[data-i="10"]');
-      await page.waitForSelector('#sv2-method');await page.selectOption('#sv2-method','adjusted');
-      await page.selectOption('#sv2-x','g');await page.selectOption('#sv2-y','y');await page.selectOption('#sv2-a','A');await page.selectOption('#sv2-b','B');await page.selectOption('#sv2-z','z');
+      await page.waitForSelector('#sv2-method');await pick(page,'#sv2-method','adjusted');
+      await pick(page,'#sv2-x','g');await pick(page,'#sv2-y','y');await pick(page,'#sv2-a','A');await pick(page,'#sv2-b','B');await pick(page,'#sv2-z','z');
       await page.click('#sv2-run');await page.waitForSelector('#sv2-result .sv2-headline');
       const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#sv2-export')]);const json=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
       const text=await page.locator('#sv2-result').innerText(),chart=await page.locator('#sv2-result svg').first().evaluate(s=>s.textContent).catch(()=>'');
@@ -75,7 +77,7 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     const g5=Array.from({length:80},(_,i)=>[i<40?'ES':'FR',1,i+1,1,i%2?'A':'B',i%2?7:4]);
     await page.importCSV(['cntry,stratum,psu,anweight,g,y',...g5.map(r=>r.join(','))].join('\n')+'\n',{y:'quantitative'});
     await page.evaluate(()=>window.__ess.setCountries(['ES','FR']));if(await page.locator('#survey2').isHidden())await page.click('#mtabs button[data-i="10"]');
-    await page.selectOption('#sv2-method','gap');await page.selectOption('#sv2-x','g');await page.selectOption('#sv2-y','y');await page.selectOption('#sv2-a','A');await page.selectOption('#sv2-b','B');
+    await pick(page,'#sv2-method','gap');await pick(page,'#sv2-x','g');await pick(page,'#sv2-y','y');await pick(page,'#sv2-a','A');await pick(page,'#sv2-b','B');
     await page.click('#sv2-run');await page.waitForSelector('#sv2-result .sv2-headline');
     const t5=await page.locator('#sv2-result').innerText();
     ok(/Igual peso por país\s*3,00/.test(t5)&&!/NaN/.test(t5),'E5 la brecha con igual peso (3) se conserva');
@@ -99,6 +101,8 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     await page.evaluate(()=>{const A=window.__ess,st=A.st;st.mode='manual';st.tab='cor';A.setDefaults();A.renderAll();});
     const pc=await page.evaluate(()=>{const q=s=>document.querySelector(s),t=s=>q(s).getBoundingClientRect().top,j=q('#modehint ~ a.jump'),l=q('.design-ref .ref-label'),c=l&&getComputedStyle(l);
       return {order:!!j&&t('#modehint')<j.getBoundingClientRect().top&&j.getBoundingClientRect().top<t('#tree'),volver:[...document.querySelectorAll('a')].some(a=>/Volver a configuración/.test(a.textContent)),hd:[...document.querySelectorAll('#tree b.hd')].every(e=>getComputedStyle(e).textAlign==='center'),label:l&&l.textContent,css:c&&[c.color,c.fontSize,c.fontWeight,c.textTransform].join(),quote:getComputedStyle(q('.design-ref')).borderLeftWidth};});
+    const jb=await page.evaluate(()=>{const f=e=>{const c=getComputedStyle(e);return [c.display==='none'?'none':'visible',c.color,c.borderTopColor,c.borderTopWidth,c.fontSize,c.fontWeight,c.textTransform,c.textAlign,Math.round(e.getBoundingClientRect().width)].join('|');};return [f(document.querySelector('a.jump')),f(document.getElementById('showMethod'))];});
+    ok(jb[0].replace(/\|[^|]*$/,'')===jb[1].replace(/\|[^|]*$/,'').replace('visible','visible')&&jb[0].split('|')[8]===jb[1].split('|')[8],'«Ver resultado» tiene el aspecto de la caja «Guía de interpretación» en móvil '+jb.join(' // '));
     ok(pc.order,'«Ver resultado» entre la frase de modo y el árbol');ok(!pc.volver,'sin «Volver a configuración»');ok(pc.hd,'cabeceras del árbol centradas');
     ok(pc.label==='Contraste clásico sin diseño (solo referencia)'&&pc.css==='rgb(200, 16, 46),10px,800,uppercase'&&pc.quote==='0px','contraste clásico: rojo, negrita, mayúsculas y sin cita lateral '+pc.css);
     // Menú móvil: el botón ＋/− no cambia de celda al abrir; las técnicas se despliegan debajo.
@@ -112,12 +116,12 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     const where=()=>page.evaluate(()=>{const a=document.activeElement,h=document.querySelector('#sv2-result .sv2-headline'),r=h&&h.getBoundingClientRect();return {focus:a===h,tag:a.tagName,top:r?Math.round(r.top):null,back:!!document.querySelector('#sv2-result .sv2-back')};});
     await page.evaluate(()=>window.__ess.setCountries(['ES']));await tab10();
     await page.waitForSelector('#sv2-result .sv2-headline');const auto=await page.evaluate(()=>!document.activeElement.classList.contains('sv2-headline')&&!document.querySelector('#sv2-result .sv2-back'));
-    await page.selectOption('#sv2-method','claim');await page.click('#sv2-example');await page.waitForSelector('#sv2-result .sv2-headline');
+    await pick(page,'#sv2-method','claim');await page.click('#sv2-example');await page.waitForSelector('#sv2-result .sv2-headline');
     let w=await where();ok(w.focus&&w.top>=0&&w.top<740&&w.back,'U2 «Probar ejemplo»: foco en el titular visible ('+JSON.stringify(w)+')');
     await page.click('#sv2-return');await page.waitForSelector('#sv2-result .sv2-headline');
     w=await where();ok(w.focus&&w.top>=0&&w.top<740,'U2 «Volver a mi análisis»: foco en el titular visible ('+JSON.stringify(w)+')');
     await page.click('#sv2-result .sv2-back');ok(await page.evaluate(()=>document.activeElement.id==='sv2-method'),'U2 «Volver a los ajustes» devuelve el foco al método');
-    await page.selectOption('#sv2-method','gap');await page.click('#sv2-example');await page.waitForSelector('#sv2-result .sv2-headline');
+    await pick(page,'#sv2-method','gap');await page.click('#sv2-example');await page.waitForSelector('#sv2-result .sv2-headline');
     w=await where();ok(w.focus&&w.top>=0&&w.top<740,'U2 ejemplo de brecha España–Portugal ('+JSON.stringify(w)+')');
     ok(/Diferencia bruta: Mujer menos Hombre/.test(await page.locator('#sv2-result').innerText()),'§3 rótulo «Mujer menos Hombre» en la brecha');
     await page.evaluate(()=>scrollTo(0,0));await page.focus('#sv2-run');await page.keyboard.press('Enter');await page.waitForSelector('#sv2-result .sv2-headline');
@@ -132,6 +136,7 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     for(const t of t3){ok(t.role==='region'&&t.name&&t.name.length>2,'U3 región con nombre: '+JSON.stringify(t));
       ok(t.hint===t.over&&(!t.over||/^Deslice para ver/.test(t.hintText)),'U3 pista solo con desbordamiento: '+JSON.stringify(t));
       ok(!t.over||t.tab===0,'U3 enfocable con teclado si desborda');ok(!t.sticky||t.sticky==='sticky','U3 primera columna fija');}
+    ok(await page.evaluate(()=>getComputedStyle(document.querySelector('a.jump')).display!=='none'),'«Ver resultado» visible en móvil');
     ok(t3.some(t=>t.over&&/intervalo y la base/.test(t.hintText)),'U3 «Deslice para ver el intervalo y la base»');
     // Teclado: la región desplazable se desplaza con la flecha derecha.
     const sc=await page.evaluate(()=>{const w=[...document.querySelectorAll('#sv2-result .datawrap')].find(w=>w.offsetParent&&w.scrollWidth>w.clientWidth+1);w.id=w.id||'u3-test';w.focus();return w.id;});
@@ -139,6 +144,7 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     ok(await page.evaluate(id=>document.getElementById(id).scrollLeft>0,sc),'U3 desplazamiento con teclado');
     // Ventana ancha: sin desbordamiento, sin pista.
     await page.setViewportSize({width:1400,height:1000});await page.waitForTimeout(400);
+    ok(await page.evaluate(()=>getComputedStyle(document.querySelector('a.jump')).display==='none'),'«Ver resultado» oculto en escritorio');
     ok(await page.evaluate(()=>[...document.querySelectorAll('#sv2-result .datawrap')].filter(w=>w.offsetParent).every(w=>(w.scrollWidth>w.clientWidth+1)===!!(w.previousElementSibling&&w.previousElementSibling.classList.contains('scroll-hint')))),'U3 la pista desaparece al ensanchar');
     ok(page.errors.length===0,'sin errores de página (móvil): '+page.errors.join(' | '));
     await page.close();
