@@ -90,6 +90,13 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
       return {order:!!j&&t('#modehint')<j.getBoundingClientRect().top&&j.getBoundingClientRect().top<t('#tree'),volver:[...document.querySelectorAll('a')].some(a=>/Volver a configuración/.test(a.textContent)),hd:[...document.querySelectorAll('#tree b.hd')].every(e=>getComputedStyle(e).textAlign==='center'),label:l&&l.textContent,css:c&&[c.color,c.fontSize,c.fontWeight,c.textTransform].join(),quote:getComputedStyle(q('.design-ref')).borderLeftWidth};});
     ok(pc.order,'«Ver resultado» entre la frase de modo y el árbol');ok(!pc.volver,'sin «Volver a configuración»');ok(pc.hd,'cabeceras del árbol centradas');
     ok(pc.label==='Contraste clásico sin diseño (solo referencia)'&&pc.css==='rgb(200, 16, 46),10px,800,uppercase'&&pc.quote==='0px','contraste clásico: rojo, negrita, mayúsculas y sin cita lateral '+pc.css);
+    // Menú móvil: el botón ＋/− no cambia de celda al abrir; las técnicas se despliegan debajo.
+    const tb=()=>page.evaluate(()=>{const r=document.getElementById('mtabs-toggle').getBoundingClientRect();return [Math.round(r.x),Math.round(r.y+scrollY),Math.round(r.width)].join();});
+    const tb0=await tb();await page.tap('#mtabs-toggle');
+    ok(await tb()===tb0&&await page.locator('#mtabs-toggle em').innerText()==='−','menú móvil: el − ocupa la posición del ＋ ('+tb0+')');
+    ok(await page.evaluate(()=>{const t=document.getElementById('mtabs-toggle').getBoundingClientRect().bottom;return [...document.querySelectorAll('#mtabs button[data-i]:not(.on)')].every(b=>b.getBoundingClientRect().top>=t-1);}),'menú móvil: las demás técnicas aparecen debajo');
+    await page.tap('#mtabs-toggle');ok(await tb()===tb0,'menú móvil: al cerrar vuelve al mismo sitio');
+    ok(await page.evaluate(()=>/Ideas para empezar/i.test(document.querySelector('#ask-first label').textContent)&&/Algunos ejemplos entre muchas preguntas posibles/.test(document.querySelector('#ask-first').textContent)),'rótulo orientativo de las preguntas de ejemplo');
     const tab10=async()=>{if(await page.locator('#survey2').isHidden()){await page.click('#mtabs-toggle');await page.click('#mtabs button[data-i="10"]');}await page.waitForSelector('#sv2-method');};
     const where=()=>page.evaluate(()=>{const a=document.activeElement,h=document.querySelector('#sv2-result .sv2-headline'),r=h&&h.getBoundingClientRect();return {focus:a===h,tag:a.tagName,top:r?Math.round(r.top):null,back:!!document.querySelector('#sv2-result .sv2-back')};});
     await page.evaluate(()=>window.__ess.setCountries(['ES']));await tab10();
