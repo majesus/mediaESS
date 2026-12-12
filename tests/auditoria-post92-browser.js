@@ -99,6 +99,8 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     await page.evaluate(()=>{const A=window.__ess,st=A.st;st.mode='manual';st.tab='cor';A.setDefaults();A.renderAll();});
     const pc=await page.evaluate(()=>{const q=s=>document.querySelector(s),t=s=>q(s).getBoundingClientRect().top,j=q('#modehint ~ a.jump'),l=q('.design-ref .ref-label'),c=l&&getComputedStyle(l);
       return {order:!!j&&t('#modehint')<j.getBoundingClientRect().top&&j.getBoundingClientRect().top<t('#tree'),volver:[...document.querySelectorAll('a')].some(a=>/Volver a configuración/.test(a.textContent)),hd:[...document.querySelectorAll('#tree b.hd')].every(e=>getComputedStyle(e).textAlign==='center'),label:l&&l.textContent,css:c&&[c.color,c.fontSize,c.fontWeight,c.textTransform].join(),quote:getComputedStyle(q('.design-ref')).borderLeftWidth};});
+    const jb=await page.evaluate(()=>{const f=e=>{const c=getComputedStyle(e);return [c.display==='none'?'none':'visible',c.color,c.borderTopColor,c.borderTopWidth,c.fontSize,c.fontWeight,c.textTransform,c.textAlign,Math.round(e.getBoundingClientRect().width)].join('|');};return [f(document.querySelector('a.jump')),f(document.getElementById('showMethod'))];});
+    ok(jb[0].replace(/\|[^|]*$/,'')===jb[1].replace(/\|[^|]*$/,'').replace('visible','visible')&&jb[0].split('|')[8]===jb[1].split('|')[8],'«Ver resultado» tiene el aspecto de la caja «Guía de interpretación» en móvil '+jb.join(' // '));
     ok(pc.order,'«Ver resultado» entre la frase de modo y el árbol');ok(!pc.volver,'sin «Volver a configuración»');ok(pc.hd,'cabeceras del árbol centradas');
     ok(pc.label==='Contraste clásico sin diseño (solo referencia)'&&pc.css==='rgb(200, 16, 46),10px,800,uppercase'&&pc.quote==='0px','contraste clásico: rojo, negrita, mayúsculas y sin cita lateral '+pc.css);
     // Menú móvil: el botón ＋/− no cambia de celda al abrir; las técnicas se despliegan debajo.
@@ -132,6 +134,7 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     for(const t of t3){ok(t.role==='region'&&t.name&&t.name.length>2,'U3 región con nombre: '+JSON.stringify(t));
       ok(t.hint===t.over&&(!t.over||/^Deslice para ver/.test(t.hintText)),'U3 pista solo con desbordamiento: '+JSON.stringify(t));
       ok(!t.over||t.tab===0,'U3 enfocable con teclado si desborda');ok(!t.sticky||t.sticky==='sticky','U3 primera columna fija');}
+    ok(await page.evaluate(()=>getComputedStyle(document.querySelector('a.jump')).display!=='none'),'«Ver resultado» visible en móvil');
     ok(t3.some(t=>t.over&&/intervalo y la base/.test(t.hintText)),'U3 «Deslice para ver el intervalo y la base»');
     // Teclado: la región desplazable se desplaza con la flecha derecha.
     const sc=await page.evaluate(()=>{const w=[...document.querySelectorAll('#sv2-result .datawrap')].find(w=>w.offsetParent&&w.scrollWidth>w.clientWidth+1);w.id=w.id||'u3-test';w.focus();return w.id;});
@@ -139,6 +142,7 @@ const two=(page,inter)=>page.evaluate(inter=>{const A=window.__ess,st=A.st;st.mo
     ok(await page.evaluate(id=>document.getElementById(id).scrollLeft>0,sc),'U3 desplazamiento con teclado');
     // Ventana ancha: sin desbordamiento, sin pista.
     await page.setViewportSize({width:1400,height:1000});await page.waitForTimeout(400);
+    ok(await page.evaluate(()=>getComputedStyle(document.querySelector('a.jump')).display==='none'),'«Ver resultado» oculto en escritorio');
     ok(await page.evaluate(()=>[...document.querySelectorAll('#sv2-result .datawrap')].filter(w=>w.offsetParent).every(w=>(w.scrollWidth>w.clientWidth+1)===!!(w.previousElementSibling&&w.previousElementSibling.classList.contains('scroll-hint')))),'U3 la pista desaparece al ensanchar');
     ok(page.errors.length===0,'sin errores de página (móvil): '+page.errors.join(' | '));
     await page.close();
