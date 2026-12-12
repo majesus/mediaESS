@@ -188,6 +188,17 @@
     if (!P.res) P.res = window.PerfilClusters.analyze(P.ctx);
     return P.res;
   }
+  // Comparaciones por pares de una variable categórica: se calculan al pedirlas (cada par recorre el diseño completo).
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#bm-body [data-pc-pairs]'); if (!b || !cluProf) return;
+    var k = b.getAttribute('data-pc-pairs'), P = cluProf, box = b.parentNode; b.disabled = true; b.textContent = 'Calculando los pares…';
+    setTimeout(function () {
+      try {
+        var res = perfilRes(), i = res.vars.map(function (r) { return r.k; }).indexOf(k), r = window.PerfilClusters.computePairs(P.ctx, res, i);
+        box.innerHTML = window.PerfilClusters.pairsHTML(r, P.ctx.order) || '<p class="pc-pairs-na">No se pudieron calcular los pares.</p>';
+      } catch (err) { box.innerHTML = '<p class="pc-pairs-na">No se pudieron calcular los pares: ' + esc(err.message) + '</p>'; }
+    }, 30);
+  });
   function openPerfil() {
     if (!cluProf || !window.PerfilClusters) return;
     var res;
@@ -212,7 +223,7 @@
     cluProf = { ctx: { g: g, order: order, design: design, ext: ext }, res: null,
       prof: { vars: vars, labs: labs, cenZ: keep.map(function (i) { return cenZall[i]; }), groups: order, n: keep.map(function (i) { return groups[i].n; }), sil: extra.sil, algo: extra.algo, method: extra.method, sample: extra.sample, noise: extra.noise, imputed: extra.imputed } };
     var P = cluProf; P.agg = o.clusterAggregates;
-    Object.defineProperty(o.clusterAggregates, 'external', { enumerable: true, configurable: true, get: function () { try { return window.PerfilClusters.aggregates(P === cluProf ? perfilRes() : window.PerfilClusters.analyze(P.ctx), vars); } catch (e) { return { error: e.message }; } } });
+    Object.defineProperty(o.clusterAggregates, 'external', { enumerable: true, configurable: true, get: function () { try { var R0 = P.res || (P.res = window.PerfilClusters.analyze(P.ctx)); window.PerfilClusters.ensurePairs(P.ctx, R0); return window.PerfilClusters.aggregates(R0, vars); } catch (e) { return { error: e.message }; } } });
     return window.PerfilClusters.rCode({ design: !!design, ext: ext, clVec: extra.clVec, noise: extra.noise > 0 || extra.hdb });
   }
 

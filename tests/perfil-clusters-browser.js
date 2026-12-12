@@ -45,6 +45,25 @@ async function open(b,opt){
     const code=await page.locator('#rcode').textContent();
     assert.match(code,new RegExp('p\\.adjust\\(res\\$p, "holm", n = '+ext.holmFamily+'\\)'));assert.match(code,/datos\[rownames\(X\), "grupo"\] <- km\$cluster/);
     assert.deepEqual(errors,[]);
+    // k = 4 grupos: pares de grupos. Edad (numérica) ya calculada; las categóricas que difieren tras Holm ofrecen un botón y se calculan al pulsarlo.
+    await page.evaluate(()=>{const A=window.__ess;A.st.sel.auto=false;A.st.sel.k=4;A.renderAll();});
+    await page.waitForFunction(()=>window.__ess.st.mode==='clu'&&document.querySelector('#post [data-x=perfil]')&&/Grupos: 4/.test(document.querySelector('.headline').textContent));
+    await page.click('#post [data-x=perfil]');await page.waitForSelector('#bmodal.open');
+    assert.equal(await page.locator('#bm-body .pc-card').count(),4);
+    const gate=await page.evaluate(()=>[...document.querySelectorAll('#bm-body .pc-grid2 .pc-fig')].map(f=>({t:f.querySelector('figcaption').textContent,sig:!!f.querySelector('.pc-t.sig'),btn:!!f.querySelector('[data-pc-pairs]'),mat:!!f.querySelector('.pc-pairs'),na:!!f.querySelector('.pc-pairs-na')})));
+    gate.filter(g=>!/tramos/i.test(g.t)).forEach(g=>{assert.equal(g.sig,g.btn||g.mat,g.t+': los pares solo se ofrecen si el contraste global difiere tras Holm');assert.equal(!g.sig,g.na,g.t+': sin pares debe explicarse');});
+    assert(gate.some(g=>g.btn),'alguna categórica debe ofrecer los pares');
+    const btn=page.locator('#bm-body [data-pc-pairs]').first(),key=await btn.getAttribute('data-pc-pairs');
+    await btn.click();await page.waitForSelector('#bm-body #pc-pairs-'+key+' .pc-pairs',{timeout:60000});
+    const blk=await page.locator('#bm-body #pc-pairs-'+key).textContent();
+    assert.match(blk,/Comparaciones por pares · \d+ de 6 pares difieren tras Holm \(m = 6/);assert.match(blk,/V = 0,\d\d/);assert.match(blk,/tabla 2 × C/);
+    // la ficha JSON incluye los pares de las categóricas que difieren
+    const [dl2]=await Promise.all([page.waitForEvent('download'),page.click('#pc-json')]);
+    const f2=JSON.parse(fs.readFileSync(await dl2.path(),'utf8')).cluster.external;
+    assert(f2.distributions.filter(d=>d.pairs&&d.pairs.length===6&&d.levels).length>=1,'la ficha debe llevar los pares de las categóricas');
+    if(SHOTS){await page.locator('#bm-body #pc-pairs-'+key).scrollIntoViewIfNeeded();await page.screenshot({path:path.join(SHOTS,'perfil-pares-categorica.png')});}
+    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('bmodal').classList.contains('open'));
+    assert.deepEqual(errors,[]);
     // móvil: el modal cabe en el ancho y apila tarjetas y gráficos
     const m=await open(b,{viewport:{width:360,height:740},deviceScaleFactor:1,isMobile:true,hasTouch:true});
     await m.page.locator('#post [data-x=perfil]').scrollIntoViewIfNeeded();await m.page.locator('#post [data-x=perfil]').click();await m.page.waitForSelector('#bmodal.open');

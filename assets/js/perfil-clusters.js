@@ -70,6 +70,7 @@
     var out = { design: !!D, groups: share, vars: [] };
     ctx.ext.forEach(function (e) {
       var r = { k: e.k, l: e.l, type: e.type, chartOnly: !!e.chartOnly };
+      Object.defineProperty(r, '_e', { value: e, enumerable: false });
       if (e.type === 'cat') {
         var lv = (e.levels || []).filter(function (l) { for (var i = 0; i < n; i++) if (g[i] !== null && e.v[i] === l) return true; return false; });
         var tab = order.map(function () { return lv.map(function () { return 0; }); }), cnt = order.map(function () { return lv.map(function () { return 0; }); });
@@ -128,6 +129,7 @@
               var gm = r.total.m, ssb = 0, sst = 0; rows.forEach(function (q) { ssb += q.n * (q.m - gm) * (q.m - gm); q.ys.forEach(function (y) { sst += (y - gm) * (y - gm); }); }); r.test = { method: 'ANOVA de Welch (sin diseño)', stat: wl.F, df1: wl.df1, df2: wl.df2, p: wl.p, n: all.length, effect: 'η²', es: sst > 0 ? ssb / sst : NaN }; }
           }
         }
+        if (r.pairs) { r.pairsDone = true; r.pairsDesign = !!D; }
         rows.forEach(function (q) { delete q.ys; });
         r.rows = rows;
         if (r.test && !r.test.error) r.test.mag = magnitude(r.test.es, ETA);
@@ -141,6 +143,44 @@
     return out;
   }
 
+  /* Comparaciones por pares de grupos en una variable categórica: para cada par (a, b), contraste de homogeneidad de la
+   * distribución de la variable en los dos grupos (tabla 2 × C). Con diseño, F de Rao–Scott de 2.º orden con los gl del diseño
+   * (svychisq sobre el diseño completo con el resto de grupos como NA, es decir, dominio) y V de Cramér ponderada; sin diseño,
+   * χ² de Pearson. Holm sobre los k(k − 1)/2 pares de la variable; un par no estimable cuenta en m. Se calcula bajo demanda
+   * (cada par recorre el diseño completo). */
+  function computePairs(ctx, res, idx) {
+    var r = res.vars[idx]; if (!r || r.type !== 'cat' || r.chartOnly || !r.test || r.test.error || r.pairsDone) return r;
+    var g = ctx.g, D = ctx.design, order = ctx.order, e = r._e, yv = applyMerge(e.v, e.merge), pr = [], n = g.length;
+    for (var a = 0; a < order.length; a++) for (var b = a + 1; b < order.length; b++) {
+      var q = { a: order[a], b: order[b], p: NaN, es: NaN };
+      try {
+        if (D) {
+          var gp = g.map(function (x) { return x === order[a] || x === order[b] ? x : null; }), c = DT.chi({ w: D.w, h: D.h, p: D.p, c: D.c, x: gp, y: yv });
+          q.p = c.p; q.es = c.v; q.stat = c.F; q.df1 = c.df1; q.df2 = c.df2;
+        } else {
+          var lv = r.levels.filter(function (l) { return !e.merge || e.merge.levels.indexOf(l) < 0; }).concat(e.merge ? [e.merge.label] : []), t2 = [[], []];
+          lv.forEach(function () { t2[0].push(0); t2[1].push(0); });
+          for (var i = 0; i < n; i++) { var gi = g[i] === order[a] ? 0 : g[i] === order[b] ? 1 : -1; if (gi < 0 || !valid(yv[i])) continue; var j = lv.indexOf(yv[i]); if (j >= 0) t2[gi][j]++; }
+          var keep = lv.map(function (_, j) { return t2[0][j] + t2[1][j] > 0; }), tt = [t2[0].filter(function (_, j) { return keep[j]; }), t2[1].filter(function (_, j) { return keep[j]; })];
+          if (tt[0].length < 2 || !tt[0].some(Boolean) || !tt[1].some(Boolean)) throw new Error('sin datos suficientes');
+          var ch = S.chisqTest(tt, false); q.p = ch.p; q.es = ch.V; q.stat = ch.stat; q.df1 = ch.df;
+        }
+      } catch (err) { q.error = err.message; }
+      // categoría con mayor diferencia de porcentaje entre los dos grupos (descriptiva)
+      var ra = r.rows[a], rb = r.rows[b], best = -1, bd = 0;
+      ra.props.forEach(function (p, j) { var d = Math.abs(p - rb.props[j]); if (num(d) && d > bd) { bd = d; best = j; } });
+      if (best >= 0) q.top = { level: r.levels[best], pa: ra.props[best], pb: rb.props[best] };
+      pr.push(q);
+    }
+    S.holmAdjust(pr.map(function (q) { return q.p; })).forEach(function (x, i) { pr[i].pHolm = x; });
+    r.pairs = pr; r.pairsDone = true; r.pairsDesign = !!D; return r;
+  }
+  /* Las comparaciones por pares solo se interpretan si el contraste global de la variable difiere tras Holm (procedimiento
+   * jerárquico: primero la familia de variables, luego los pares dentro de cada variable que lo supera). */
+  function pairsAllowed(r, order) { return !r.chartOnly && r.test && !r.test.error && r.test.sig && order.length >= 3; }
+  function ensurePairs(ctx, res) { res.vars.forEach(function (r, i) { if (pairsAllowed(r, ctx.order) && r.type === 'cat') computePairs(ctx, res, i); }); return res; }
+
+  function pairOut(r) { return (r.pairs || []).map(function (q) { return { a: q.a, b: q.b, diff: num(q.diff) ? q.diff : undefined, effect: num(q.es) ? q.es : undefined, p: num(q.p) ? q.p : null, pHolm: num(q.pHolm) ? q.pHolm : null, error: q.error || undefined, topLevel: q.top ? q.top.level : undefined }; }); }
   /* Agregados para la ficha JSON: sin filas individuales. */
   function aggregates(res, circular) {
     return {
@@ -148,7 +188,7 @@
       descriptiveOnly: circular.slice(), descriptiveOnlyReason: 'Variables usadas para formar los grupos: contrastarlas es circular.',
       groups: res.groups.map(function (g) { return { label: g.label, n: g.n, weightedShare: g.pct }; }),
       tests: res.vars.filter(function (r) { return !r.chartOnly; }).map(function (r) { var t = r.test; return { variable: r.k, label: r.l, method: t.error ? null : t.method, statistic: t.error ? null : t.stat, df1: t.error ? null : t.df1, df2: t.error ? null : t.df2, p: num(t.p) ? t.p : null, pHolm: num(t.pHolm) ? t.pHolm : null, effect: t.error ? null : t.effect, effectValue: t.error ? null : t.es, magnitude: t.error ? null : t.mag, mergedLevels: r.merged || null, n: t.error ? null : t.n, error: t.error || null }; }),
-      distributions: res.vars.map(function (r) { return r.type === 'cat' ? { variable: r.k, levels: r.levels, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, props: q.props }; }), total: r.total.props } : { variable: r.k, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, mean: q.m, lo: num(q.lo) ? q.lo : null, hi: num(q.hi) ? q.hi : null }; }), total: r.total.m, pairs: (r.pairs || []).map(function (q) { return { a: q.a, b: q.b, diff: q.diff, p: num(q.p) ? q.p : null, pHolm: num(q.pHolm) ? q.pHolm : null }; }) }; })
+      distributions: res.vars.map(function (r) { return r.type === 'cat' ? { variable: r.k, levels: r.levels, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, props: q.props }; }), total: r.total.props, pairs: pairOut(r) } : { variable: r.k, groups: r.rows.map(function (q) { return { label: q.label, n: q.n, mean: q.m, lo: num(q.lo) ? q.lo : null, hi: num(q.hi) ? q.hi : null }; }), total: r.total.m, pairs: pairOut(r) }; })
     };
   }
 
@@ -201,24 +241,34 @@
     return '<svg viewBox="0 0 ' + Wd + ' ' + H + '" width="100%" role="img" aria-label="' + esc(r.l) + ': media por grupo con IC 95 %">' + s + '</svg>';
   }
 
-  /* Matriz de comparaciones por pares (Δ = fila − columna, p de Holm), con el formato del modal del ANOVA. */
+  /* Matriz de comparaciones por pares (fila frente a columna, p de Holm), con el formato del modal del ANOVA.
+   * Numéricas: Δ = media de la fila − media de la columna. Categóricas: V de Cramér del par (sin signo, la diferencia es de distribución). */
   function pairsHTML(r, order) {
-    if (!r.pairs || r.pairs.length < 2) return ''; // con dos grupos el único par es el contraste global
-    var P = {}, k = order.length, ms = {}; r.pairs.forEach(function (q) { P[q.a + '|' + q.b] = q; }); r.rows.forEach(function (q) { ms[q.label] = q; });
-    var get = function (x, y) { var q = P[x + '|' + y]; if (q) return q; q = P[y + '|' + x]; return q ? { diff: -q.diff, p: q.p, pHolm: q.pHolm } : null; };
-    var sig = r.pairs.filter(function (q) { return num(q.pHolm) && q.pHolm < .05; }).length, h = '<p class="pc-pairs-h"><b>Comparaciones por pares</b> · ' + sig + ' de ' + r.pairs.length + ' pares difieren tras Holm (m = ' + r.pairs.length + ')</p><div class="eb-scroll pc-pairs"><table><thead><tr><th></th>';
-    for (var c = 0; c < k - 1; c++) h += '<th>' + esc(order[c]) + '<small>x̄ = ' + f(ms[order[c]].m, 1) + '</small></th>';
+    if (!r.pairs || !r.pairs.length) return '';
+    var P = {}, k = order.length, isCat = r.type === 'cat', ms = {}; r.pairs.forEach(function (q) { P[q.a + '|' + q.b] = q; });
+    if (!isCat) r.rows.forEach(function (q) { ms[q.label] = q; });
+    var get = function (x, y) { var q = P[x + '|' + y]; if (q) return q; q = P[y + '|' + x]; return q ? { diff: -q.diff, es: q.es, p: q.p, pHolm: q.pHolm, error: q.error } : null; };
+    var est = r.pairs.filter(function (q) { return num(q.pHolm); }).length, sig = r.pairs.filter(function (q) { return num(q.pHolm) && q.pHolm < .05; }), h = '<p class="pc-pairs-h"><b>Comparaciones por pares</b> · ' + sig.length + ' de ' + r.pairs.length + ' pares difieren tras Holm (m = ' + r.pairs.length + (est < r.pairs.length ? '; ' + (r.pairs.length - est) + ' no estimables' : '') + ')</p><div class="eb-scroll pc-pairs"><table><thead><tr><th></th>';
+    for (var c = 0; c < k - 1; c++) h += '<th>' + esc(order[c]) + (isCat ? '' : '<small>x̄ = ' + f(ms[order[c]].m, 1) + '</small>') + '</th>';
     h += '</tr></thead><tbody>';
     for (var i = 1; i < k; i++) {
-      h += '<tr><th>' + esc(order[i]) + '<small>x̄ = ' + f(ms[order[i]].m, 1) + '</small></th>';
+      h += '<tr><th>' + esc(order[i]) + (isCat ? '' : '<small>x̄ = ' + f(ms[order[i]].m, 1) + '</small>') + '</th>';
       for (c = 0; c < k - 1; c++) {
         if (c >= i) { h += '<td class="na"></td>'; continue; }
         var q = get(order[i], order[c]), pb = q ? q.pHolm : NaN, cls = !num(pb) ? 'na' : pb < .001 ? 's3' : pb < .01 ? 's2' : pb < .05 ? 's1' : 'ns';
-        h += '<td class="' + cls + '">' + (q ? (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 1) : '—') + '<small>' + (num(pb) ? 'p<sub>Holm</sub> ' + fp(pb) : 'no estimable') + '</small></td>';
+        h += '<td class="' + cls + '"' + (q && q.error ? ' title="' + esc(q.error) + '"' : '') + '>' + (!q ? '—' : isCat ? (num(q.es) ? 'V = ' + f(q.es, 2) : '—') : (q.diff > 0 ? '+' : q.diff < 0 ? '−' : '') + f(Math.abs(q.diff), 1)) + '<small>' + (num(pb) ? 'p<sub>Holm</sub> ' + fp(pb) : 'no estimable') + '</small></td>';
       }
       h += '</tr>';
     }
-    return h + '</tbody></table></div><p class="eb-note">Δ = media de la fila − media de la columna. ' + (r.test && /Wald/.test(r.test.method || '') ? 't con el error típico de diseño y los gl de diseño' : 't de Welch') + '; Holm sobre los ' + r.pairs.length + ' pares de esta variable. Léalos solo si el contraste global es significativo.</p>';
+    h += '</tbody></table></div>';
+    if (isCat && sig.length) h += '<ul class="pc-pairs-top">' + sig.map(function (q) { return '<li><b>' + esc(q.a) + ' frente a ' + esc(q.b) + '</b>' + (q.top ? ': mayor diferencia en «' + esc(q.top.level) + '» (' + f(q.top.pa * 100, 0) + ' % frente a ' + f(q.top.pb * 100, 0) + ' %)' : '') + '</li>'; }).join('') + '</ul>';
+    return h + '<p class="eb-note">' + (isCat ? 'Cada celda contrasta si la distribución de la variable es la misma en los dos grupos (tabla 2 × C; ' + (r.pairsDesign ? 'F de Rao–Scott de 2.º orden con los gl del diseño, con el resto de grupos fuera del contraste' : 'χ² de Pearson') + '); V = V de Cramér del par, no una diferencia con signo.' : 'Δ = media de la fila − media de la columna; ' + (r.test && /Wald/.test(r.test.method || '') ? 't con el error típico de diseño y los gl de diseño' : 't de Welch') + '.') + ' Holm sobre los ' + r.pairs.length + ' pares de esta variable. Se interpretan porque el contraste global difiere tras Holm; los pares no estimables (celdas con menos de 5 casos u otro fallo) cuentan en m.</p>';
+  }
+  function pairsBlock(r, order, allowed) {
+    if (r.chartOnly || order.length < 3) return '';
+    if (!allowed) return '<p class="pc-pairs-na">Comparaciones por pares: no se interpretan porque el contraste global de esta variable no difiere tras Holm.</p>';
+    if (r.pairsDone) return '<div id="pc-pairs-' + esc(r.k) + '">' + pairsHTML(r, order) + '</div>';
+    return '<div id="pc-pairs-' + esc(r.k) + '"><button type="button" class="btn pc-pairs-btn" data-pc-pairs="' + esc(r.k) + '">Ver comparaciones por pares (' + (order.length * (order.length - 1) / 2) + ' pares, Holm)</button></div>';
   }
 
   function testLine(t, merged) {
@@ -284,7 +334,7 @@
     h += '<h4 class="eb-h" id="pc-ext">Variables externas por grupo</h4><p class="eb-note" style="margin-bottom:8px">' + (res.design ? 'Porcentajes de cada fila y medias <b>ponderados</b>; IC 95 % de diseño.' : 'Porcentajes de cada fila y medias de la muestra; IC 95 % t.') + ' Bajo cada gráfico, el contraste de diferencias entre grupos.</p><div class="pc-grid2">';
     res.vars.forEach(function (r) {
       var t = r.chartOnly ? '<span class="pc-tx">Solo gráfico: la edad se contrasta como variable numérica.</span>' : testLine(r.test, r.merged);
-      h += '<figure class="pc-fig"><figcaption>' + esc(r.l) + '</figcaption>' + (r.type === 'cat' ? chartStack(r, order) : chartMeans(r, order)) + '<p class="pc-test">' + t + '</p>' + (r.type === 'num' && !r.chartOnly ? pairsHTML(r, order) : '') + '</figure>';
+      h += '<figure class="pc-fig"><figcaption>' + esc(r.l) + '</figcaption>' + (r.type === 'cat' ? chartStack(r, order) : chartMeans(r, order)) + '<p class="pc-test">' + t + '</p>' + pairsBlock(r, order, pairsAllowed(r, order)) + '</figure>';
     });
     h += '</div>';
     // 5. contrastes
@@ -315,15 +365,29 @@
   function rCode(o) {
     var c = '\n\n# --- Perfil de los grupos con variables externas (no usadas para formarlos) ---\n# Las variables de agrupación no se contrastan: los grupos se forman para que difieran en ellas (circularidad).\n# La numeración de los grupos en R puede no coincidir con la de la consola (semillas distintas).\n';
     c += 'datos$grupo <- NA\ndatos[rownames(X), "grupo"] <- ' + o.clVec + (o.noise ? '\ndatos$grupo[datos$grupo == 0] <- NA   # ruido de HDBSCAN fuera' : '') + '\ndatos$grupo <- factor(datos$grupo)\n';
+    var pairCat = function (e) {
+      return '# Pares de grupos en ' + e.k + ' (interpretar solo si el contraste global difiere tras Holm): tabla 2 x C con el resto de grupos como NA (dominio)\n' +
+        'ij <- combn(levels(datos$grupo), 2); pares <- data.frame(a = ij[1, ], b = ij[2, ], p = NA_real_, V = NA_real_)\n' +
+        'for (i in seq_len(ncol(ij))) { d2 <- update(des, gp = factor(ifelse(grupo %in% ij[, i], as.character(grupo), NA)))\n' +
+        '  f2 <- as.formula(paste0("~gp+", ' + JSON.stringify(rv(e)) + '))\n' +
+        '  pares$p[i] <- tryCatch(svychisq(f2, d2, statistic = "F")$p.value, error = function(x) NA); pares$V[i] <- tryCatch(v_cramer(f2, d2), error = function(x) NA) }\n' +
+        'pares$p_holm <- p.adjust(pares$p, "holm", n = nrow(pares)); print(pares)\n';
+    };
+    var pairCatN = function (e) {
+      return '# Pares de grupos en ' + e.k + ' (interpretar solo si el contraste global difiere tras Holm)\n' +
+        'ij <- combn(levels(datos$grupo), 2); pares <- data.frame(a = ij[1, ], b = ij[2, ], p = NA_real_)\n' +
+        'for (i in seq_len(ncol(ij))) pares$p[i] <- tryCatch(chisq.test(table(droplevels(datos$grupo[datos$grupo %in% ij[, i]]), datos$' + rv(e) + '[datos$grupo %in% ij[, i]]), correct = FALSE)$p.value, error = function(x) NA)\n' +
+        'pares$p_holm <- p.adjust(pares$p, "holm", n = nrow(pares)); print(pares)\n';
+    };
     var ext = o.ext.filter(function (e) { return !e.chartOnly; }), m = ext.length, rv = function (e) { return e.merge ? e.r + '_c' : e.r; };
     ext.filter(function (e) { return e.merge; }).forEach(function (e) { c += rv(e) + ' <- datos$' + e.r + '; ' + rv(e) + '[' + rv(e) + ' %in% c(' + e.merge.levels.map(function (l) { return JSON.stringify(l); }).join(', ') + ')] <- ' + JSON.stringify(e.merge.label) + '\ndatos$' + rv(e) + ' <- ' + rv(e) + '   # categorías con menos de 5 casos en algún grupo, agrupadas solo para el contraste\n'; });
     if (o.design) {
       c += 'library(survey)\noptions(survey.lonely.psu = "fail")\ndes <- svydesign(ids = ~psu, strata = ~interaction(cntry, stratum, drop=TRUE), weights = ~anweight, nest = TRUE, data = datos)\n';
-      c += 'v_cramer <- function(f) { pt <- prop.table(svytable(f, des)); e <- outer(rowSums(pt), colSums(pt)); sqrt(sum((pt - e)^2 / e) / (min(dim(pt)) - 1)) }   # V ponderada\n';
+      c += 'v_cramer <- function(f, d = des) { pt <- prop.table(svytable(f, d)); e <- outer(rowSums(pt), colSums(pt)); sqrt(sum((pt - e)^2 / e) / (min(dim(pt)) - 1)) }   # V ponderada\n';
       c += 'eta2 <- function(y) { d <- na.omit(data.frame(y = datos[[y]], g = datos$grupo, w = datos$anweight)); m <- weighted.mean(d$y, d$w); mg <- tapply(d$w * d$y, d$g, sum) / tapply(d$w, d$g, sum); sum(tapply(d$w, d$g, sum) * (mg - m)^2) / sum(d$w * (d$y - m)^2) }   # η² ponderada\n';
       c += 'res <- data.frame(variable = character(), p = numeric(), efecto = numeric())\n';
       ext.forEach(function (e) {
-        if (e.type === 'cat') c += 'sc <- svychisq(~grupo + ' + rv(e) + ', des, statistic = "F")   # F de Rao-Scott\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', sc$p.value, v_cramer(~grupo + ' + rv(e) + '))\n';
+        if (e.type === 'cat') c += 'sc <- svychisq(~grupo + ' + rv(e) + ', des, statistic = "F")   # F de Rao-Scott\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', sc$p.value, v_cramer(~grupo + ' + rv(e) + '))\n' + pairCat(e);
         else c += 'fit <- svyglm(' + e.r + ' ~ grupo, des)\nwt <- regTermTest(fit, ~grupo, df = degf(des))   # F de Wald con gl de diseño\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', wt$p, eta2(' + JSON.stringify(e.k) + '))\n' +
           '# Pares de grupos (como el ANOVA): diferencia de medias ponderadas, t con gl de diseño y Holm dentro de la variable\nby <- svyby(~' + e.r + ', ~grupo, des, svymean, na.rm = TRUE, covmat = TRUE)\nij <- combn(nrow(by), 2); L <- t(apply(ij, 2, function(x) { v <- numeric(nrow(by)); v[x[1]] <- 1; v[x[2]] <- -1; v }))\nct <- svycontrast(by, setNames(lapply(seq_len(nrow(L)), function(i) L[i, ]), paste(rownames(by)[ij[1, ]], "-", rownames(by)[ij[2, ]])))\npares <- data.frame(dif = coef(ct), p = 2 * pt(-abs(coef(ct) / SE(ct)), degf(des)))\npares$p_holm <- p.adjust(pares$p, "holm", n = nrow(pares)); print(pares)\n';
       });
@@ -331,7 +395,7 @@
     } else {
       c += 'res <- data.frame(variable = character(), p = numeric(), efecto = numeric())\n';
       ext.forEach(function (e) {
-        if (e.type === 'cat') c += 'ct <- chisq.test(table(datos$grupo, datos$' + rv(e) + '), correct = FALSE)\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', ct$p.value, sqrt(ct$statistic / (sum(ct$observed) * (min(dim(ct$observed)) - 1))))\n';
+        if (e.type === 'cat') c += 'ct <- chisq.test(table(datos$grupo, datos$' + rv(e) + '), correct = FALSE)\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', ct$p.value, sqrt(ct$statistic / (sum(ct$observed) * (min(dim(ct$observed)) - 1))))\n' + pairCatN(e);
         else c += 'wt <- oneway.test(' + e.r + ' ~ grupo, data = datos, var.equal = FALSE)   # ANOVA de Welch\nres[nrow(res) + 1, ] <- list(' + JSON.stringify(e.k) + ', wt$p.value, summary(lm(' + e.r + ' ~ grupo, data = datos))$r.squared)\npairwise.t.test(datos$' + e.r + ', datos$grupo, pool.sd = FALSE, p.adjust.method = "holm")   # pares (t de Welch, Holm)\n';
       });
     }
@@ -339,5 +403,5 @@
     return c;
   }
 
-  return { analyze: analyze, mergePlan: mergePlan, MERGED: MERGED, welch: welch, aggregates: aggregates, modalHTML: modalHTML, rCode: rCode, usefulness: usefulness, chartStack: chartStack, chartMeans: chartMeans, chartZ: chartZ, magnitude: magnitude, vCuts: vCuts };
+  return { analyze: analyze, computePairs: computePairs, ensurePairs: ensurePairs, pairsAllowed: pairsAllowed, pairsHTML: pairsHTML, mergePlan: mergePlan, MERGED: MERGED, welch: welch, aggregates: aggregates, modalHTML: modalHTML, rCode: rCode, usefulness: usefulness, chartStack: chartStack, chartMeans: chartMeans, chartZ: chartZ, magnitude: magnitude, vCuts: vCuts };
 });
