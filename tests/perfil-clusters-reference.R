@@ -13,7 +13,7 @@ for(nm in names(j)){
   datos <- read.csv(o$file, na.strings=c("","NA"), encoding="UTF-8", colClasses=c(stratum="character", psu="character"))
   datos$grupo <- factor(datos$grupo)
   des <- svydesign(ids=~psu, strata=~interaction(cntry, stratum, drop=TRUE), weights=~anweight, nest=TRUE, data=datos)
-  v_cramer <- function(f) { pt <- prop.table(svytable(f, des)); e <- outer(rowSums(pt), colSums(pt)); sqrt(sum((pt - e)^2 / e) / (min(dim(pt)) - 1)) }
+  v_cramer <- function(f, d = des) { pt <- prop.table(svytable(f, d)); e <- outer(rowSums(pt), colSums(pt)); sqrt(sum((pt - e)^2 / e) / (min(dim(pt)) - 1)) }
   eta2 <- function(y) { d <- na.omit(data.frame(y = datos[[y]], g = datos$grupo, w = datos$anweight)); m <- weighted.mean(d$y, d$w); mg <- tapply(d$w * d$y, d$g, sum) / tapply(d$w, d$g, sum); sum(tapply(d$w, d$g, sum) * (mg - m)^2) / sum(d$w * (d$y - m)^2) }
   pD <- c(); pC <- c()
   for(i in seq_along(o$design)){
@@ -43,6 +43,27 @@ for(nm in names(j)){
       near(ct$statistic, tc$stat, what=paste(nm,k,"chi2")); near(ct$p.value, tc$p, tol=1e-6, what=paste(nm,k,"chi2 p")); near(sqrt(ct$statistic/(sum(ct$observed)*(min(dim(ct$observed))-1))), tc$es, what=paste(nm,k,"V"))
     }
     pD[k] <- t$p; pC[k] <- tc$p
+  }
+  # Pares de grupos en categóricas (tabla 2 x C como dominio: el resto de grupos como NA en el diseño completo) y Holm dentro de la variable
+  for(key in c("D","C")) for(v in names(o$catPairs[[key]])){
+    cp <- o$catPairs[[key]][[v]]; k2 <- if(!is.null(cp$merged)) paste0(v,"_c") else v
+    if(!is.null(cp$merged)) datos[[k2]] <- ifelse(datos[[v]] %in% unlist(cp$merged), "Otras categorías (agrupadas)", datos[[v]])
+    if(key=="D"){ des2 <- svydesign(ids=~psu, strata=~interaction(cntry, stratum, drop=TRUE), weights=~anweight, nest=TRUE, data=datos) }
+    ps <- c()
+    for(q in cp$pairs){
+      a <- sub("Grupo ","",q$a); b <- sub("Grupo ","",q$b)
+      if(key=="D"){
+        d2 <- update(des2, gp = factor(ifelse(grupo %in% c(a,b), as.character(grupo), NA)))
+        f2 <- as.formula(paste0("~gp+", k2))
+        r <- tryCatch(list(p=svychisq(f2, d2, statistic="F")$p.value, V=v_cramer(f2, d2)), error=function(e) NULL)
+      } else {
+        dd <- datos[datos$grupo %in% c(a,b), ]; r0 <- tryCatch(suppressWarnings(chisq.test(table(droplevels(dd$grupo), dd[[k2]]), correct=FALSE)), error=function(e) NULL)
+        r <- if(is.null(r0)) NULL else list(p=r0$p.value, V=sqrt(r0$statistic/(sum(r0$observed)*(min(dim(r0$observed))-1))))
+      }
+      if(is.null(q$p)||is.null(r)){ if(!(is.null(q$p)&&is.null(r))) stop(sprintf("%s %s par %s-%s: estimabilidad distinta (JS %s, R %s)",nm,v,a,b,is.null(q$p),is.null(r))); ps <- c(ps, NA); next }
+      near(r$p, q$p, tol=1e-6, what=paste(nm,key,v,"par",a,b,"p")); near(r$V, q$es, tol=1e-6, what=paste(nm,key,v,"par",a,b,"V")); ps <- c(ps, q$p)
+    }
+    hh <- p.adjust(ps, "holm", n = length(ps)); for(i in seq_along(hh)) if(!is.na(hh[i])) near(hh[i], cp$pairs[[i]]$pHolm, what=paste(nm,key,v,"par Holm",i))
   }
   m <- length(o$design)
   hD <- p.adjust(pD, "holm", n = m); hC <- p.adjust(pC, "holm", n = m)

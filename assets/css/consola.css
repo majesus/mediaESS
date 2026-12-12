@@ -605,8 +605,13 @@ svg.zoomable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #bmodal .pc-con-n span{white-space:nowrap}
 #bmodal .pc-con-e small{opacity:.7}
 #bmodal .pc-circ{margin:10px 0 0;font-size:12.5px;line-height:1.45;opacity:.75}
-@media(max-width:720px){#bmodal .pc-use{grid-template-columns:1fr}#bmodal .pc-grid,#bmodal .pc-grid2,#bmodal .pc-cards{grid-template-columns:1fr}#bmodal .pc-nav{font-size:10px}}
+@media(max-width:720px){#bmodal .pc-use{grid-template-columns:minmax(0,1fr)}#bmodal .pc-grid,#bmodal .pc-grid2,#bmodal .pc-cards,#bmodal .pc-cons{grid-template-columns:minmax(0,1fr)}#bmodal .pc-nav{font-size:10px}}
 #bmodal .pc-pairs-h{margin:10px 0 4px;font-size:12px}
 #bmodal .pc-pairs{max-height:none}
 #bmodal .pc-pairs td{font-size:13px;min-width:70px;padding:5px 6px}
 #bmodal .pc-pairs th{font-size:9.5px;padding:4px 6px}
+#bmodal .pc-pairs-btn{margin:8px 0 2px;font-size:11px}
+#bmodal .pc-pairs-na{margin:8px 0 0;font-size:12px;opacity:.7;font-style:italic}
+#bmodal .pc-pairs-top{margin:6px 0 4px;padding-left:18px;font-size:12.5px;line-height:1.45}
+#bmodal .pc-fig,#bmodal .pc-card,#bmodal .pc-con{min-width:0}
+#bmodal .pc-pairs{max-width:100%;overflow-x:auto}

@@ -22,7 +22,7 @@ function scenario(cs,k){
 }
 const out={};
 for(const [name,cs,k] of [['ES',['ES'],3],['ESPTIT',['ES','PT','IT'],4]]){
-  const sc=scenario(cs,k), D=PC.analyze({g:sc.g,order:sc.order,design:sc.design,ext:sc.ext}), C=PC.analyze({g:sc.g,order:sc.order,design:null,ext:sc.ext});
+  const sc=scenario(cs,k), ctxD={g:sc.g,order:sc.order,design:sc.design,ext:sc.ext}, ctxC={g:sc.g,order:sc.order,design:null,ext:sc.ext}, D=PC.analyze(ctxD), C=PC.analyze(ctxC);
   for(const r of [D,C]){
     // edad_t solo se dibuja: la edad se contrasta una vez (numérica); la familia de Holm son las 6 variables restantes.
     assert.equal(r.m,6); assert(!r.vars.find(v=>v.k==='edad_t').test);
@@ -36,17 +36,28 @@ for(const [name,cs,k] of [['ES',['ES'],3],['ESPTIT',['ES','PT','IT'],4]]){
   const ed=D.vars.find(v=>v.k==='edad'); ed.rows.forEach(q=>{let s=0,w=0;sc.g.forEach((x,i)=>{const y=sc.nv('edad')[i];if(x===q.label&&y!==null){s+=sc.design.w[i]*y;w+=sc.design.w[i];}});near(q.m,s/w,1e-12);assert(q.lo<q.m&&q.m<q.hi);});
   // pares de la edad: k(k − 1)/2, Holm dentro de la variable, matriz en el modal
   for(const r of [D,C]){const pr=r.vars.find(v=>v.k==='edad').pairs;assert.equal(pr.length,k*(k-1)/2);const h=S.holmAdjust(pr.map(q=>q.p));pr.forEach((q,i)=>near(q.pHolm,h[i],1e-12));}
+  // pares de las categóricas: k(k − 1)/2, Holm dentro de la variable, p en [0, 1], V en [0, 1]; solo se interpretan si el contraste global difiere
+  const catPairs={D:{},C:{}};
+  for(const [key,r,ctx] of [['D',D,ctxD],['C',C,ctxC]]) r.vars.forEach((v,i)=>{
+    if(v.type!=='cat'||v.chartOnly)return; assert.equal(PC.pairsAllowed(v,sc.order),!!v.test.sig&&!v.test.error);
+    PC.computePairs(ctx,r,i); assert.equal(v.pairs.length,k*(k-1)/2); const h=S.holmAdjust(v.pairs.map(q=>q.p));
+    v.pairs.forEach((q,j)=>{assert(q.error||(q.p>=0&&q.p<=1&&q.es>=0&&q.es<=1),v.k+' par fuera de rango');if(!q.error)near(q.pHolm,h[j],1e-12);else assert(Number.isNaN(q.pHolm));});
+    catPairs[key][v.k]={merged:v.merged||null,pairs:v.pairs.map(q=>({a:q.a,b:q.b,p:Number.isFinite(q.p)?q.p:null,es:Number.isFinite(q.es)?q.es:null,pHolm:Number.isFinite(q.pHolm)?q.pHolm:null,error:q.error||null}))};
+  });
+  // ensurePairs solo calcula las variables que superan el contraste global; la ficha JSON recoge los pares de esas
+  { const D2=PC.analyze(ctxD); PC.ensurePairs(ctxD,D2); D2.vars.forEach(v=>{if(v.type==='cat'&&!v.chartOnly)assert.equal(!!v.pairsDone,!!v.test.sig,v.k+' pares calculados sin pasar el filtro');});
+    const a2=PC.aggregates(D2,CLU),vs=a2.distributions.filter(d=>d.pairs&&d.pairs.length);assert(vs.length>=1&&vs.every(d=>d.pairs.length===k*(k-1)/2)); }
   const agg=PC.aggregates(D,CLU);
   assert.deepEqual(agg.descriptiveOnly,CLU); assert.equal(agg.holmFamily,6); assert.equal(agg.tests.length,6);
   // la ficha solo lleva agregados: ningún vector del tamaño de la muestra
   (function walk(x){if(Array.isArray(x)){assert(x.length<sc.rows.length/10,'vector individual en la ficha');x.forEach(walk);}else if(x&&typeof x==='object')Object.values(x).forEach(walk);})(agg);
   const html=PC.modalHTML(D,{vars:CLU,labs:{},cenZ:sc.order.map(()=>CLU.map(()=>0.4)),groups:sc.order,n:sc.order.map(()=>10),sil:.3,algo:'k-means',method:'k-means'});
-  assert.match(html,/Sin contraste/); assert.match(html,/contrastarlas sería circular/); assert.match(html,/6 contrastes planificados/); assert.match(html,/¿Son útiles estos grupos\?/); assert.match(html,new RegExp('Comparaciones por pares</b> · \\d+ de '+k*(k-1)/2));
+  assert(/data-pc-pairs=|id="pc-pairs-/.test(html)||D.vars.every(v=>v.chartOnly||!v.test.sig)); assert.match(html,/no difiere tras Holm|Comparaciones por pares/); assert.match(html,/Sin contraste/); assert.match(html,/contrastarlas sería circular/); assert.match(html,/6 contrastes planificados/); assert.match(html,/¿Son útiles estos grupos\?/); assert.match(html,new RegExp('Comparaciones por pares</b> · \\d+ de '+k*(k-1)/2));
   assert.equal((html.match(/<svg /g)||[]).length,sc.order.length+7,'un gráfico por grupo y uno por variable externa');
   const code=PC.rCode({design:true,ext:sc.ext,clVec:'km$cluster'});
   assert.match(code,/p\.adjust\(res\$p, "holm", n = 6\)/); assert(!/edad_t/.test(code)); assert.match(code,/svychisq\(~grupo \+ sexo, des, statistic = "F"\)/); assert.match(code,/regTermTest\(fit, ~grupo, df = degf\(des\)\)/);
   assert.match(PC.rCode({design:false,ext:sc.ext,clVec:'km$cluster'}),/oneway\.test\(edad ~ grupo, data = datos, var\.equal = FALSE\)/);
-  out[name]={cs,k,file:name,design:D.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),classic:C.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),pairsD:ed.pairs,pairsC:C.vars.find(v=>v.k==='edad').pairs,means:ed.rows.map(q=>({label:q.label,m:q.m,lo:q.lo,hi:q.hi})),sexo:D.vars.find(v=>v.k==='sexo').rows.map(q=>({label:q.label,props:q.props}))};
+  out[name]={cs,k,file:name,design:D.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),classic:C.vars.filter(v=>!v.chartOnly).map(v=>({k:v.k,merged:v.merged||null,...v.test})),catPairs,pairsD:ed.pairs,pairsC:C.vars.find(v=>v.k==='edad').pairs,means:ed.rows.map(q=>({label:q.label,m:q.m,lo:q.lo,hi:q.hi})),sexo:D.vars.find(v=>v.k==='sexo').rows.map(q=>({label:q.label,props:q.props}))};
   out[name].fixture=sc.rows.map((r,i)=>[r[ix('cntry')],r[ix('stratum')],r[ix('psu')],r[ix('anweight')],sc.g[i]===null?'':sc.g[i].replace('Grupo ',''),...['sexo','edad','estudios','ingresos','habitat','laboral'].map(c=>r[ix(c)])]);
 }
 // Regla de agrupación: una sola categoría escasa se une a «Otra»; ninguna escasa → sin agrupación.
